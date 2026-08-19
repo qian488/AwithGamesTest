@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>深海钓鱼</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#0b1a2e;border-radius:10px;touch-action:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">🎣 深海钓鱼</div>
+<div id="hud">得分 <span id="score">0</span>　生命 <span id="lives">3</span></div>
+<canvas id="c" width="400" height="600"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">移动准星瞄准，点击发射鱼叉捕鱼，别射中水雷！</div>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=400,H=600;
+const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let running=false,score=0,lives=3,raf=0,last=0;
+let fish=[],harpoon=null,aim={x:W/2,y:H/2},spawnAcc=0;
+const FISH={ '🐟':10,'🐠':15,'🐡':20,'🦑':25,'🐙':30 };
+const FISHK=Object.keys(FISH);
+const OX=W/2, OY=H-26;
+function spawn(){
+  const bad=Math.random()<0.18;
+  const fromLeft=Math.random()<0.5;
+  const r=20+Math.random()*14;
+  fish.push({
+    x:fromLeft?-r:W+r,
+    y:90+Math.random()*(H-280),
+    r:r,
+    sp:(fromLeft?1:-1)*(0.6+Math.random()*1.4),
+    bad:bad,
+    emoji:bad?'💣':FISHK[(Math.random()*FISHK.length)|0]
+  });
+}
+function setAim(cx,cy){
+  const r=cv.getBoundingClientRect();
+  aim.x=(cx-r.left)*(W/r.width);
+  aim.y=(cy-r.top)*(H/r.height);
+}
+cv.addEventListener('pointermove',e=>{ if(running)setAim(e.clientX,e.clientY); });
+cv.addEventListener('pointerdown',e=>{
+  if(!running)return;
+  setAim(e.clientX,e.clientY);
+  fire();
+});
+function fire(){
+  if(harpoon)return;
+  let a=Math.atan2(aim.y-OY,aim.x-OX);
+  if(a>-0.12) a=-0.12;
+  if(a<-Math.PI+0.12) a=-Math.PI+0.12;
+  const spd=11;
+  harpoon={x:OX,y:OY,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,cool:0};
+}
+function update(t){
+  spawnAcc+=t;
+  if(spawnAcc>=16){spawnAcc=0;spawn();}
+  for(let i=fish.length-1;i>=0;i--){
+    const f=fish[i];f.x+=f.sp*t;
+    if(f.x<-50||f.x>W+50)fish.splice(i,1);
+  }
+  if(harpoon){
+    harpoon.x+=harpoon.vx*t; harpoon.y+=harpoon.vy*t;
+    for(let i=fish.length-1;i>=0;i--){
+      const f=fish[i];
+      const dx=f.x-harpoon.x, dy=f.y-harpoon.y;
+      if(dx*dx+dy*dy<(f.r+6)*(f.r+6)){
+        if(f.bad){ lives--; livesEl.textContent=lives; if(lives<=0){end();return;} }
+        else { score+=FISH[f.emoji]; scoreEl.textContent=score; }
+        fish.splice(i,1); harpoon=null; break;
+      }
+    }
+    if(harpoon && (harpoon.x<-20||harpoon.x>W+20||harpoon.y<-20||harpoon.y>H+20)) harpoon=null;
+  }
+}
+// ----- 2D 动态水面背景（零依赖，单 canvas）-----
+function drawWater(ts){
+  const time=ts*0.001;
+  // 纵向渐变：浅海 -> 深海
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#15506e');
+  g.addColorStop(0.14,'#0d3047');
+  g.addColorStop(1,'#05101b');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  // 上方光柱（god rays）
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<4;i++){
+    const x=(W*0.14)+i*W*0.24+Math.sin(time*0.5+i*1.7)*16;
+    const grd=ctx.createLinearGradient(x,0,x+40,H);
+    grd.addColorStop(0,'rgba(150,220,255,0.10)');
+    grd.addColorStop(1,'rgba(150,220,255,0)');
+    ctx.fillStyle=grd;
+    ctx.beginPath();
+    ctx.moveTo(x,0);ctx.lineTo(x+34,0);ctx.lineTo(x+100,H);ctx.lineTo(x-20,H);
+    ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  // 上升气泡
+  ctx.fillStyle='rgba(200,240,255,0.16)';
+  for(let i=0;i<9;i++){
+    const bx=(i*47 + (time*14)%47)%W;
+    const by=H-((time*26 + i*73)%(H+30));
+    const br=1.5+(i%3);
+    ctx.beginPath();ctx.arc(bx,by,br,0,Math.PI*2);ctx.fill();
+  }
+  // 顶部海面波纹带
+  const surfY=x=>52+Math.sin(x*0.06+time*1.6)*6+Math.sin(x*0.13-time*2.1)*4;
+  ctx.beginPath();
+  ctx.moveTo(0,0);ctx.lineTo(W,0);
+  for(let x=W;x>=0;x-=6)ctx.lineTo(x,surfY(x));
+  ctx.closePath();
+  const sg=ctx.createLinearGradient(0,0,0,82);
+  sg.addColorStop(0,'rgba(150,225,255,0.55)');
+  sg.addColorStop(1,'rgba(80,170,220,0.04)');
+  ctx.fillStyle=sg;ctx.fill();
+  // 海面高光线
+  ctx.beginPath();
+  for(let x=0;x<=W;x+=6){const y=surfY(x);if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+  ctx.strokeStyle='rgba(205,242,255,0.5)';ctx.lineWidth=2;ctx.stroke();
+}
+function drawGame(){
+  if(running && !harpoon){
+    const a=Math.atan2(aim.y-OY,aim.x-OX);
+    ctx.strokeStyle='rgba(255,210,74,0.35)';ctx.setLineDash([4,6]);ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(OX,OY);ctx.lineTo(OX+Math.cos(a)*130,OY+Math.sin(a)*130);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='rgba(255,210,74,0.9)';ctx.beginPath();ctx.arc(aim.x,aim.y,5,0,Math.PI*2);ctx.fill();
+  }
+  ctx.font='30px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const f of fish) ctx.fillText(f.emoji,f.x,f.y);
+  if(harpoon){
+    const a=Math.atan2(harpoon.vy,harpoon.vx);
+    ctx.strokeStyle='#cfd8e3';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(harpoon.x-Math.cos(a)*18,harpoon.y-Math.sin(a)*18);ctx.lineTo(harpoon.x,harpoon.y);ctx.stroke();
+    ctx.font='22px serif';ctx.fillText('🔱',harpoon.x,harpoon.y);
+  }
+  ctx.font='34px serif';ctx.fillText('🤿',OX,OY);
+}
+function render(ts){
+  if(!last)last=ts;let dt=ts-last;last=ts;if(dt>50)dt=50;const t=dt/16.7;
+  if(running)update(t);
+  drawWater(ts);
+  drawGame();
+  raf=requestAnimationFrame(render);
+}
+function end(){
+  running=false;
+  msg.textContent='游戏结束！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;lives=3;livesEl.textContent=3;msg.textContent='瞄准并发射鱼叉！';
+  startBtn.textContent='游戏中…';fish=[];harpoon=null;spawnAcc=0;aim={x:W/2,y:H/2};
+  for(let i=0;i<4;i++)spawn();
+  if(!running){running=true;}
+  else {running=true;}
+  if(!raf){raf=requestAnimationFrame(render);}
+});
+// 初始即启动水面渲染（开始前也能看到动态水面）
+last=0;raf=requestAnimationFrame(render);
+})();
+</script></body></html>

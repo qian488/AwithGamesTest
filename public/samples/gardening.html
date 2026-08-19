@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>种花</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:12px 0;overflow:auto;}
+.title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#tools{display:flex;gap:8px;}
+.tool{background:#2c2c34;border:2px solid transparent;border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer;}
+.tool.on{border-color:#ffd24a;background:#3a3a22;}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(90vw,360px);}
+.plot{aspect-ratio:1/1;background:#3a2c20;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:38px;cursor:pointer;user-select:none;box-shadow:inset 0 -6px 10px rgba(0,0,0,.4);position:relative;}
+.plot .em{line-height:1;}
+.plot .pr{position:absolute;bottom:3px;left:3px;right:3px;height:4px;background:#222;border-radius:2px;overflow:hidden;}
+.plot .pr i{display:block;height:100%;background:#5bff8c;width:0%;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#ffd24a;max-width:360px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #667872, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div class="title">种花 🌸</div>
+<div id="hud">花朵 <span id="score">0</span>　金币 <span id="coins">50</span></div>
+<div id="tools">
+  <div class="tool on" data-t="plant">🌱 种植</div>
+  <div class="tool" data-t="water">💧 浇水</div>
+  <div class="tool" data-t="harvest">🌸 收获</div>
+</div>
+<div id="grid"></div>
+<div id="msg">选工具后点击地块：种植→浇水→等待开花→收获。不浇水会枯萎哦！</div>
+</div>
+<script>
+(function(){
+const gridEl=document.getElementById('grid'),scoreEl=document.getElementById('score'),coinsEl=document.getElementById('coins'),
+      msg=document.getElementById('msg'),tools=document.querySelectorAll('.tool');
+const ROWS=3,COLS=4,GROW=8,WILT=12,SEED_COST=3,HARVEST_COIN=10;
+let plots=[],score=0,coins=50,tool='plant',raf=0,last=0,running=true;
+// state: 'empty'|'seed'|'grow'|'bloom'|'wilt'
+function init(){
+  gridEl.innerHTML='';
+  plots=[];
+  for(let i=0;i<ROWS*COLS;i++){
+    const d=document.createElement('div');d.className='plot';d.dataset.i=i;
+    const em=document.createElement('span');em.className='em';em.textContent='🟫';
+    const pr=document.createElement('div');pr.className='pr';const bar=document.createElement('i');pr.appendChild(bar);
+    d.appendChild(em);d.appendChild(pr);
+    d.addEventListener('pointerdown',()=>act(i));
+    gridEl.appendChild(d);
+    plots.push({state:'empty',t:0,el:d,em:em,bar:bar});
+  }
+  render();
+}
+function emoji(p){return p.state==='empty'?'🟫':p.state==='seed'?'🌱':p.state==='grow'?'🌿':p.state==='bloom'?'🌸':'🥀';}
+function render(){
+  plots.forEach(p=>{p.em.textContent=emoji(p);});
+  scoreEl.textContent=score;coinsEl.textContent=coins;
+}
+function setTool(t){tool=t;tools.forEach(x=>x.classList.toggle('on',x.dataset.t===t));}
+tools.forEach(x=>x.addEventListener('pointerdown',()=>setTool(x.dataset.t)));
+function act(i){
+  const p=plots[i];
+  if(tool==='plant'){
+    if(p.state!=='empty')return;
+    if(coins<SEED_COST){msg.textContent='金币不足，先收获几朵花吧';return;}
+    coins-=SEED_COST;p.state='seed';p.t=0;msg.textContent='种下种子，记得浇水！';
+  }else if(tool==='water'){
+    if(p.state==='seed'){p.state='grow';p.t=0;msg.textContent='浇水成功，正在生长…';}
+    else if(p.state==='wilt'){p.state='empty';p.t=0;msg.textContent='清理了枯萎的花，可重新种植';}
+    else if(p.state==='empty'){msg.textContent='这里还是空地，先种植吧';}
+  }else if(tool==='harvest'){
+    if(p.state==='bloom'){p.state='empty';p.t=0;score++;coins+=HARVEST_COIN;msg.textContent='收获一朵花！+'+HARVEST_COIN+' 金币';try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}
+    else if(p.state==='wilt'){p.state='empty';p.t=0;msg.textContent='清理了枯萎的花';}
+  }
+  render();
+}
+function loop(ts){
+  if(!last)last=ts;
+  const dt=(ts-last)/1000;last=ts;
+  plots.forEach(p=>{
+    if(p.state==='seed'){p.t+=dt;if(p.t>=WILT){p.state='wilt';p.t=0;p.em.textContent=emoji(p);}}
+    else if(p.state==='grow'){p.t+=dt;const r=Math.min(1,p.t/GROW);p.bar.style.width=(r*100)+'%';if(p.t>=GROW){p.state='bloom';p.t=0;p.bar.style.width='100%';p.em.textContent=emoji(p);msg.textContent='有花苞绽放啦，快去收获！';}}
+  });
+  raf=requestAnimationFrame(loop);
+}
+init();setTool('plant');raf=requestAnimationFrame(loop);
+})();
+</script></body></html>

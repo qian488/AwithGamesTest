@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>咖啡配方</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1a1a1f;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:12px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud b{color:#ffd24a;}
+#recipe{display:flex;gap:8px;align-items:center;justify-content:center;min-height:54px;flex-wrap:wrap;}
+#recipe .step{width:46px;height:46px;border-radius:10px;background:#2a2a33;display:flex;align-items:center;justify-content:center;font-size:26px;border:2px solid #333;}
+#recipe .step.done{border-color:#7CFC00;}
+#recipe .step.cur{border-color:#ffd24a;box-shadow:0 0 8px #ffd24a;}
+#recipe .arrow{color:#888;font-size:18px;}
+#bar{width:min(92vw,420px);height:10px;background:#2a2a33;border-radius:6px;overflow:hidden;}
+#bar i{display:block;height:100%;background:#5b8cff;width:100%;}
+#palette{display:flex;gap:8px;flex-wrap:wrap;width:min(92vw,420px);justify-content:center;}
+#palette button{background:#3a3a45;color:#fff;border:0;border-radius:10px;padding:10px 12px;font-size:24px;cursor:pointer;min-width:56px;display:flex;flex-direction:column;align-items:center;gap:2px;}
+#palette button small{font-size:11px;color:#bbb;}
+#orders{font-size:14px;color:#aaa;text-align:center;}
+#start{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;color:#aaa;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">☕ 咖啡配方</div>
+<div id="hud">分数 <b id="score">0</b>　连击 <b id="combo">0</b>　生命 <b id="lives">❤❤❤</b></div>
+<div id="recipe"></div>
+<div id="bar"><i id="barfill"></i></div>
+<div id="palette">
+<button data-i="0">🫘<small>咖啡豆</small></button>
+<button data-i="1">💧<small>水</small></button>
+<button data-i="2">🥛<small>牛奶</small></button>
+<button data-i="3">🍫<small>巧克力</small></button>
+<button data-i="4">🧊<small>冰</small></button>
+<button data-i="5">🍯<small>糖浆</small></button>
+</div>
+<div id="orders">按顺序点击原料，配出顾客想要的饮品</div>
+<button id="start">开始营业</button>
+<div id="msg">看清配方顺序，依次点击原料完成制作</div>
+</div>
+<script>
+(function(){
+const scoreEl=document.getElementById('score');
+const comboEl=document.getElementById('combo');
+const livesEl=document.getElementById('lives');
+const recipeEl=document.getElementById('recipe');
+const barfill=document.getElementById('barfill');
+const msg=document.getElementById('msg');
+const startBtn=document.getElementById('start');
+const ING=['🫘','💧','🥛','🍫','🧊','🍯'];
+let order=[],progress=0,patience=0,maxPat=0,score=0,combo=0,lives=3,running=false,raf=null,last=0;
+function livesText(){return '❤'.repeat(Math.max(0,lives))+'♡'.repeat(Math.max(0,3-lives));}
+function newCustomer(){
+  const len=3+Math.floor(Math.random()*2);
+  order=[];for(let i=0;i<len;i++)order.push(Math.floor(Math.random()*ING.length));
+  progress=0;maxPat=Math.max(4,8-score*0.02);patience=maxPat;
+  renderRecipe();
+}
+function renderRecipe(){
+  recipeEl.innerHTML='';
+  for(let i=0;i<order.length;i++){
+    if(i>0){const a=document.createElement('span');a.className='arrow';a.textContent='→';recipeEl.appendChild(a);}
+    const s=document.createElement('div');s.className='step'+(i<progress?' done':(i===progress?' cur':''));s.textContent=ING[order[i]];recipeEl.appendChild(s);
+  }
+}
+function clickIng(i){
+  if(!running)return;
+  if(i===order[progress]){
+    progress++;
+    if(progress>=order.length){
+      score+=10+Math.ceil(patience/maxPat*10)+combo*2;combo++;
+      scoreEl.textContent=score;comboEl.textContent=combo;
+      msg.textContent='出品成功！+'+ (10+Math.ceil(patience/maxPat*10)+(combo-1)*2);
+      newCustomer();
+    }else{renderRecipe();}
+  }else{
+    combo=0;comboEl.textContent=0;lives--;livesEl.textContent=livesText();
+    msg.textContent='顺序错了！顾客不满意';
+    progress=0;renderRecipe();
+    if(lives<=0){end();return;}
+  }
+}
+function loop(t){
+  if(!running)return;
+  if(!last)last=t;const dt=Math.min(0.1,(t-last)/1000);last=t;
+  if(patience>0){patience-=dt;barfill.style.width=Math.max(0,patience/maxPat*100)+'%';}
+  if(patience<=0){
+    combo=0;comboEl.textContent=0;lives--;livesEl.textContent=livesText();
+    msg.textContent='顾客等太久走了！';
+    if(lives<=0){end();return;}
+    newCustomer();
+  }
+  raf=requestAnimationFrame(loop);
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;if(raf)cancelAnimationFrame(raf);raf=null;
+  msg.textContent='打烊了！最终得分 '+score+'　点击重新开始';
+  startBtn.textContent='再营业一次';
+}
+function start(){
+  if(raf)cancelAnimationFrame(raf);
+  score=0;combo=0;lives=3;running=true;last=0;
+  scoreEl.textContent=0;comboEl.textContent=0;livesEl.textContent=livesText();
+  newCustomer();msg.textContent='按配方顺序制作饮品！';startBtn.textContent='营业中…';
+  raf=requestAnimationFrame(loop);
+}
+document.querySelectorAll('#palette button').forEach(b=>{
+  b.addEventListener('pointerdown',e=>{e.preventDefault();clickIng(parseInt(b.dataset.i,10));});
+});
+startBtn.addEventListener('click',start);
+renderRecipe();
+})();
+</script></body></html>

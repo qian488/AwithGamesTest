@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>西蒙节奏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#pads{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;width:min(86vw,320px);}
+.pad{aspect-ratio:1/1;border-radius:14px;cursor:pointer;opacity:.45;transition:opacity .08s,transform .08s;box-shadow:inset 0 0 18px rgba(0,0,0,.45);}
+.pad.lit{opacity:1;transform:scale(1.04);}
+.pad0{background:#ff4d6d;}.pad1{background:#ffd24a;}.pad2{background:#4dd07a;}.pad3{background:#5b8cff;}
+#seq{font-size:13px;color:#aaa;min-height:18px;text-align:center;max-width:min(86vw,320px);}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">西蒙节奏</div>
+<div id="hud">回合 <span id="round">0</span>　最高 <span id="best">0</span></div>
+<div id="pads">
+  <div class="pad pad0" data-i="0"></div>
+  <div class="pad pad1" data-i="1"></div>
+  <div class="pad pad2" data-i="2"></div>
+  <div class="pad pad3" data-i="3"></div>
+</div>
+<div id="seq">点击开始，记住闪烁顺序并重复</div>
+<button id="start">开始游戏</button>
+<div id="msg"></div>
+</div>
+<script>
+(function(){
+const pads=Array.from(document.querySelectorAll('.pad')),
+      roundEl=document.getElementById('round'),
+      bestEl=document.getElementById('best'),
+      seqEl=document.getElementById('seq'),
+      msg=document.getElementById('msg'),
+      startBtn=document.getElementById('start');
+const COLORS=['#ff4d6d','#ffd24a','#4dd07a','#5b8cff'];
+let seq=[],step=0,accepting=false,running=false,litTimer,flashTimers=[];
+let best=0;try{best=parseInt(localStorage.getItem('simon_best')||'0',10)||0;}catch(e){best=0;}
+bestEl.textContent=best;
+
+let audioCtx=null;
+function beep(i,dur){
+  try{
+    if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    const freq=[329.6,261.6,220.0,164.8][i%4];
+    o.type='sine';o.frequency.value=freq;
+    g.gain.value=0.0001;o.connect(g);g.connect(audioCtx.destination);
+    const t=audioCtx.currentTime;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+    o.start(t);o.stop(t+0.32);
+  }catch(e){}
+}
+function clearFlash(){flashTimers.forEach(t=>clearTimeout(t));flashTimers=[];pads.forEach(p=>p.classList.remove('lit'));}
+function lit(i){
+  pads[i].classList.add('lit');beep(i);
+  const t=setTimeout(()=>pads[i].classList.remove('lit'),350);
+  flashTimers.push(t);
+}
+function playSequence(){
+  accepting=false;clearFlash();seqEl.textContent='看仔细…';
+  let delay=600;
+  seq.forEach((i,idx)=>{
+    const t=setTimeout(()=>lit(i),delay);flashTimers.push(t);
+    delay+=650;
+  });
+  const t=setTimeout(()=>{accepting=true;step=0;seqEl.textContent='轮到你了！';},delay);
+  flashTimers.push(t);
+}
+function nextRound(){
+  roundEl.textContent=seq.length;
+  if(seq.length>best){best=seq.length;bestEl.textContent=best;try{localStorage.setItem('simon_best',String(best));}catch(e){}}
+  seq.push(Math.floor(Math.random()*4));
+  playSequence();
+}
+function playerHit(i){
+  if(!accepting||!running)return;
+  lit(i);
+  if(seq[step]===i){
+    step++;
+    if(step>=seq.length)nextRound();
+  }else{
+    accepting=false;running=false;clearFlash();
+    seqEl.textContent='';
+    msg.textContent='错啦！本局到达第 '+seq.length+' 回合　点击开始再来';try{window.parent.postMessage({type:'awith-score',score:seq.length},'*');}catch(e){}
+    startBtn.textContent='再玩一次';
+  }
+}
+pads.forEach(p=>{
+  p.addEventListener('pointerdown',()=>playerHit(parseInt(p.dataset.i,10)));
+});
+window.addEventListener('keydown',e=>{
+  const map={'1':0,'2':1,'3':2,'4':3};
+  if(e.key in map)playerHit(map[e.key]);
+});
+function start(){
+  try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}
+  clearFlash();clearTimeout(litTimer);
+  seq=[];step=0;running=true;accepting=false;
+  msg.textContent='';startBtn.textContent='游戏中…';
+  nextRound();
+}
+startBtn.addEventListener('click',start);
+})();
+</script></body></html>

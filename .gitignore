@@ -1,0 +1,15 @@
+/node_modules
+/.next
+/out
+.env*.local
+next-env.d.ts
+data/*.tmp
+.npmcache/
+
+# 沙箱调试/临时产物（非生产代码，不纳入部署仓库）
+/_sim.js
+/_dbg.js
+/_g.html
+/_hp.html
+/_test_harness.js
+/_chk_*.js

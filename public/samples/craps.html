@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>骰子游戏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#dice{display:flex;gap:14px;justify-content:center;}
+.die{width:64px;height:64px;background:#f4f4f4;border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:9px;box-shadow:inset 0 0 0 2px #ccc;}
+.pip{align-self:center;justify-self:center;width:12px;height:12px;border-radius:50%;background:#1a1a1a;}
+.row{display:flex;gap:18px;align-items:center;justify-content:center;font-size:15px;font-weight:700;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+.betbtn{background:#3a3a44;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:360px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">骰子游戏（Craps）</div>
+<div id="hud">筹码 <span id="bal">100</span>　最高 <span id="best">100</span>　下注 <span id="bet">10</span></div>
+<div id="dice"></div>
+<div class="row">
+  <button class="betbtn" id="minus">-10</button>
+  <button class="betbtn" id="plus">+10</button>
+  <button class="betbtn" id="max">全押</button>
+</div>
+<button id="roll">掷骰子</button>
+<button id="start">开始 / 重置</button>
+<div id="msg">押注后掷骰子：7/11 直接赢，2/3/12 直接输，其余数字为点数，再掷出它即赢，掷出 7 即输</div>
+</div>
+<script>
+(function(){
+const diceBox=document.getElementById('dice');
+const balEl=document.getElementById('bal'),bestEl=document.getElementById('best'),betEl=document.getElementById('bet');
+const msg=document.getElementById('msg'),rollBtn=document.getElementById('roll'),startBtn=document.getElementById('start');
+const minusBtn=document.getElementById('minus'),plusBtn=document.getElementById('plus'),maxBtn=document.getElementById('max');
+let balance=100,bet=10,phase='come',point=0,best=100,gameover=false;
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function renderDice(d1,d2){
+  diceBox.innerHTML='';
+  [d1,d2].forEach(function(v){
+    const d=document.createElement('div');d.className='die';
+    for(let i=0;i<9;i++){ const p=document.createElement('div'); if(PIPS[v].indexOf(i)>=0) p.className='pip'; d.appendChild(p); }
+    diceBox.appendChild(d);
+  });
+}
+function upd(){ balEl.textContent=balance;bestEl.textContent=best;betEl.textContent=bet; }
+function post(s){ try{ window.parent.postMessage({type:'awith-score',score:s},'*'); }catch(e){} }
+function clampBet(){
+  if(bet<10) bet=10;
+  if(bet>balance) bet=balance;
+  betEl.textContent=bet;
+}
+function roll(){
+  if(gameover)return;
+  if(bet>balance){ msg.textContent='筹码不足，请减少下注'; return; }
+  const d1=1+Math.floor(Math.random()*6),d2=1+Math.floor(Math.random()*6);
+  const sum=d1+d2;renderDice(d1,d2);
+  if(phase==='come'){
+    if(sum===7||sum===11){ win(); }
+    else if(sum===2||sum===3||sum===12){ lose(); }
+    else { point=sum;phase='point';msg.textContent='点数 '+point+'：再掷出它即赢，掷出 7 即输'; }
+  } else {
+    if(sum===point){ win(); }
+    else if(sum===7){ lose();phase='come';point=0; }
+    else { msg.textContent='掷出 '+sum+'，继续…'; }
+  }
+}
+function win(){ balance+=bet; if(balance>best){best=balance;post(best);} upd(); msg.textContent='赢！+'+bet+' 筹码'; phase='come';point=0; checkOver(); }
+function lose(){ balance-=bet; upd(); msg.textContent='输！-'+bet+' 筹码'; checkOver(); }
+function checkOver(){
+  if(balance<10){
+    gameover=true;msg.textContent='破产了！最高筹码 '+best; rollBtn.disabled=true; startBtn.textContent='再玩一次'; post(best);
+  } else { rollBtn.disabled=false; }
+}
+rollBtn.addEventListener('click',roll);
+minusBtn.addEventListener('click',function(){ if(gameover)return; bet-=10; clampBet(); });
+plusBtn.addEventListener('click',function(){ if(gameover)return; bet+=10; clampBet(); });
+maxBtn.addEventListener('click',function(){ if(gameover)return; bet=balance; clampBet(); });
+startBtn.addEventListener('click',function(){
+  balance=100;bet=10;best=100;phase='come';point=0;gameover=false;
+  rollBtn.disabled=false;startBtn.textContent='开始 / 重置';
+  renderDice(1,1);upd();msg.textContent='押注后掷骰子';
+});
+renderDice(1,1);upd();
+})();
+</script></body></html>

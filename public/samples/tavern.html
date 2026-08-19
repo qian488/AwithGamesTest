@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>酒馆斗殴</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(86vw,360px);}
+.hole{position:relative;aspect-ratio:1/1;background:radial-gradient(circle at 50% 38%,#5a4632,#2c241b);border-radius:0 0 50% 50%/0 0 35% 35%;overflow:hidden;cursor:pointer;box-shadow:inset 0 -8px 12px rgba(0,0,0,.5);}
+.brawler{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);width:80%;height:86%;border-radius:46% 46% 40% 40%;display:none;flex-direction:column;align-items:center;justify-content:center;font-size:30px;background:#6a4a2a;box-shadow:0 0 0 2px #2c241b inset;}
+.brawler.show{display:flex;}
+.brawler.friend{background:#3a5a6a;}
+.brawler.ko{animation:kobr .25s forwards;}
+@keyframes kobr{to{opacity:0;transform:translateX(-50%) scale(.4) rotate(20deg);}}
+.hp{display:flex;gap:3px;margin-top:3px;}
+.hp i{width:7px;height:7px;border-radius:50%;background:#ff5a5a;display:block;}
+.hp i.off{background:#553;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #776f63, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div style="font-size:20px;font-weight:700">🍺 酒馆斗殴</div>
+<div id="hud">时间 <span id="time">30</span>　得分 <span id="score">0</span>　生命 <span id="lives">3</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">连点醉汉 👹 把他放倒（有 3 点血），别打朋友 🤝！</div>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let holes=[],brs=[],left=30,score=0,lives=3,running=false,clock;
+let state=[];
+for(let i=0;i<9;i++){
+  const h=document.createElement('div');h.className='hole';
+  const b=document.createElement('div');b.className='brawler';
+  const hp=document.createElement('div');hp.className='hp';b.appendChild(hp);
+  h.appendChild(b);
+  h.addEventListener('pointerdown',()=>hit(i));
+  grid.appendChild(h);holes.push(h);brs.push(b);state.push(null);
+}
+function buildPips(hpEl,n){hpEl.innerHTML='';for(let k=0;k<3;k++){const d=document.createElement('i');if(k>=n)d.className='off';hpEl.appendChild(d);}}
+function spawn(){
+  if(!running)return;
+  const free=[];for(let i=0;i<9;i++)if(!state[i])free.push(i);
+  if(free.length){
+    const i=free[Math.floor(Math.random()*free.length)];
+    const friend=Math.random()<0.18;
+    const b=brs[i];
+    b.className='brawler'+(friend?' friend':'');
+    b.style.opacity='';b.style.transform='';
+    b.innerHTML='';
+    const face=document.createElement('div');face.style.fontSize='30px';face.textContent=friend?'🤝':'👹';b.appendChild(face);
+    if(friend){
+      state[i]={type:'friend',timer:setTimeout(()=>leave(i),1500)};
+    }else{
+      const hp2=document.createElement('div');hp2.className='hp';b.appendChild(hp2);buildPips(hp2,3);
+      state[i]={type:'brawler',hp:3,timer:setTimeout(()=>punch(i),2500)};
+    }
+    b.classList.add('show');
+  }
+  setTimeout(spawn,300+Math.random()*500);
+}
+function leave(i){if(state[i]&&state[i].type==='friend'){clearTimeout(state[i].timer);state[i]=null;brs[i].classList.remove('show');}}
+function punch(i){if(state[i]&&state[i].type==='brawler'){clearTimeout(state[i].timer);state[i]=null;brs[i].classList.remove('show');lives--;livesEl.textContent=lives;msg.textContent='被醉汉揍了！-1 血';if(lives<=0)end();}}
+function hit(i){
+  if(!running||!state[i])return;
+  const s=state[i];
+  if(s.type==='friend'){score=Math.max(0,score-2);scoreEl.textContent=score;clearTimeout(s.timer);state[i]=null;brs[i].classList.remove('show');msg.textContent='误伤朋友 -2';return;}
+  s.hp--;const hpEl=brs[i].querySelector('.hp');if(hpEl)buildPips(hpEl,s.hp);
+  if(s.hp<=0){clearTimeout(s.timer);state[i]=null;score+=3;scoreEl.textContent=score;brs[i].classList.add('ko');setTimeout(()=>brs[i].classList.remove('show'),250);brs[i].classList.remove('ko');msg.textContent='放倒！+3';}
+}
+function tick(){left--;timeEl.textContent=left;if(left<=0)end();}
+function end(){
+  running=false;clearInterval(clock);
+  for(let i=0;i<9;i++){if(state[i]){clearTimeout(state[i].timer);state[i]=null;}brs[i].classList.remove('show');brs[i].classList.remove('ko');}
+  msg.textContent='酒馆平静了！得分 '+score;
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;lives=3;livesEl.textContent=3;left=30;timeEl.textContent=30;
+  msg.textContent='连点醉汉放倒他！';startBtn.textContent='游戏中…';running=true;
+  for(let i=0;i<9;i++){state[i]=null;brs[i].classList.remove('show');brs[i].classList.remove('ko');}
+  spawn();
+  clearInterval(clock);clock=setInterval(tick,1000);
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>数织</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 16px;min-height:100%;}
+.title{font-size:20px;font-weight:700;}
+#hud{font-size:15px;color:#cfcfe0;}
+#nav{display:flex;gap:10px;align-items:center;}
+#nav button{background:#3a3a45;color:#eee;border:0;border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer;}
+#name{font-size:15px;font-weight:700;min-width:90px;text-align:center;}
+#puzzle{display:grid;grid-template-columns:auto repeat(5,1fr);gap:3px;width:min(92vw,360px);}
+.c{cursor:pointer;aspect-ratio:1/1;background:#2a2a33;border-radius:4px;}
+.c.on{background:#e8e8f0;box-shadow:inset 0 0 0 1px #fff;}
+.corner{}
+.rclue{display:flex;flex-direction:row;justify-content:flex-end;align-items:center;gap:3px;padding-right:3px;font-size:12px;color:#9fd3ff;font-weight:700;}
+.cclue{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;padding-bottom:3px;font-size:12px;color:#9fd3ff;font-weight:700;}
+button.act{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="title">数织 (Nonogram)</div>
+  <div id="nav"><button id="prev">◀</button><div id="name"></div><button id="next">▶</button></div>
+  <div id="puzzle"></div>
+  <button class="act" id="reset">重置本题</button>
+  <div id="msg">根据行列数字提示，点格子填色，还原图案</div>
+</div>
+<script>
+(function(){
+  const N=5;
+  const puzzleEl=document.getElementById('puzzle');
+  const nameEl=document.getElementById('name');
+  const msg=document.getElementById('msg');
+  const PRESETS=[
+    {name:'笑脸', bm:[
+      [0,1,1,1,0],
+      [1,0,1,0,1],
+      [1,0,0,0,1],
+      [1,0,1,0,1],
+      [0,1,1,1,0]
+    ]},
+    {name:'爱心', bm:[
+      [1,0,1,0,1],
+      [1,1,1,1,1],
+      [1,1,1,1,1],
+      [0,1,1,1,0],
+      [0,0,1,0,0]
+    ]},
+    {name:'十字', bm:[
+      [0,0,1,0,0],
+      [0,0,1,0,0],
+      [1,1,1,1,1],
+      [0,0,1,0,0],
+      [0,0,1,0,0]
+    ]}
+  ];
+  let idx=0, bm, board, won;
+  function runs(arr){
+    const out=[];let n=0;
+    for(const v of arr){if(v){n++;}else if(n){out.push(n);n=0;}}
+    if(n)out.push(n);if(out.length===0)out.push(0);return out;
+  }
+  function clues(){
+    const r=[],c=[];
+    for(let i=0;i<N;i++)r.push(runs(bm[i]));
+    for(let j=0;j<N;j++){const col=[];for(let i=0;i<N;i++)col.push(bm[i][j]);c.push(runs(col));}
+    return {r,c};
+  }
+  function build(){
+    bm=PRESETS[idx].bm;
+    board=Array.from({length:N},()=>Array(N).fill(0));
+    won=false;
+    nameEl.textContent=PRESETS[idx].name;
+    msg.textContent='根据行列数字提示，点格子填色，还原图案';
+    const {r,c}=clues();
+    puzzleEl.innerHTML='';
+    const corner=document.createElement('div');corner.className='corner';puzzleEl.appendChild(corner);
+    for(let j=0;j<N;j++){const cc=document.createElement('div');cc.className='cclue';for(const n of c[j]){const s=document.createElement('span');s.textContent=n;cc.appendChild(s);}puzzleEl.appendChild(cc);}
+    for(let i=0;i<N;i++){
+      const rc=document.createElement('div');rc.className='rclue';for(const n of r[i]){const s=document.createElement('span');s.textContent=n;rc.appendChild(s);}puzzleEl.appendChild(rc);
+      for(let j=0;j<N;j++){
+        const cell=document.createElement('div');cell.className='c';
+        cell.addEventListener('click',()=>toggle(i,j,cell));
+        puzzleEl.appendChild(cell);
+      }
+    }
+  }
+  function toggle(i,j,cell){
+    if(won)return;
+    board[i][j]^=1;
+    cell.classList.toggle('on',!!board[i][j]);
+    check();
+  }
+  function check(){
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++)if((board[i][j]===1)!==(bm[i][j]===1))return;
+    won=true;msg.textContent='🎉 完成「'+PRESETS[idx].name+'」！';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}
+  }
+  function reset(){build();}
+  document.getElementById('prev').addEventListener('click',()=>{idx=(idx+PRESETS.length-1)%PRESETS.length;build();});
+  document.getElementById('next').addEventListener('click',()=>{idx=(idx+1)%PRESETS.length;build();});
+  document.getElementById('reset').addEventListener('click',reset);
+  build();
+})();
+</script>
+</body>
+</html>

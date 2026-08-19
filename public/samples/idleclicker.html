@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>放置点击</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:12px 0;overflow:auto;}
+.title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;text-align:center;}
+#hud div{background:#2c2c34;padding:6px 12px;border-radius:8px;}
+#hud span{color:#ffd24a;display:block;font-size:18px;}
+#tap{font-size:64px;background:radial-gradient(circle at 50% 35%,#5b8cff,#2b4fae);border:0;border-radius:50%;width:160px;height:160px;color:#fff;cursor:pointer;user-select:none;touch-action:manipulation;box-shadow:0 8px 18px rgba(0,0,0,.4);transition:transform .06s;}
+#tap:active{transform:scale(.93);}
+#shop{width:min(92vw,420px);display:flex;flex-direction:column;gap:8px;}
+.item{display:flex;align-items:center;gap:10px;background:#2c2c34;border-radius:8px;padding:8px 10px;}
+.item .ic{font-size:26px;}
+.item .info{flex:1;}
+.item .nm{font-size:14px;font-weight:700;}
+.item .ds{font-size:12px;color:#aaa;}
+.item button{background:#42c06a;border:0;border-radius:6px;padding:8px 12px;font-size:13px;color:#fff;cursor:pointer;min-width:84px;}
+.item button:disabled{background:#555;cursor:default;}
+#msg{font-size:13px;min-height:18px;text-align:center;color:#ffd24a;max-width:420px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div class="title">放置点击 👆</div>
+<div id="hud"><div>金币<span id="coins">0</span></div><div>每秒<span id="cps">0</span></div><div>点击力<span id="pow">1</span></div></div>
+<button id="tap">👆</button>
+<div id="shop"></div>
+<div id="msg">点击赚金币，购买升级实现自动产出！</div>
+</div>
+<script>
+(function(){
+const coinsEl=document.getElementById('coins'),cpsEl=document.getElementById('cps'),powEl=document.getElementById('pow'),
+      tapBtn=document.getElementById('tap'),shopEl=document.getElementById('shop'),msg=document.getElementById('msg');
+let coins=0,clickPower=1,cps=0,raf=0,last=0,scoreTick=0;
+const upgrades=[
+  {id:'pow',ic:'💪',nm:'点击强化',ds:()=>'+1 点击力',base:15,get:c=>Math.floor(c),cost:15,mul:1.6},
+  {id:'auto',ic:'🤖',nm:'自动点击器',ds:()=>'+1 /秒',base:50,get:c=>c,set:(c,v)=>{},cost:50,mul:1.5},
+  {id:'fac',ic:'🏭',nm:'金币工厂',ds:()=>'+10 /秒',base:400,get:c=>c,set:(c,v)=>{},cost:400,mul:1.55},
+  {id:'mine',ic:'⛏️',nm:'金矿',ds:()=>'+60 /秒',base:3000,get:c=>c,set:(c,v)=>{},cost:3000,mul:1.6}
+];
+let owned={pow:0,auto:0,fac:0,mine:0};
+function costOf(u){return Math.floor(u.base*Math.pow(u.mul,owned[u.id]));}
+function recompute(){
+  clickPower=1+owned.pow;
+  cps=owned.auto*1+owned.fac*10+owned.mine*60;
+}
+function fmt(n){if(n>=1e9)return (n/1e9).toFixed(2)+'B';if(n>=1e6)return (n/1e6).toFixed(2)+'M';if(n>=1e3)return (n/1e3).toFixed(2)+'K';return Math.floor(n).toString();}
+function render(){
+  coinsEl.textContent=fmt(coins);cpsEl.textContent=fmt(cps);powEl.textContent=clickPower;
+  shopEl.querySelectorAll('.item').forEach(row=>{
+    const id=row.dataset.id,u=upgrades.find(x=>x.id===id),c=costOf(u);
+    row.querySelector('.cost').textContent=fmt(c);
+    row.querySelector('button').disabled=coins<c;
+  });
+}
+function buildShop(){
+  upgrades.forEach(u=>{
+    const row=document.createElement('div');row.className='item';row.dataset.id=u.id;
+    row.innerHTML='<div class="ic">'+u.ic+'</div><div class="info"><div class="nm">'+u.nm+'</div><div class="ds">'+u.ds()+'</div></div><button>购买 <span class="cost"></span></button>';
+    row.querySelector('button').addEventListener('pointerdown',()=>buy(u));
+    shopEl.appendChild(row);
+  });
+}
+function buy(u){
+  const c=costOf(u);
+  if(coins<c)return;
+  coins-=c;owned[u.id]++;recompute();msg.textContent=u.nm+' 已购买！('+owned[u.id]+' 级)';render();
+}
+tapBtn.addEventListener('pointerdown',()=>{coins+=clickPower;render();});
+function loop(ts){
+  if(!last)last=ts;
+  const dt=(ts-last)/1000;last=ts;
+  coins+=cps*dt;
+  render();
+  if((scoreTick++)%60===0){try{window.parent.postMessage({type:'awith-score',score:Math.floor(coins)},'*');}catch(e){}}
+  raf=requestAnimationFrame(loop);
+}
+buildShop();recompute();render();raf=requestAnimationFrame(loop);
+})();
+</script></body></html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>关灯游戏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(86vw,360px);}
+.cell{aspect-ratio:1/1;border-radius:8px;background:#2a2a32;cursor:pointer;box-shadow:inset 0 0 0 2px #1a1a20;transition:background .1s,box-shadow .1s;touch-action:manipulation;}
+.cell.on{background:#ffd24a;box-shadow:0 0 10px #ffd24a,inset 0 0 0 2px #b98f00;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">关灯游戏</div>
+<div id="hud">步数 <span id="moves">0</span></div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">点亮/熄灭全部关掉，点一格会翻转它和上下左右</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),movesEl=document.getElementById('moves'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const N=5;
+let grid=[],moves=0,running=false,els=[];
+function build(){
+  board.innerHTML='';els=[];
+  for(let i=0;i<N*N;i++){
+    const c=document.createElement('div');c.className='cell';
+    c.addEventListener('pointerdown',()=>click(i));
+    board.appendChild(c);els.push(c);
+  }
+}
+function press(i){
+  const r=Math.floor(i/N),c=i%N,set=[i];
+  if(r>0)set.push(i-N);if(r<N-1)set.push(i+N);
+  if(c>0)set.push(i-1);if(c<N-1)set.push(i+1);
+  set.forEach(k=>grid[k]^=1);
+}
+function click(i){
+  if(!running)return;
+  press(i);moves++;movesEl.textContent=moves;render();
+  if(won())win();
+}
+function render(){for(let i=0;i<N*N;i++)els[i].className='cell'+(grid[i]?' on':'');}
+function won(){return grid.every(v=>v===0);}
+function win(){
+  try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}
+  running=false;
+  msg.textContent='🎉 全部关灯！用了 '+moves+' 步　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+}
+function shuffle(){
+  grid=new Array(N*N).fill(0);
+  let cnt=0;
+  while(cnt<10){press(Math.floor(Math.random()*N*N));cnt++;}
+  if(won()){press(0);press(6);}
+  moves=0;movesEl.textContent=0;
+}
+startBtn.addEventListener('click',()=>{
+  shuffle();render();running=true;
+  msg.textContent='把所有格子都熄灭';startBtn.textContent='重新开始';
+});
+build();render();
+})();
+</script></body></html>

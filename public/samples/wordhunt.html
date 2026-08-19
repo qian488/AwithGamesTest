@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>字母猎人</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;max-width:min(94vw,480px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:min(90vw,360px);touch-action:none;user-select:none;-webkit-user-select:none;}
+.cell{aspect-ratio:1/1;background:#15151a;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:#cdd;text-transform:uppercase;cursor:pointer;}
+.cell.sel{background:#3a6ea5;color:#fff;}
+.cell.found{background:#2f7d4f;color:#fff;}
+#list{width:100%;max-width:360px;display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;font-size:15px;min-height:22px;}
+#list span{color:#aaa;}
+#list span.done{color:#7fd07f;text-decoration:line-through;}
+#msg{font-size:15px;min-height:22px;text-align:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-size:15px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🔍 字母猎人</div>
+<div id="hud">找到 <span id="found">0</span>/<span id="total">0</span>　时间 <span id="time">150</span>　得分 <span id="score">0</span></div>
+<div id="grid"></div>
+<div id="list"></div>
+<div id="msg">拖动选择相邻字母（含斜向）组成隐藏单词</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const foundEl=document.getElementById('found'),totalEl=document.getElementById('total'),timeEl=document.getElementById('time'),
+scoreEl=document.getElementById('score'),gridEl=document.getElementById('grid'),listEl=document.getElementById('list'),
+msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const SIZE=6;
+const POOL=["cat","dog","sun","moon","star","tree","fish","bird","frog","lion","bear","wolf","fire","rain","snow","leaf","rock","gold","blue","pink","king","cake","book","love","time","game","play","jump","fast","cold","warm","wind","wave","sand","rose","camel","tiger","horse","snake"];
+const ALPHA="AEIOURSTLNPCDGHBMFWY";
+const DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+let letters=[],cellEls=[],placed=[],foundCount=0,score=0,running=false,timer=null,timeLeft=0;
+let sel=[],dragging=false;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function buildGrid(){
+  letters=[];for(let r=0;r<SIZE;r++){letters.push(new Array(SIZE).fill(''));}
+  placed=[];
+  const pool=shuffle(POOL.slice());
+  const want=Math.min(7,pool.length);
+  for(let n=0;n<want;n++){
+    const word=pool[n].toUpperCase();
+    let done=false;
+    for(let attempt=0;attempt<60&&!done;attempt++){
+      const r=Math.floor(Math.random()*SIZE),c=Math.floor(Math.random()*SIZE);
+      const d=DIRS[Math.floor(Math.random()*DIRS.length)];
+      let ok=true;const cells=[];
+      for(let k=0;k<word.length;k++){
+        const rr=r+d[0]*k,cc=c+d[1]*k;
+        if(rr<0||rr>=SIZE||cc<0||cc>=SIZE){ok=false;break;}
+        if(letters[rr][cc]!==''&&letters[rr][cc]!==word[k]){ok=false;break;}
+        cells.push({r:rr,c:cc});
+      }
+      if(ok){
+        for(let k=0;k<word.length;k++)letters[cells[k].r][cells[k].c]=word[k];
+        placed.push({word:word,cells:cells,found:false});done=true;
+      }
+    }
+  }
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(letters[r][c]==='')letters[r][c]=ALPHA[Math.floor(Math.random()*ALPHA.length)];
+}
+function renderGrid(){
+  gridEl.innerHTML='';cellEls=[];
+  for(let r=0;r<SIZE;r++){
+    const row=[];
+    for(let c=0;c<SIZE;c++){
+      const d=document.createElement('div');d.className='cell';d.textContent=letters[r][c];
+      d.dataset.r=r;d.dataset.c=c;gridEl.appendChild(d);row.push(d);
+    }
+    cellEls.push(row);
+  }
+}
+function renderList(){
+  listEl.innerHTML='';
+  for(const p of placed){
+    const s=document.createElement('span');s.textContent=p.word;if(p.found)s.className='done';
+    listEl.appendChild(s);
+  }
+}
+function cellFromPoint(x,y){
+  const el=document.elementFromPoint(x,y);
+  if(el&&el.classList.contains('cell'))return el;
+  return null;
+}
+function inSel(r,c){return sel.some(s=>s.r===r&&s.c===c);}
+function clearSel(){for(const s of sel)cellEls[s.r][s.c].classList.remove('sel');sel=[];}
+function onDown(e){
+  if(!running)return;
+  e.preventDefault();
+  const el=cellFromPoint(e.clientX,e.clientY);
+  if(!el)return;
+  clearSel();dragging=true;
+  sel.push({r:+el.dataset.r,c:+el.dataset.c});el.classList.add('sel');
+}
+function onMove(e){
+  if(!running||!dragging)return;
+  e.preventDefault();
+  const el=cellFromPoint(e.clientX,e.clientY);
+  if(!el)return;
+  const r=+el.dataset.r,c=+el.dataset.c;
+  const last=sel[sel.length-1];
+  if(last.r===r&&last.c===c)return;
+  const secondLast=sel[sel.length-2];
+  if(secondLast&&secondLast.r===r&&secondLast.c===c){const rem=sel.pop();cellEls[rem.r][rem.c].classList.remove('sel');return;}
+  if(inSel(r,c))return;
+  if(Math.abs(last.r-r)<=1&&Math.abs(last.c-c)<=1){sel.push({r,c});el.classList.add('sel');}
+}
+function onUp(e){
+  if(!running||!dragging)return;
+  dragging=false;
+  let word='';for(const s of sel)word+=letters[s.r][s.c];
+  const rev=word.split('').reverse().join('');
+  let matched=null;
+  for(const p of placed){if(!p.found&&(p.word===word||p.word===rev)){matched=p;break;}}
+  if(matched){
+    matched.found=true;foundCount++;foundEl.textContent=foundCount;
+    score+=matched.word.length*2;scoreEl.textContent=score;
+    for(const s of matched.cells)cellEls[s.r][s.c].classList.add('found');
+    renderList();
+    msg.textContent='✅ 找到 '+matched.word+'！ ('+foundCount+'/'+placed.length+')';
+    if(foundCount===placed.length)win();
+  }else if(sel.length>1){
+    msg.textContent='「'+word+'」不是隐藏单词';
+  }
+  clearSel();
+}
+function tick(){
+  timeLeft--;timeEl.textContent=timeLeft;
+  if(timeLeft<=0)end();
+}
+function start(){
+  buildGrid();renderGrid();renderList();
+  foundCount=0;foundEl.textContent=0;score=0;scoreEl.textContent=0;totalEl.textContent=placed.length;
+  timeLeft=150;timeEl.textContent=150;running=true;
+  if(timer)clearInterval(timer);
+  timer=setInterval(tick,1000);
+  msg.textContent='找到全部 '+placed.length+' 个单词！拖动选择字母';
+  startBtn.style.display='none';
+}
+function win(){
+  running=false;if(timer){clearInterval(timer);timer=null;}
+  msg.textContent='🎉 全部找到！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';startBtn.style.display='';
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;if(timer){clearInterval(timer);timer=null;}
+  msg.textContent='时间到！找到 '+foundCount+'/'+placed.length+'，得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';startBtn.style.display='';
+}
+startBtn.addEventListener('click',start);
+gridEl.addEventListener('pointerdown',onDown);
+gridEl.addEventListener('pointermove',onMove);
+window.addEventListener('pointerup',onUp);
+gridEl.addEventListener('contextmenu',e=>e.preventDefault());
+})();
+</script></body></html>

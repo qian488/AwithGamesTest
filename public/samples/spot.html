@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>找不同</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;max-width:min(94vw,520px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#boards{display:flex;gap:8px;width:100%;}
+.panel{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:#15151a;padding:6px;border-radius:10px;}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,4.5vw,24px);background:#23232b;border-radius:6px;cursor:pointer;user-select:none;transition:transform .08s;}
+.cell:active{transform:scale(.9);}
+.cell.found{background:#2e6b3a;box-shadow:inset 0 0 0 2px #6fe07a;}
+.cell.wrong{background:#7a2e2e;animation:flash .3s;}
+@keyframes flash{from{background:#b53b3b;}to{background:#7a2e2e;}}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">找不同 🔍</div>
+<div id="hud">已找到 <span id="found">0</span>/<span id="total">5</span>　用时 <span id="time">0</span>s</div>
+<div id="boards"><div class="panel" id="left"></div><div class="panel" id="right"></div></div>
+<button id="start">开始游戏</button>
+<div id="msg">点击左右图中不一样的地方，找齐所有不同即获胜</div>
+</div>
+<script>
+(function(){
+const PALETTE=['🍎','🍌','🍇','🍓','🍊','🍉','🍒','🥝','🍑','🥥','🐶','🐱','🐭','🐰','🦊','🐻','🐼','🐨','⚽','🏀','⭐','❤️','🔥','🌸','🌙','⚡'];
+const COLS=5,ROWS=4,N=COLS*ROWS,K=5;
+const leftEl=document.getElementById('left'),rightEl=document.getElementById('right');
+const foundEl=document.getElementById('found'),totalEl=document.getElementById('total'),timeEl=document.getElementById('time');
+const startBtn=document.getElementById('start'),msg=document.getElementById('msg');
+let leftCells=[],rightCells=[],diffSet,found,elapsed,penalty,timer,running;
+function rnd(n){return Math.floor(Math.random()*n);}
+function pickDiff(){const idx=[];while(idx.length<K){const i=rnd(N);if(!idx.includes(i))idx.push(i);}return new Set(idx);}
+function build(){
+  leftEl.innerHTML='';rightEl.innerHTML='';leftCells=[];rightCells=[];
+  const base=[];for(let i=0;i<N;i++)base.push(PALETTE[rnd(PALETTE.length)]);
+  diffSet=pickDiff();found=new Set();elapsed=0;penalty=0;
+  for(let i=0;i<N;i++){
+    let L=base[i],R=base[i];
+    if(diffSet.has(i)){let d;do{d=PALETTE[rnd(PALETTE.length)];}while(d===base[i]);R=d;}
+    const lc=document.createElement('div');lc.className='cell';lc.textContent=L;
+    const rc=document.createElement('div');rc.className='cell';rc.textContent=R;
+    lc.addEventListener('pointerdown',()=>click(i));
+    rc.addEventListener('pointerdown',()=>click(i));
+    leftEl.appendChild(lc);rightEl.appendChild(rc);
+    leftCells.push(lc);rightCells.push(rc);
+  }
+  foundEl.textContent=0;timeEl.textContent=0;totalEl.textContent=K;
+}
+function click(i){
+  if(!running)return;
+  if(diffSet.has(i)&&!found.has(i)){
+    found.add(i);leftCells[i].classList.add('found');rightCells[i].classList.add('found');
+    foundEl.textContent=found.size;
+    if(found.size>=K){win();}
+    else msg.textContent='找到了！还差 '+(K-found.size)+' 处';
+  }else if(!diffSet.has(i)||found.has(i)){
+    if(found.has(i))return;
+    penalty+=5;timeEl.textContent=elapsed+penalty;
+    const cell=found.has(i)?null:(diffSet.has(i)?null:leftCells[i]);
+    leftCells[i].classList.add('wrong');rightCells[i].classList.add('wrong');
+    setTimeout(()=>{leftCells[i].classList.remove('wrong');rightCells[i].classList.remove('wrong');},300);
+    msg.textContent='点错啦！+5 秒惩罚';
+  }
+}
+function tick(){if(!running)return;elapsed++;timeEl.textContent=elapsed+penalty;}
+function win(){running=false;clearInterval(timer);msg.textContent='全部找到，用时 '+(elapsed+penalty)+' 秒 🎉';startBtn.textContent='再玩一次';try{window.parent.postMessage({type:'awith-score',score:found.size},'*');}catch(e){}}
+startBtn.addEventListener('click',()=>{
+  build();running=true;clearInterval(timer);timer=setInterval(tick,1000);
+  msg.textContent='仔细观察两幅图，找出 '+K+' 处不同';startBtn.textContent='重新开始';
+});
+})();
+</script></body></html>

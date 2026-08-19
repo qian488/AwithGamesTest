@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>国际跳棋</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;max-width:min(94vw,480px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:14px;font-size:14px;font-weight:700;align-items:center;flex-wrap:wrap;justify-content:center;}
+#turn{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:100%;background:#15151a;padding:6px;border-radius:10px;}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;position:relative;font-size:0;}
+.cell.light{background:#b9a87f;}
+.cell.dark{background:#4a4036;cursor:pointer;}
+.cell.sel{box-shadow:inset 0 0 0 3px #ffd24a;}
+.cell.cont{box-shadow:inset 0 0 0 3px #ff7a7a;}
+.cell.hint::after{content:'';position:absolute;width:34%;height:34%;border-radius:50%;background:rgba(111,224,122,.85);}
+.piece{width:74%;height:74%;border-radius:50%;box-shadow:0 2px 3px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;}
+.piece.r{background:radial-gradient(circle at 35% 30%,#ff8a8a,#c23b3b);}
+.piece.b{background:radial-gradient(circle at 35% 30%,#555,#1a1a1a);}
+.piece.king::after{content:'♔';color:#ffd24a;font-size:16px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">国际跳棋 ⚪</div>
+<div id="hud"><span id="turn">轮到你（红方）</span><span id="cap">黑方剩 12</span></div>
+<button id="start">开始游戏</button>
+<div id="board"></div>
+<div id="msg">点击你的红子，再点高亮格落子；有吃子时必须吃</div>
+</div>
+<script>
+(function(){
+const boardEl=document.getElementById('board'),startBtn=document.getElementById('start');
+const turnEl=document.getElementById('turn'),capEl=document.getElementById('cap'),msg=document.getElementById('msg');
+const KDIRS=[[-1,-1],[-1,1],[1,-1],[1,1]],RDIRS=[[-1,-1],[-1,1]],BDIRS=[[1,-1],[1,1]];
+let board=null,selected=null,legalDest=[],mustContinue=null,turn='r',gameOver=false,aiTimer=null;
+function inB(r,c){return r>=0&&c>=0&&r<8&&c<8;}
+function initBoard(){
+  board=Array.from({length:8},()=>Array(8).fill(null));
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++)if((r+c)%2===1){
+    if(r<3)board[r][c]={color:'b',king:false};
+    else if(r>4)board[r][c]={color:'r',king:false};
+  }
+}
+function getCaptures(r,c,piece){
+  const res=[],dirs=piece.king?KDIRS:(piece.color==='r'?RDIRS:BDIRS);
+  for(const [dr,dc] of dirs){
+    const mr=r+dr,mc=c+dc,tr=r+2*dr,tc=c+2*dc;
+    if(!inB(tr,tc))continue;
+    const mid=board[mr][mc],tgt=board[tr][tc];
+    if(mid&&mid.color!==piece.color&&!tgt)res.push({midR:mr,midC:mc,toR:tr,toC:tc});
+  }
+  return res;
+}
+function getSimple(r,c,piece){
+  const res=[],dirs=piece.king?KDIRS:(piece.color==='r'?RDIRS:BDIRS);
+  for(const [dr,dc] of dirs){const tr=r+dr,tc=c+dc;if(inB(tr,tc)&&!board[tr][tc])res.push({toR:tr,toC:tc});}
+  return res;
+}
+function hasAnyCapture(color){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.color===color&&getCaptures(r,c,p).length)return true;}return false;}
+function hasAnyMove(color){for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.color===color&&(getCaptures(r,c,p).length||getSimple(r,c,p).length))return true;}return false;}
+function countPieces(color){let n=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.color===color)n++;}return n;}
+function legalFor(r,c){
+  const piece=board[r][c];
+  if(hasAnyCapture('r')){const caps=getCaptures(r,c,piece);return caps.map(cp=>({r:cp.toR,c:cp.toC,cap:true,midR:cp.midR,midC:cp.midC}));}
+  return getSimple(r,c,piece).map(s=>({r:s.toR,c:s.toC,cap:false}));
+}
+function render(){
+  boardEl.innerHTML='';
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const cell=document.createElement('div');
+    cell.className='cell '+((r+c)%2===1?'dark':'light');
+    const p=board[r][c];
+    if(p){
+      const pe=document.createElement('div');
+      pe.className='piece '+p.color+(p.king?' king':'');
+      cell.appendChild(pe);
+    }
+    if(selected&&selected.r===r&&selected.c===c)cell.classList.add('sel');
+    if(mustContinue&&mustContinue.r===r&&mustContinue.c===c)cell.classList.add('cont');
+    if(legalDest.some(d=>d.r===r&&d.c===c))cell.classList.add('hint');
+    cell.addEventListener('click',()=>onCell(r,c));
+    boardEl.appendChild(cell);
+  }
+  turnEl.textContent=gameOver?'游戏结束':(turn==='r'?'轮到你（红方）':'电脑思考中（黑方）');
+  capEl.textContent='黑方剩 '+countPieces('b');
+}
+function onCell(r,c){
+  if(gameOver||turn!=='r')return;
+  if(mustContinue){
+    if(legalDest.some(d=>d.r===r&&d.c===c))doPlayerMove(r,c);
+    return;
+  }
+  if(selected){
+    if(legalDest.some(d=>d.r===r&&d.c===c)){doPlayerMove(r,c);return;}
+    if(board[r][c]&&board[r][c].color==='r'){select(r,c);return;}
+    selected=null;legalDest=[];render();return;
+  }
+  if(board[r][c]&&board[r][c].color==='r')select(r,c);
+}
+function select(r,c){selected={r,c};legalDest=legalFor(r,c);render();}
+function doPlayerMove(r,c){
+  const d=legalDest.find(x=>x.r===r&&x.c===c);if(!d)return;
+  const from=selected,piece=board[from.r][from.c];
+  if(d.cap){
+    board[d.r][d.c]=piece;board[from.r][from.c]=null;board[d.midR][d.midC]=null;
+    let promoted=false;
+    if(!piece.king&&((piece.color==='r'&&d.r===0)||(piece.color==='b'&&d.r===7))){piece.king=true;promoted=true;}
+    if(promoted){endTurnAfterPlayer();}
+    else{
+      const further=getCaptures(d.r,d.c,piece);
+      if(further.length){selected={r:d.r,c:d.c};legalDest=further.map(cp=>({r:cp.toR,c:cp.toC,cap:true,midR:cp.midR,midC:cp.midC}));mustContinue={r:d.r,c:d.c};render();return;}
+      else endTurnAfterPlayer();
+    }
+  }else{
+    board[d.r][d.c]=piece;board[from.r][from.c]=null;
+    if(!piece.king&&((piece.color==='r'&&d.r===0)||(piece.color==='b'&&d.r===7)))piece.king=true;
+    endTurnAfterPlayer();
+  }
+}
+function endTurnAfterPlayer(){
+  selected=null;legalDest=[];mustContinue=null;turn='b';render();
+  if(checkEnd())return;
+  clearTimeout(aiTimer);aiTimer=setTimeout(aiTurn,350);
+}
+function applyCapture(from,cap){
+  const piece=board[from.r][from.c];
+  board[cap.toR][cap.toC]=piece;board[from.r][from.c]=null;board[cap.midR][cap.midC]=null;
+  let promoted=false;
+  if(!piece.king&&((piece.color==='r'&&cap.toR===0)||(piece.color==='b'&&cap.toR===7))){piece.king=true;promoted=true;}
+  return promoted;
+}
+function aiTurn(){
+  if(gameOver)return;
+  let pos=null;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.color==='b'&&getCaptures(r,c,p).length){pos={r,c};break;}}
+  if(pos){
+    while(true){
+      const caps=getCaptures(pos.r,pos.c,board[pos.r][pos.c]);
+      if(!caps.length)break;
+      const cap=caps[Math.floor(Math.random()*caps.length)];
+      const promoted=applyCapture(pos,cap);
+      pos={r:cap.toR,c:cap.toC};
+      if(promoted)break;
+    }
+  }else{
+    const moves=[];
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=board[r][c];if(p&&p.color==='b')for(const s of getSimple(r,c,p))moves.push({r,c,toR:s.toR,toC:s.toC});}
+    if(!moves.length){endGame('r');return;}
+    const promo=moves.filter(m=>!board[m.r][m.c].king&&m.toR===7);
+    const m=(promo.length?promo:moves)[Math.floor(Math.random()*(promo.length?promo.length:moves.length))];
+    const piece=board[m.r][m.c];
+    board[m.toR][m.toC]=piece;board[m.r][m.c]=null;
+    if(!piece.king&&m.toR===7)piece.king=true;
+  }
+  turn='r';render();
+  if(checkEnd())return;
+  msg.textContent='轮到你了';
+}
+function checkEnd(){
+  if(!countPieces('b')){endGame('r');return true;}
+  if(!countPieces('r')){endGame('b');return true;}
+  if(!hasAnyMove('b')){endGame('r');return true;}
+  if(!hasAnyMove('r')){endGame('b');return true;}
+  return false;
+}
+function endGame(winner){
+  try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}
+  gameOver=true;clearTimeout(aiTimer);
+  msg.textContent=(winner==='r'?'你赢了！🎉 击溃黑方':'你输了，红方被吃光');
+  startBtn.textContent='再玩一次';
+}
+startBtn.addEventListener('click',()=>{
+  clearTimeout(aiTimer);initBoard();selected=null;legalDest=[];mustContinue=null;turn='r';gameOver=false;
+  msg.textContent='点击红子开始，有吃子必须吃';startBtn.textContent='重新开始';
+  render();
+});
+initBoard();render();
+})();
+</script></body></html>

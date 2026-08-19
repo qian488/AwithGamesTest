@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>电子宠物</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:min(94vw,480px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;flex-direction:column;gap:8px;width:100%;font-size:14px;}
+.stat{display:flex;align-items:center;gap:8px;}
+.stat b{width:48px;color:#ffd24a;}
+.bar{flex:1;height:14px;background:#33333c;border-radius:8px;overflow:hidden;}
+.bar i{display:block;height:100%;width:100%;transition:width .25s;}
+#pet{position:relative;width:140px;height:140px;display:flex;align-items:center;justify-content:center;font-size:86px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3a3a45,#222229);box-shadow:inset 0 -8px 14px rgba(0,0,0,.45);}
+#pet.bounce{animation:bz .4s ease;}
+@keyframes bz{0%{transform:translateY(0)}40%{transform:translateY(-12px)}100%{transform:translateY(0)}}
+#score{font-size:16px;}#score b{color:#ffd24a;}
+#btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+button{flex:1;min-width:88px;background:#5b8cff;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-size:15px;cursor:pointer;}
+button:active{transform:translateY(1px);}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#aaa;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🐣 电子宠物</div>
+<div id="hud">
+  <div class="stat"><b>饱食</b><div class="bar"><i id="barFood" style="background:#6fd36f"></i></div></div>
+  <div class="stat"><b>心情</b><div class="bar"><i id="barMood" style="background:#ff9f43"></i></div></div>
+  <div class="stat"><b>清洁</b><div class="bar"><i id="barClean" style="background:#4ec3ff"></i></div></div>
+</div>
+<div id="pet">🐣</div>
+<div id="score">陪伴 <b id="age">0</b> 天　得分 <b id="scoreVal">0</b></div>
+<div id="btns">
+  <button id="feed">🍎 喂食</button>
+  <button id="play">🎾 玩耍</button>
+  <button id="clean">🛁 清洁</button>
+</div>
+<button id="start">开始养育</button>
+<div id="msg">照顾好它：三项归零就会离家出走哦</div>
+</div>
+<script>
+(function(){
+const petEl=document.getElementById('pet'),ageEl=document.getElementById('age'),scoreEl=document.getElementById('scoreVal'),
+  bFood=document.getElementById('barFood'),bMood=document.getElementById('barMood'),bClean=document.getElementById('barClean'),
+  msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const feedBtn=document.getElementById('feed'),playBtn=document.getElementById('play'),cleanBtn=document.getElementById('clean');
+let food=100,mood=100,clean=100,age=0,score=0,running=false,clock,decay=0;
+const faces={happy:'😄',ok:'🐣',sad:'😟',dead:'💤'};
+function render(){
+  bFood.style.width=food+'%';bMood.style.width=mood+'%';bClean.style.width=clean+'%';
+  ageEl.textContent=age;scoreEl.textContent=score;
+  let f=faces.ok;
+  const m=Math.min(food,mood,clean);
+  if(m<=0)f=faces.dead;else if(m<30)f=faces.sad;else if(m>70)f=faces.happy;
+  if(running||food+mood+clean>0)petEl.textContent=f;
+}
+function bounce(){petEl.classList.remove('bounce');void petEl.offsetWidth;petEl.classList.add('bounce');}
+function feed(){if(!running)return;food=Math.min(100,food+25);score+=5;msg.textContent='好吃！饱食度上升了';bounce();render();}
+function play(){if(!running)return;mood=Math.min(100,mood+28);food=Math.max(0,food-8);clean=Math.max(0,clean-10);score+=8;msg.textContent='玩得真开心～';bounce();render();}
+function doClean(){if(!running)return;clean=Math.min(100,clean+30);mood=Math.max(0,mood-5);score+=4;msg.textContent='干干净净！';bounce();render();}
+feedBtn.addEventListener('pointerdown',feed);playBtn.addEventListener('pointerdown',play);cleanBtn.addEventListener('pointerdown',doClean);
+function tick(){
+  decay+=1;
+  food=Math.max(0,food-3);mood=Math.max(0,mood-2.5);clean=Math.max(0,clean-2);
+  if(food<=0||mood<=0||clean<=0){end();return;}
+  if(food>25&&mood>25&&clean>25){score+=2;}
+  if(decay>=6){decay=0;age++;}
+  render();
+}
+function end(){
+  running=false;clearInterval(clock);
+  petEl.textContent=faces.dead;
+  msg.textContent='它离家出走啦…陪伴了 '+age+' 天，得分 '+score+'　点击再养一只';
+  startBtn.textContent='再养一只';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function start(){
+  food=100;mood=100;clean=100;age=0;score=0;decay=0;running=true;
+  msg.textContent='照顾好它的饱食、心情和清洁～';
+  startBtn.textContent='养育中…';
+  render();clearInterval(clock);clock=setInterval(tick,1000);
+}
+startBtn.addEventListener('click',start);
+render();
+})();
+</script></body></html>

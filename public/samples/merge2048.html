@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>合并2048</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:min(94vw,480px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}#hud span{color:#ffd24a;}
+#board{width:min(86vw,360px);aspect-ratio:1/1;background:#2a2a32;padding:10px;border-radius:12px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:10px;}
+.cell{background:#33333c;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;color:#fff;}
+.cell.v2{background:#eee4da;color:#5b5147}.cell.v4{background:#ede0c8;color:#5b5147}.cell.v8{background:#f2b179;color:#fff}.cell.v16{background:#f59563;color:#fff}.cell.v32{background:#f67c5f;color:#fff}.cell.v64{background:#f65e3b;color:#fff}.cell.v128{background:#edcf72;color:#fff;font-size:22px}.cell.v256{background:#edcc61;color:#fff;font-size:22px}.cell.v512{background:#edc850;color:#fff;font-size:22px}.cell.v1024{background:#edc53f;color:#fff;font-size:18px}.cell.v2048{background:#edc22e;color:#fff;font-size:18px}.cell.big{background:#3c3a32;color:#fff;font-size:16px}
+#pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,44px);gap:6px;justify-content:center;}
+#pad button{background:#5b8cff;color:#fff;border:0;border-radius:8px;font-size:20px;cursor:pointer;}
+#pad .sp{visibility:hidden;}
+button.start{background:#5b8cff;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:20px;color:#aaa;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🔀 合并2048</div>
+<div id="hud">得分 <span id="score">0</span>　最高 <span id="best">0</span></div>
+<div id="board"></div>
+<div id="pad">
+  <span class="sp"></span><button data-d="up">▲</button><span class="sp"></span>
+  <button data-d="left">◀</button><button data-d="down">▼</button><button data-d="right">▶</button>
+</div>
+<button class="start" id="start">开始游戏</button>
+<div id="msg">方向键 / 滑动 / 方向按钮移动，相同数字合并</div>
+</div>
+<script>
+(function(){
+const boardEl=document.getElementById('board'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),
+  msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let board,score,best=0,won,over,running;
+const N=4;
+function cls(v){if(v<=2048)return 'v'+v;return 'big';}
+function render(){
+  boardEl.innerHTML='';
+  for(let i=0;i<N*N;i++){
+    const v=board[i];const d=document.createElement('div');d.className='cell'+(v?(' '+cls(v)):'');
+    d.textContent=v?v:'';boardEl.appendChild(d);
+  }
+  scoreEl.textContent=score;bestEl.textContent=best;
+}
+function emptyCells(){const a=[];for(let i=0;i<N*N;i++)if(!board[i])a.push(i);return a;}
+function spawn(){
+  const e=emptyCells();if(!e.length)return;
+  const i=e[(Math.random()*e.length)|0];board[i]=Math.random()<0.9?2:4;
+}
+function slideLine(line){
+  let arr=line.filter(v=>v);const res=[];
+  for(let i=0;i<arr.length;i++){
+    if(i+1<arr.length&&arr[i]===arr[i+1]){res.push(arr[i]*2);score+=arr[i]*2;i++;}
+    else res.push(arr[i]);
+  }
+  while(res.length<N)res.push(0);
+  return res;
+}
+function getLine(dir,r){
+  const out=[];
+  for(let c=0;c<N;c++){
+    if(dir==='left')out.push(board[r*N+c]);
+    else if(dir==='right')out.push(board[r*N+(N-1-c)]);
+    else if(dir==='up')out.push(board[c*N+r]);
+    else out.push(board[(N-1-c)*N+r]);
+  }
+  return out;
+}
+function setLine(dir,r,line){
+  for(let c=0;c<N;c++){
+    const v=line[c];
+    if(dir==='left')board[r*N+c]=v;
+    else if(dir==='right')board[r*N+(N-1-c)]=v;
+    else if(dir==='up')board[c*N+r]=v;
+    else board[(N-1-c)*N+r]=v;
+  }
+}
+function move(dir){
+  if(!running||over)return;
+  let moved=false;
+  for(let r=0;r<N;r++){
+    const before=getLine(dir,r);
+    const after=slideLine(before);
+    for(let c=0;c<N;c++)if(before[c]!==after[c])moved=true;
+    setLine(dir,r,after);
+  }
+  if(moved){
+    spawn();render();
+    if(!won&&board.indexOf(2048)>=0){won=true;msg.textContent='🎉 合成 2048！可以继续挑战';}
+    if(board.indexOf(2048)>=0&&!won){}
+    if(isOver())end();
+  }
+}
+function canMove(){
+  if(emptyCells().length)return true;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const v=board[r*N+c];
+    if(c+1<N&&board[r*N+c+1]===v)return true;
+    if(r+1<N&&board[(r+1)*N+c]===v)return true;
+  }
+  return false;
+}
+function isOver(){return !canMove();}
+function end(){
+  over=true;running=false;
+  msg.textContent='游戏结束！得分 '+score+'　点击重新开始';
+  startBtn.textContent='重新开始';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function start(){
+  board=new Array(N*N).fill(0);score=0;won=false;over=false;running=true;
+  spawn();spawn();render();
+  msg.textContent='方向键 / 滑动 / 方向按钮合并相同数字';
+  startBtn.textContent='重新开始';
+}
+document.addEventListener('keydown',e=>{
+  const m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+  if(m[e.key]){e.preventDefault();move(m[e.key]);}
+});
+let tsx=0,tsy=0;
+boardEl.addEventListener('pointerdown',e=>{tsx=e.clientX;tsy=e.clientY;});
+boardEl.addEventListener('pointerup',e=>{
+  const dx=e.clientX-tsx,dy=e.clientY-tsy;
+  if(Math.abs(dx)<20&&Math.abs(dy)<20)return;
+  if(Math.abs(dx)>Math.abs(dy))move(dx>0?'right':'left');else move(dy>0?'down':'up');
+});
+document.querySelectorAll('#pad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();move(b.dataset.d);}));
+startBtn.addEventListener('click',start);
+start();
+})();
+</script></body></html>

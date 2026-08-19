@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>殖民星球</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;flex-wrap:wrap;gap:12px;font-size:15px;font-weight:700;justify-content:center;}
+#hud span{color:#ffd24a;}
+#palette{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
+.bld{background:#33333d;color:#eee;border:2px solid transparent;border-radius:6px;padding:6px 9px;font-size:13px;cursor:pointer;}
+.bld.sel{border-color:#5b8cff;background:#3a3a4a;}
+.bld small{display:block;color:#9aa;font-weight:400;font-size:11px;}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(92vw,360px);}
+.cell{position:relative;aspect-ratio:1/1;border-radius:6px;background:#2a2a33;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;user-select:none;transition:transform .08s;}
+.cell:active{transform:scale(.94);}
+.cell.lock{cursor:not-allowed;opacity:.5;}
+button.go{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;color:#bbb;max-width:360px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #60606d, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">殖民星球 🪐</div>
+<div id="hud">人口 <span id="pop">5</span>　矿物 <span id="min">30</span>　食物 <span id="food">20</span>　能源 <span id="en">10</span></div>
+<div id="palette">
+<div class="bld sel" data-t="mine">⛏️矿场<small>10矿 +1矿/秒</small></div>
+<div class="bld" data-t="farm">🌾农场<small>8矿 +1食/秒</small></div>
+<div class="bld" data-t="hab">🏠居住<small>12矿5能 +人口</small></div>
+<div class="bld" data-t="sol">☀️太阳能<small>10矿 +1能/秒</small></div>
+</div>
+<div id="grid"></div>
+<button class="go" id="start">开始殖民</button>
+<div id="msg">选择建筑后点击星球空地建造，人口达到 60 即胜利</div>
+</div>
+<script>
+(function(){
+const SIZE=5, GOAL=60;
+const grid=document.getElementById('grid'),popEl=document.getElementById('pop'),minEl=document.getElementById('min'),foodEl=document.getElementById('food'),enEl=document.getElementById('en'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const palBtns=document.querySelectorAll('.bld');
+let tiles=[],minerals,food,energy,pop,sel='mine',running=false,clock;
+const COST={mine:{min:10},farm:{min:8},hab:{min:12,en:5},sol:{min:10}};
+const ICON={mine:'⛏️',farm:'🌾',hab:'🏠',sol:'☀️'};
+palBtns.forEach(b=>b.addEventListener('pointerdown',()=>{palBtns.forEach(x=>x.classList.remove('sel'));b.classList.add('sel');sel=b.dataset.t;}));
+function build(){
+  grid.innerHTML='';tiles=[];
+  for(let y=0;y<SIZE;y++){const row=[];for(let x=0;x<SIZE;x++){
+    const c=document.createElement('div');c.className='cell';c.dataset.x=x;c.dataset.y=y;c.dataset.t='';
+    c.addEventListener('pointerdown',()=>place(x,y));
+    grid.appendChild(c);row.push(c);
+  }tiles.push(row);}
+}
+function place(x,y){
+  if(!running)return;
+  const c=tiles[y][x];
+  if(c.dataset.t)return;
+  const cost=COST[sel];
+  if(minerals<(cost.min||0)||energy<(cost.en||0)){msg.textContent='资源不足，无法建造'+ICON[sel];return;}
+  minerals-=cost.min||0;energy-=cost.en||0;
+  c.dataset.t=sel;c.textContent=ICON[sel];
+  minEl.textContent=Math.floor(minerals);enEl.textContent=Math.floor(energy);
+}
+function count(t){let n=0;for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(tiles[y][x].dataset.t===t)n++;return n;}
+function tick(){
+  const mines=count('mine'),farms=count('farm'),habs=count('hab'),sols=count('sol');
+  minerals+=mines;energy+=sols;
+  food+=farms-pop*0.2;
+  pop+=habs*0.5;
+  if(food<0){food=0;end(false);return;}
+  popEl.textContent=Math.floor(pop);minEl.textContent=Math.floor(minerals);foodEl.textContent=Math.floor(food);enEl.textContent=Math.floor(energy);
+  if(pop>=GOAL)end(true);
+}
+function end(win){
+  running=false;clearInterval(clock);
+  const score=Math.floor(pop);
+  msg.textContent=(win?'殖民成功！人口 '+score:'饥荒！人口 '+score)+'　点击再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  build();minerals=30;food=20;energy=10;pop=5;
+  popEl.textContent=5;minEl.textContent=30;foodEl.textContent=20;enEl.textContent=10;
+  msg.textContent='建造农场与居住区，把人口拉到 60';startBtn.textContent='殖民中…';
+  running=true;clearInterval(clock);clock=setInterval(tick,1000);
+});
+})();
+</script></body></html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>神话大陆</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(92vw,320px);}
+.card{aspect-ratio:1/1;border-radius:10px;background:#2a2a31;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;user-select:none;transition:background .15s;}
+.card.up{background:#3a3358;}
+.card.done{background:#2c4a2e;cursor:default;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:20px;text-align:center;max-width:320px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #6a6483, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🔮 神话大陆</div>
+<div id="hud">步数 <span id="moves">0</span>　时间 <span id="time">0</span>s</div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">翻开两张卡牌，配对相同神话符号。用最少步数完成！</div>
+</div>
+<script>
+(function(){
+  const boardEl=document.getElementById('board'),movesEl=document.getElementById('moves'),timeEl=document.getElementById('time');
+  const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+  const SYMS=['🔮','⚡','🔥','🌊','🌿','🌟','🌙','☀️'];
+  let deck=[],up=[],done=[],first=-1,lock=false,moves,matched,startT,clock,running,over;
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+  function init(){
+    boardEl.innerHTML='';
+    let s=[];SYMS.forEach(function(x){s.push(x);s.push(x);});shuffle(s);deck=s;
+    up=[];done=[];first=-1;lock=false;moves=0;matched=0;
+    for(let i=0;i<16;i++){
+      const d=document.createElement('div');d.className='card';
+      d.addEventListener('pointerdown',(function(k){return function(){flip(k);};})(i));
+      boardEl.appendChild(d);up.push(false);done.push(false);
+    }
+    render();
+  }
+  function render(){
+    for(let i=0;i<16;i++){
+      const d=boardEl.children[i];
+      d.textContent=up[i]?deck[i]:'';
+      d.className='card'+(up[i]?' up':'')+(done[i]?' done':'');
+    }
+    movesEl.textContent=moves;
+  }
+  function flip(i){
+    if(!running||over||lock)return;
+    if(up[i]||done[i])return;
+    if(first===-1){first=i;up[i]=true;render();return;}
+    if(i===first)return;
+    up[i]=true;moves++;render();
+    if(deck[first]===deck[i]){
+      matched++;
+      done[first]=true;done[i]=true;
+      first=-1;
+      if(matched===8)win();
+    }else{
+      lock=true;
+      const a=first;first=-1;
+      setTimeout(function(){up[a]=false;up[i]=false;lock=false;render();},700);
+    }
+  }
+  function tick(){
+    if(!running||over)return;
+    timeEl.textContent=Math.floor((Date.now()-startT)/1000);
+  }
+  function win(){
+    over=true;running=false;clearInterval(clock);
+    const sec=Math.floor((Date.now()-startT)/1000);
+    const score=Math.max(0,1000-moves*15-sec*3);
+    msg.textContent='全部配对！步数 '+moves+'　时间 '+sec+'s　得分 '+score;
+    startBtn.textContent='再玩一次';
+    try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  }
+  function start(){
+    over=false;running=true;init();
+    startT=Date.now();timeEl.textContent=0;
+    startBtn.textContent='重新开始';
+    msg.textContent='翻开两张卡牌配对相同符号';
+    clearInterval(clock);clock=setInterval(tick,1000);
+  }
+  startBtn.addEventListener('click',start);
+})();
+</script></body></html>

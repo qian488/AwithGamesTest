@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>桌游UNO</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px;}
+h1{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:12px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;align-items:center;}
+#hud b{color:#ffd24a;}
+#colorchip{display:inline-block;min-width:30px;text-align:center;padding:2px 8px;border-radius:10px;color:#fff;font-weight:700;}
+#board{width:min(94vw,520px);display:flex;flex-direction:column;gap:8px;align-items:center;}
+#opp{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+.opp{background:#2a2a33;border-radius:8px;padding:6px 8px;min-width:80px;text-align:center;}
+.oname{font-size:13px;font-weight:700;}
+.ocount{font-size:12px;color:#ffd24a;}
+.backs{display:flex;gap:2px;justify-content:center;margin-top:4px;}
+.back{width:14px;height:20px;background:repeating-linear-gradient(45deg,#3a3a55,#3a3a55 4px,#2c2c44 4px,#2c2c44 8px);border-radius:3px;}
+#piles{display:flex;gap:18px;align-items:center;justify-content:center;margin:4px 0;}
+.card{position:relative;width:54px;height:78px;border-radius:8px;box-shadow:0 2px 5px rgba(0,0,0,.5);flex:0 0 auto;user-select:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;}
+.card .big{line-height:1;}
+.card.wild{background:conic-gradient(#e23,#ec3,#3a3,#37c,#e23);color:#fff;}
+.card.playable{outline:3px solid #ffd24a;cursor:pointer;transform:translateY(-6px);transition:transform .1s;}
+.card.drawpile{cursor:pointer;background:#33333d;color:#aab;font-size:26px;}
+#hand{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:84px;}
+#colors{display:flex;gap:8px;justify-content:center;min-height:0;}
+#colors .c{width:40px;height:40px;border-radius:8px;border:0;cursor:pointer;}
+#controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:default;}
+button.alt{background:#444;}
+button.sel{outline:2px solid #ffd24a;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#cdd;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<h1>桌游 UNO</h1>
+<div id="hud">颜色 <span id="colorchip">?</span>　方向 <b id="dir">↻</b>　你的牌 <b id="yc">0</b>　分数 <b id="score">0</b></div>
+<div id="board">
+  <div id="opp"></div>
+  <div id="piles"><div id="discard"></div><div id="draw"></div></div>
+  <div id="hand"></div>
+  <div id="colors"></div>
+</div>
+<div id="controls">
+  <span style="font-size:13px;align-self:center">对手:</span>
+  <button class="oppbtn alt" data-o="1">1</button>
+  <button class="oppbtn alt" data-o="2">2</button>
+  <button class="oppbtn sel" data-o="3">3</button>
+  <button id="start">开始游戏</button>
+  <button id="next" disabled style="display:none">下一局</button>
+</div>
+<div id="msg">选择对手数量，点击开始</div>
+</div>
+<script>
+(function(){
+const COLORS=[{name:'红',hex:'#e23'},{name:'黄',hex:'#ec3'},{name:'绿',hex:'#3a3'},{name:'蓝',hex:'#37c'}];
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start'),nextBtn=document.getElementById('next');
+const chip=document.getElementById('colorchip'),dirEl=document.getElementById('dir'),ycEl=document.getElementById('yc'),scoreEl=document.getElementById('score');
+const oppEl=document.getElementById('opp'),discardEl=document.getElementById('discard'),drawEl=document.getElementById('draw'),handEl=document.getElementById('hand'),colorsEl=document.getElementById('colors');
+let players=[],n=4,drawPile=[],discard=[],currentColor=0,topValue=0,turn=0,dir=1,choosing=false,pendingWild=null,running=false,rafId=0,timer=0,opp=3;
+
+document.querySelectorAll('.oppbtn').forEach(b=>b.addEventListener('click',()=>{
+  if(players.length&&running)return;
+  opp=+b.dataset.o;
+  document.querySelectorAll('.oppbtn').forEach(x=>x.classList.remove('sel'));
+  b.classList.add('sel');
+}));
+
+function buildDeck(){const d=[];for(let c=0;c<4;c++){d.push({color:c,value:0});for(let v=1;v<=9;v++){d.push({color:c,value:v});d.push({color:c,value:v});}for(const sp of['skip','reverse','draw2']){d.push({color:c,value:sp});d.push({color:c,value:sp});}}for(let i=0;i<4;i++){d.push({color:'wild',value:'wild'});d.push({color:'wild',value:'wild4'});}return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function reshuffle(){if(discard.length<=1)return;const top=discard.pop();const rest=discard;shuffle(rest);drawPile=rest;discard=[top];}
+function dealDraw(p,num){for(let i=0;i<num;i++){if(drawPile.length===0)reshuffle();if(drawPile.length>0)players[p].hand.push(drawPile.pop());}}
+function next(p,steps){return ((p+dir*steps)%n+n)%n;}
+
+function canPlay(card){return card.color==='wild'||card.color===currentColor||(typeof card.value==='number'&&card.value===topValue);}
+function aiColor(p){const cnt=[0,0,0,0];players[p].hand.forEach(c=>{if(c.color!=='wild')cnt[c.color]++;});let m=0;for(let i=1;i<4;i++)if(cnt[i]>cnt[m])m=i;if(cnt[m]===0)return Math.floor(Math.random()*4);return m;}
+
+function cardFaceEl(card){
+  const d=document.createElement('div');d.className='card';
+  if(card.color==='wild'){d.classList.add('wild');d.innerHTML='<span class="big">'+(card.value==='wild4'?'＋4':'W')+'</span>';}
+  else{d.style.background=COLORS[card.color].hex;d.style.color=(card.color===1)?'#222':'#fff';
+    let t;if(typeof card.value==='number')t=''+card.value;else if(card.value==='skip')t='⏭';else if(card.value==='reverse')t='⇄';else t='＋2';
+    d.innerHTML='<span class="big">'+t+'</span>';}
+  return d;
+}
+
+function render(){
+  chip.textContent=COLORS[currentColor].name;chip.style.background=COLORS[currentColor].hex;
+  dirEl.textContent=dir===1?'↻':'↺';
+  ycEl.textContent=players[0].hand.length;scoreEl.textContent=players[0].score;
+  oppEl.innerHTML='';
+  for(let p=1;p<n;p++){const d=document.createElement('div');d.className='opp';
+    d.innerHTML='<div class="oname">'+players[p].name+'</div><div class="ocount">'+players[p].hand.length+' 张</div>';
+    const row=document.createElement('div');row.className='backs';
+    for(let k=0;k<Math.min(players[p].hand.length,8);k++){const b=document.createElement('div');b.className='back';row.appendChild(b);}
+    d.appendChild(row);oppEl.appendChild(d);}
+  discardEl.innerHTML='';discardEl.appendChild(cardFaceEl(discard[discard.length-1]));
+  drawEl.innerHTML='';const dp=document.createElement('div');dp.className='card drawpile';dp.innerHTML='🂠';dp.addEventListener('pointerdown',humanDraw);drawEl.appendChild(dp);
+  handEl.innerHTML='';
+  players[0].hand.forEach((c,i)=>{const el=cardFaceEl(c);if(turn===0&&!choosing&&canPlay(c)){el.classList.add('playable');el.addEventListener('pointerdown',()=>humanPlay(i));}handEl.appendChild(el);});
+  colorsEl.innerHTML='';
+  if(choosing){COLORS.forEach((col,ci)=>{const b=document.createElement('button');b.className='c';b.style.background=col.hex;b.addEventListener('pointerdown',()=>chooseColor(ci));colorsEl.appendChild(b);});}
+}
+function loop(){if(!running)return;rafId=requestAnimationFrame(loop);}
+
+function start(){
+  cancelAnimationFrame(rafId);clearTimeout(timer);
+  n=opp+1;
+  if(!players.length||players[0].score===undefined)players=[];
+  if(!players.length){players=[];for(let i=0;i<n;i++)players.push({hand:[],score:0,name:i===0?'你':('电脑'+i)});}
+  else{for(let i=0;i<n;i++)players[i].hand=[];}
+  drawPile=shuffle(buildDeck());discard=[];
+  for(let i=0;i<n;i++)dealDraw(i,7);
+  let top;do{top=drawPile.pop();}while(top.color==='wild');
+  discard.push(top);currentColor=top.color;topValue=top.value;
+  turn=0;dir=1;choosing=false;
+  drawBtn();startBtn.disabled=true;nextBtn.style.display='none';nextBtn.disabled=true;
+  running=true;rafId=requestAnimationFrame(loop);
+  msg.textContent='你的回合：出牌或抽牌';
+  render();afterTurn();
+}
+function drawBtn(){}
+
+function humanPlay(i){
+  if(turn!==0||choosing)return;
+  const card=players[0].hand[i];
+  if(!canPlay(card)){msg.textContent='这张牌不能出（颜色或数字不符）';return;}
+  playCard(0,i);
+}
+function humanDraw(){
+  if(turn!==0||choosing)return;
+  if(drawPile.length===0)reshuffle();
+  if(drawPile.length>0)players[0].hand.push(drawPile.pop());
+  msg.textContent='你抽了一张，轮到对手';
+  turn=next(0,1);render();afterTurn();
+}
+function chooseColor(c){currentColor=c;choosing=false;render();applyEffect(pendingWild,0);}
+
+function playCard(p,i){
+  const card=players[p].hand[i];
+  players[p].hand.splice(i,1);
+  discard.push(card);
+  topValue=(card.color==='wild')?'wild':card.value;
+  if(card.color==='wild'){
+    if(p===0){choosing=true;pendingWild=card;render();msg.textContent='选择颜色';return;}
+    currentColor=aiColor(p);
+  } else currentColor=card.color;
+  applyEffect(card,p);
+}
+function applyEffect(card,p){
+  let steps=1;
+  if(card.value==='skip')steps=2;
+  else if(card.value==='reverse'){if(n===2)steps=2;else{dir*=-1;steps=1;}}
+  else if(card.value==='draw2'){dealDraw(next(p,1),2);steps=2;}
+  else if(card.value==='wild4'){dealDraw(next(p,1),4);steps=2;}
+  turn=next(p,steps);
+  render();afterTurn();
+}
+
+function afterTurn(){
+  for(let p=0;p<n;p++){if(players[p].hand.length===0){endRound(p);return;}}
+  if(turn===0){msg.textContent=(choosing?'选择颜色':'你的回合：出牌或抽牌');render();}
+  else{timer=setTimeout(aiTurn,650);}
+}
+function aiTurn(){
+  const p=turn;
+  let idx=-1;
+  for(let i=0;i<players[p].hand.length;i++)if(canPlay(players[p].hand[i])){idx=i;break;}
+  if(idx>=0){playCard(p,idx);return;}
+  if(drawPile.length===0)reshuffle();
+  if(drawPile.length>0){const c=drawPile.pop();players[p].hand.push(c);
+    if(canPlay(c)){const di=players[p].hand.length-1;render();timer=setTimeout(()=>playCard(p,di),400);return;}}
+  msg.textContent=players[p].name+' 抽牌并过';
+  turn=next(p,1);render();afterTurn();
+}
+function endRound(winner){
+  running=false;cancelAnimationFrame(rafId);clearTimeout(timer);
+  let pts=0;
+  for(let p=0;p<n;p++)if(p!==winner){players[p].hand.forEach(c=>{if(c.color==='wild')pts+=50;else if(typeof c.value==='number')pts+=c.value;else pts+=20;});}
+  players[winner].score+=pts;
+  msg.textContent=(winner===0?'🎉 你赢了本局！':'💀 '+players[winner].name+' 获胜')+' ＋'+pts+' 分（总分 '+players[winner].score+'）';
+  try{window.parent.postMessage({type:'awith-score',score:steps},'*');}catch(e){}
+  render();
+  startBtn.disabled=false;startBtn.textContent='重开(清空分数)';
+  nextBtn.style.display='inline-block';nextBtn.disabled=false;
+}
+nextBtn.addEventListener('click',()=>{
+  // keep scores, redeal
+  for(let i=0;i<n;i++)players[i].hand=[];
+  drawPile=shuffle(buildDeck());discard=[];
+  for(let i=0;i<n;i++)dealDraw(i,7);
+  let top;do{top=drawPile.pop();}while(top.color==='wild');
+  discard.push(top);currentColor=top.color;topValue=top.value;
+  turn=0;dir=1;choosing=false;nextBtn.style.display='none';nextBtn.disabled=true;startBtn.disabled=true;
+  running=true;rafId=requestAnimationFrame(loop);
+  msg.textContent='你的回合：出牌或抽牌';render();afterTurn();
+});
+startBtn.addEventListener('click',()=>{
+  if(startBtn.textContent.indexOf('重开')>=0){players=[];}
+  start();
+});
+})();
+</script></body></html>

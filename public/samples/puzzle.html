@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>滑块拼图</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(86vw,330px);aspect-ratio:1/1;background:#33333d;border-radius:10px;padding:6px;}
+.tile{display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;background:#5b8cff;color:#fff;border-radius:8px;cursor:pointer;user-select:none;transition:transform .08s;}
+.tile.empty{background:transparent;cursor:default;}
+button{background:#ffd24a;color:#222;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;font-weight:700;}
+#msg{font-size:15px;min-height:20px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">滑块拼图</div>
+<div id="board"></div>
+<button id="shuffle">重新开始</button>
+<div id="msg">把数字按顺序排好，点击空格旁的方块移动</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),msg=document.getElementById('msg'),shuffleBtn=document.getElementById('shuffle');
+let tiles=[1,2,3,4,5,6,7,8,0],won=false;
+function render(){
+  board.innerHTML='';
+  tiles.forEach((v,i)=>{
+    const t=document.createElement('div');
+    t.className='tile'+(v===0?' empty':'');
+    t.textContent=v===0?'':v;
+    t.addEventListener('click',()=>move(i));
+    board.appendChild(t);
+  });
+}
+function move(i){
+  if(won)return;
+  const blank=tiles.indexOf(0);
+  const adj=[i-1,i+1,i-3,i+3];
+  const can=(j)=>{
+    if(j<0||j>8)return false;
+    if(i%3===0&&j===i-1)return false;
+    if(i%3===2&&j===i+1)return false;
+    return true;
+  };
+  if(adj.some(j=>j===blank&&can(j))){
+    [tiles[i],tiles[blank]]=[tiles[blank],tiles[i]];
+    if(tiles.join('')==='123456780'){won=true;msg.textContent='拼好了！🎉';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}}
+    render();
+  }
+}
+function shuffle(){
+  do{
+    for(let k=0;k<200;k++){
+      const blank=tiles.indexOf(0);
+      const opts=[blank-1,blank+1,blank-3,blank+3].filter(j=>{
+        if(j<0||j>8)return false;
+        if(blank%3===0&&j===blank-1)return false;
+        if(blank%3===2&&j===blank+1)return false;
+        return true;
+      });
+      const pick=opts[Math.floor(Math.random()*opts.length)];
+      [tiles[blank],tiles[pick]]=[tiles[pick],tiles[blank]];
+    }
+  }while(tiles.join('')==='123456780');
+  won=false;msg.textContent='拖动思路：把角落的数字先归位';
+  render();
+}
+shuffleBtn.addEventListener('click',shuffle);
+shuffle();
+})();
+</script></body></html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>水管连线</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 16px;min-height:100%;}
+.title{font-size:20px;font-weight:700;}
+#hud{font-size:15px;color:#cfcfe0;}
+#nav{display:flex;gap:10px;align-items:center;}
+#nav button{background:#3a3a45;color:#eee;border:0;border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer;}
+#name{font-size:15px;font-weight:700;min-width:120px;text-align:center;}
+canvas{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+button.act{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="title">水管连线 (Flow)</div>
+  <div id="nav"><button id="prev">◀</button><div id="name"></div><button id="next">▶</button></div>
+  <canvas id="cv" width="400" height="400"></canvas>
+  <button class="act" id="reset">重置本关</button>
+  <div id="msg">从一个圆点拖动到同色圆点，填满整个棋盘</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+  const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),msg=document.getElementById('msg'),nameEl=document.getElementById('name');
+  const PUZZLES=[
+    {name:'关卡 1', pairs:[
+      {color:'#ff6b6b',a:[0,0],b:[1,3]},
+      {color:'#5be07a',a:[1,0],b:[2,0]},
+      {color:'#5b8cff',a:[2,3],b:[3,1]},
+      {color:'#ffd24a',a:[3,0],b:[4,4]}
+    ]},
+    {name:'关卡 2', pairs:[
+      {color:'#ff6b6b',a:[0,0],b:[0,4]},
+      {color:'#5be07a',a:[1,0],b:[4,3]},
+      {color:'#5b8cff',a:[1,1],b:[4,4]},
+      {color:'#c98bff',a:[2,1],b:[3,3]}
+    ]},
+    {name:'关卡 3', pairs:[
+      {color:'#48dbfb',a:[0,4],b:[3,3]},
+      {color:'#ff9f43',a:[0,3],b:[0,2]},
+      {color:'#ff6bd6',a:[3,2],b:[1,2]},
+      {color:'#5be07a',a:[0,1],b:[4,0]}
+    ]}
+  ];
+  let idx=0,N,cell,flows,owner,endAt,drawing,won;
+  function load(i){
+    idx=i;N=5;cell=cv.width/N;
+    const P=PUZZLES[idx];
+    nameEl.textContent=P.name;
+    owner=Array.from({length:N},()=>Array(N).fill(-1));
+    endAt=Array.from({length:N},()=>Array(N).fill(-1));
+    flows=P.pairs.map((p,k)=>{
+      owner[p.a[0]][p.a[1]]=k;owner[p.b[0]][p.b[1]]=k;
+      endAt[p.a[0]][p.a[1]]=k;endAt[p.b[0]][p.b[1]]=k;
+      return [p.a.slice()];
+    });
+    drawing=null;won=false;
+    msg.textContent='从一个圆点拖动到同色圆点，填满整个棋盘';
+    render();
+  }
+  function adj(a,b){return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])===1;}
+  function idxInFlow(k,cellC){
+    const f=flows[k];
+    for(let i=0;i<f.length;i++)if(f[i][0]===cellC[0]&&f[i][1]===cellC[1])return i;
+    return -1;
+  }
+  function truncate(k,fi){
+    const f=flows[k];
+    for(let i=fi+1;i<f.length;i++){const [r,c]=f[i];if(endAt[r][c]===-1)owner[r][c]=-1;}
+    f.length=fi+1;
+  }
+  function pointerCell(e){
+    const rect=cv.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*(cv.width/rect.width);
+    const y=(e.clientY-rect.top)*(cv.height/rect.height);
+    const c=Math.floor(x/cell),r=Math.floor(y/cell);
+    if(r<0||r>=N||c<0||c>=N)return null;
+    return [r,c];
+  }
+  function startDraw(e){
+    if(won)return;
+    const cellC=pointerCell(e);if(!cellC)return;
+    const [r,c]=cellC;
+    let k=endAt[r][c];
+    if(k===-1){
+      for(let i=0;i<flows.length;i++){const f=flows[i];const h=f[f.length-1];if(h[0]===r&&h[1]===c){k=i;break;}}
+    }
+    if(k===-1)return;
+    flows[k]=[[PUZZLES[idx].pairs[k].a[0],PUZZLES[idx].pairs[k].a[1]]];
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(owner[i][j]===k&&endAt[i][j]===-1)owner[i][j]=-1;
+    owner[PUZZLES[idx].pairs[k].a[0]][PUZZLES[idx].pairs[k].a[1]]=k;
+    drawing=k;
+    e.preventDefault();
+    render();
+  }
+  function moveDraw(e){
+    if(drawing==null)return;
+    const cellC=pointerCell(e);if(!cellC)return;
+    const k=drawing;const f=flows[k];
+    const head=f[f.length-1];
+    if(head[0]===cellC[0]&&head[1]===cellC[1])return;
+    if(!adj(head,cellC))return;
+    const fi=idxInFlow(k,cellC);
+    if(fi>=0){truncate(k,fi);render();return;}
+    const [r,c]=cellC;
+    const isEnd=endAt[r][c];
+    if(isEnd!==-1&&isEnd!==k)return;
+    const p=PUZZLES[idx].pairs[k];
+    const isTarget=(r===p.b[0]&&c===p.b[1]);
+    if(isTarget){f.push([r,c]);owner[r][c]=k;render();return;}
+    if(isEnd===k)return;
+    if(owner[r][c]!==-1&&owner[r][c]!==k){
+      const oi=owner[r][c];const ofi=idxInFlow(oi,[r,c]);
+      if(ofi>=0)truncate(oi,ofi);
+    }
+    f.push([r,c]);owner[r][c]=k;
+    render();
+  }
+  function endDraw(){
+    if(drawing==null)return;
+    drawing=null;
+    checkWin();
+  }
+  function checkWin(){
+    for(let k=0;k<flows.length;k++){
+      const f=flows[k];if(f.length<2)return;
+      const p=PUZZLES[idx].pairs[k];
+      const last=f[f.length-1];
+      if(!(last[0]===p.b[0]&&last[1]===p.b[1]))return;
+    }
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(owner[i][j]===-1)return;
+    won=true;msg.textContent='🎉 过关！点击 ▶ 挑战下一关';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}
+  }
+  function render(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.fillStyle='#15151a';AWITH_PAINT(ctx,performance.now(),'#1b6fa8','#0a2a44','#7fd4ff','bubbles');
+    for(let k=0;k<flows.length;k++){
+      const f=flows[k];if(f.length===0)continue;
+      ctx.strokeStyle=PUZZLES[idx].pairs[k].color;
+      ctx.lineWidth=cell*0.42;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.beginPath();
+      f.forEach((p,i)=>{const x=p[1]*cell+cell/2,y=p[0]*cell+cell/2;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+      ctx.stroke();
+    }
+    ctx.strokeStyle='#33333d';ctx.lineWidth=1;
+    for(let i=0;i<=N;i++){ctx.beginPath();ctx.moveTo(i*cell,0);ctx.lineTo(i*cell,cv.height);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*cell);ctx.lineTo(cv.width,i*cell);ctx.stroke();}
+    for(let k=0;k<flows.length;k++){
+      const col=PUZZLES[idx].pairs[k].color;
+      [[PUZZLES[idx].pairs[k].a[0],PUZZLES[idx].pairs[k].a[1]],[PUZZLES[idx].pairs[k].b[0],PUZZLES[idx].pairs[k].b[1]]].forEach(([r,c])=>{
+        ctx.beginPath();ctx.arc(c*cell+cell/2,r*cell+cell/2,cell*0.32,0,Math.PI*2);
+        ctx.fillStyle=col;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#15151a';ctx.stroke();
+      });
+    }
+  }
+  cv.addEventListener('pointerdown',startDraw);
+  cv.addEventListener('pointermove',moveDraw);
+  window.addEventListener('pointerup',endDraw);
+  document.getElementById('prev').addEventListener('click',()=>load((idx+PUZZLES.length-1)%PUZZLES.length));
+  document.getElementById('next').addEventListener('click',()=>load((idx+1)%PUZZLES.length));
+  document.getElementById('reset').addEventListener('click',()=>load(idx));
+  load(0);
+})();
+</script>
+</body>
+</html>

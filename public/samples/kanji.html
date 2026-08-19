@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>汉字连连看</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;width:min(94vw,460px);}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:clamp(14px,4.5vw,26px);font-weight:700;border-radius:8px;background:#33333d;cursor:pointer;user-select:none;transition:transform .06s;}
+.cell.empty{background:transparent;cursor:default;}
+.cell.sel{outline:3px solid #fff;transform:scale(1.06);}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:460px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">汉字连连看</div>
+<div id="hud">得分 <span id="score">0</span>　剩余 <span id="left">24</span>　时间 <span id="time">120</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">连通两个相同汉字（转折不超过两次）即可消除，限时 120 秒</div>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),scoreEl=document.getElementById('score'),leftEl=document.getElementById('left'),timeEl=document.getElementById('time'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const R=6,C=8,TIME=120;
+const KANJI=['火','水','木','金','土','日','月','山','川','空','風','雨'];
+const TCOL=['#ff8fb1','#ffd24a','#7ad17a','#6fa8ff','#c79bff','#ff9a6f','#7ad1c4','#d1a0ff','#ffb3c1','#bfe06a','#6fd0ff','#ffc14a'];
+let ext,cellEls=[],sel,score,left,time,timer,running;
+const kanjiColor={};
+KANJI.forEach((k,i)=>kanjiColor[k]=TCOL[i%TCOL.length]);
+function isEmpty(r,c){return r>=0&&r<=R+1&&c>=0&&c<=C+1&&ext[r][c]===null;}
+function sameLineClear(p,q){
+  if(p.r===q.r){
+    const a=Math.min(p.c,q.c),b=Math.max(p.c,q.c);
+    for(let c=a+1;c<b;c++)if(ext[p.r][c]!==null)return false;
+    return true;
+  }
+  if(p.c===q.c){
+    const a=Math.min(p.r,q.r),b=Math.max(p.r,q.r);
+    for(let r=a+1;r<b;r++)if(ext[r][p.c]!==null)return false;
+    return true;
+  }
+  return false;
+}
+function checkOneCorner(p,q){
+  if((p.r===q.r||p.c===q.c)&&sameLineClear(p,q))return true;
+  const c1={r:p.r,c:q.c},c2={r:q.r,c:p.c};
+  if(isEmpty(c1.r,c1.c)&&sameLineClear(p,c1)&&sameLineClear(c1,q))return true;
+  if(isEmpty(c2.r,c2.c)&&sameLineClear(p,c2)&&sameLineClear(c2,q))return true;
+  return false;
+}
+function canConnect(p,q){
+  if(p.r===q.r&&p.c===q.c)return false;
+  if(ext[p.r][p.c]!==ext[q.r][q.c])return false;
+  if(checkOneCorner(p,q))return true;
+  for(let r=0;r<=R+1;r++)for(let c=0;c<=C+1;c++){
+    if(!isEmpty(r,c))continue;
+    const e={r:r,c:c};
+    if(sameLineClear(p,e)&&checkOneCorner(e,q))return true;
+  }
+  return false;
+}
+function hasAnyMove(){
+  const tiles=[];
+  for(let r=1;r<=R;r++)for(let c=1;c<=C;c++)if(ext[r][c]!==null)tiles.push({r:r,c:c,v:ext[r][c]});
+  for(let i=0;i<tiles.length;i++)for(let j=i+1;j<tiles.length;j++){
+    if(tiles[i].v===tiles[j].v&&canConnect(tiles[i],tiles[j]))return true;
+  }
+  return false;
+}
+function reshuffle(){
+  const tiles=[],vals=[];
+  for(let r=1;r<=R;r++)for(let c=1;c<=C;c++)if(ext[r][c]!==null){tiles.push({r:r,c:c});vals.push(ext[r][c]);}
+  let guard=0;
+  do{
+    for(let i=vals.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=vals[i];vals[i]=vals[j];vals[j]=t;}
+    let k=0;for(const t of tiles)ext[t.r][t.c]=vals[k++];
+    guard++;
+  }while(!hasAnyMove()&&guard<200);
+}
+function buildBoard(){
+  let vals=[];
+  KANJI.forEach(k=>{vals.push(k,k,k,k);});
+  for(let i=vals.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=vals[i];vals[i]=vals[j];vals[j]=t;}
+  ext=[];for(let r=0;r<=R+1;r++){ext[r]=[];for(let c=0;c<=C+1;c++)ext[r][c]=null;}
+  let k=0;for(let r=1;r<=R;r++)for(let c=1;c<=C;c++)ext[r][c]=vals[k++];
+  if(!hasAnyMove())reshuffle();
+}
+function render(){
+  for(let r=1;r<=R;r++)for(let c=1;c<=C;c++){
+    const el=cellEls[(r-1)*C+(c-1)];
+    const v=ext[r][c];
+    if(v===null){el.textContent='';el.className='cell empty';el.style.background='transparent';}
+    else{el.textContent=v;el.style.background=kanjiColor[v];el.className='cell'+(sel&&sel.r===r&&sel.c===c?' sel':'');}
+  }
+}
+function onCell(r,c){
+  if(!running)return;
+  if(ext[r][c]===null)return;
+  if(!sel){sel={r:r,c:c};render();return;}
+  if(sel.r===r&&sel.c===c){sel=null;render();return;}
+  if(ext[sel.r][sel.c]===ext[r][c]&&canConnect(sel,{r:r,c:c})){
+    ext[sel.r][sel.c]=null;ext[r][c]=null;
+    score+=100;scoreEl.textContent=score;
+    left--;leftEl.textContent=left;
+    sel=null;render();
+    if(left<=0){gameOver(true);return;}
+    if(!hasAnyMove()){reshuffle();render();msg.textContent='无解，已自动洗牌！';}
+  }else{sel={r:r,c:c};render();}
+}
+function tick(){
+  time--;timeEl.textContent=time;
+  if(time<=0){if(running)gameOver(false);}
+}
+function gameOver(win){
+  running=false;clearInterval(timer);
+  sel=null;render();
+  if(win)msg.textContent='全部消除！得分 '+score+'　点击开始再来一局';
+  else msg.textContent='时间到！消除 '+left+' 对剩余，得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function start(){
+  clearInterval(timer);
+  buildBoard();sel=null;score=0;left=R*C/2;time=TIME;running=true;
+  scoreEl.textContent=0;leftEl.textContent=left;timeEl.textContent=time;
+  startBtn.textContent='游戏中…';msg.textContent='连相同的汉字，转折不超过两次！';
+  render();
+  timer=setInterval(tick,1000);
+}
+if(cellEls.length===0){
+  for(let r=1;r<=R;r++)for(let c=1;c<=C;c++){
+    const el=document.createElement('div');
+    el.className='cell';
+    el.addEventListener('pointerdown',()=>onCell(r,c));
+    grid.appendChild(el);cellEls.push(el);
+  }
+}
+startBtn.addEventListener('click',start);
+})();
+</script></body></html>

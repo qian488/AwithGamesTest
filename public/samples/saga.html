@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>北欧传说</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#dice{display:flex;gap:10px;}
+.die{width:54px;height:54px;border-radius:10px;background:#2a2a31;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;user-select:none;border:3px solid transparent;}
+.die.held{border-color:#ffd24a;background:#3a3a22;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.45;cursor:default;}
+#msg{font-size:14px;min-height:20px;text-align:center;max-width:360px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #6a6483, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🪓 北欧传说</div>
+<div id="hud">航程 <span id="voy">0</span>/5　总分 <span id="total">0</span>　投掷 <span id="rolls">0</span>/3</div>
+<div id="dice"></div>
+<button id="roll">掷骰</button>
+<button id="start">开始游戏</button>
+<div id="msg">点击骰子锁定想保留的，再掷骰重投其余。三次投掷后自动结算该航程。</div>
+</div>
+<script>
+(function(){
+  const diceEl=document.getElementById('dice'),voyEl=document.getElementById('voy'),totalEl=document.getElementById('total'),rollsEl=document.getElementById('rolls');
+  const msg=document.getElementById('msg'),rollBtn=document.getElementById('roll'),startBtn=document.getElementById('start');
+  const RUNES=['🪓','🛡️','⚡','🔥','🌿','❄️'];
+  let dice=[],held=[],rolls,voy,total,running,over;
+  function build(){
+    diceEl.innerHTML='';dice=[];held=[];
+    for(let i=0;i<5;i++){
+      const d=document.createElement('div');d.className='die';
+      d.addEventListener('pointerdown',(function(k){return function(){if(running&&rolls>0&&!over){held[k]=!held[k];render();}};})(i));
+      diceEl.appendChild(d);dice.push(0);held.push(false);
+    }
+  }
+  function rollAll(){
+    for(let i=0;i<5;i++)if(!held[i])dice[i]=Math.floor(Math.random()*6);
+  }
+  function scoreDice(){
+    const cnt={};let sum=0;
+    dice.forEach(function(v){cnt[v]=(cnt[v]||0)+1;sum+=v+1;});
+    const vals=Object.keys(cnt).map(function(k){return cnt[k];}).sort(function(a,b){return b-a;});
+    const uniq=[];const seen={};
+    dice.forEach(function(v){if(!seen[v]){seen[v]=1;uniq.push(v);}});
+    const sorted=uniq.slice().sort(function(a,b){return a-b;});
+    let s=0,name='散牌';
+    if(vals[0]>=5){s=50;name='奥丁神力(五同)';}
+    else if(vals[0]>=4){s=sum+20;name='战神之怒(四同)';}
+    else if(vals[0]>=3){s=sum;name='狂战士(三同)';}
+    else if(vals[0]===2&&vals[1]===2){s=25;name='满堂红';}
+    else if(sorted.length===5&&(sorted[4]-sorted[0]===4)){s=30;name='命运顺子';}
+    if(s===0)s=sum;
+    return {s:s,name:name};
+  }
+  function render(){
+    for(let i=0;i<5;i++){diceEl.children[i].textContent=RUNES[dice[i]];diceEl.children[i].className='die'+(held[i]?' held':'');}
+    voyEl.textContent=voy;totalEl.textContent=total;rollsEl.textContent=rolls;
+    rollBtn.disabled=!running||over||rolls>=3;
+  }
+  function endVoy(){
+    const r=scoreDice();total+=r.s;voy++;
+    if(voy>=5){over=true;running=false;rollBtn.disabled=true;
+      msg.textContent='五段航程结束！总得分 '+total;
+      startBtn.textContent='再玩一次';
+      try{window.parent.postMessage({type:'awith-score',score:total},'*');}catch(e){}
+    }else{
+      msg.textContent='航程结算：'+r.name+' +'+r.s+'　（点击掷骰开始下一段）';
+      rolls=0;held=[false,false,false,false,false];rollAll();render();
+    }
+  }
+  function roll(){
+    if(!running||over||rolls>=3)return;
+    rollAll();rolls++;
+    if(rolls>=3){render();setTimeout(endVoy,450);}
+    else{msg.textContent='第 '+rolls+' 投，点击锁定想保留的骰子';render();}
+  }
+  function start(){
+    over=false;running=true;voy=0;total=0;rolls=0;build();rollAll();render();
+    startBtn.textContent='重新开始';
+    msg.textContent='掷骰开始你的第一段航程';
+    rollBtn.disabled=false;
+  }
+  rollBtn.addEventListener('click',roll);
+  startBtn.addEventListener('click',start);
+})();
+</script></body></html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>数字连线</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;gap:4px;width:min(90vw,360px);background:#15151a;padding:8px;border-radius:10px;touch-action:none;}
+.cell{aspect-ratio:1/1;border-radius:6px;background:#2a2a33;position:relative;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#fff;user-select:none;}
+.cell.path{box-shadow:inset 0 0 0 3px rgba(255,255,255,.45);}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:360px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">数字连线</div>
+<div id="hud">关卡 <span id="lv">1</span>　时间 <span id="time">90</span>　得分 <span id="score">0</span></div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">把所有相同数字用不交叉的线连起来</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board');
+const lvEl=document.getElementById('lv'),timeEl=document.getElementById('time'),scoreEl=document.getElementById('score');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const COLORS=['#ff5b5b','#5bd15b','#5b9bff','#ffd24a','#c77dff','#ff9e5b'];
+const LEVELS=[
+  {size:5, pairs:[[[0,0],[4,0]],[[0,4],[4,4]],[[1,2],[3,1]],[[3,3],[4,2]]]},
+  {size:5, pairs:[[[0,0],[0,4]],[[4,0],[4,4]],[[2,1],[2,3]],[[1,2],[3,2]]]},
+  {size:6, pairs:[[[0,0],[5,0]],[[0,5],[5,5]],[[1,1],[1,4]],[[4,1],[4,4]],[[2,2],[2,3]],[[3,2],[3,3]]]}
+];
+let levelIdx=0,size=5,pairs=[],paths={},endpoints={},cells=[],running=false,time=90,clock,score=0,active=-1,drawing=false;
+
+function buildLevel(){
+  const L=LEVELS[levelIdx % LEVELS.length];
+  size=L.size;pairs=[];paths={};endpoints={};
+  for(let i=0;i<L.pairs.length;i++){
+    const a=L.pairs[i][0],b=L.pairs[i][1];
+    pairs.push({color:i,a:a,b:b});
+    paths[i]=[];
+    endpoints[a[0]*size+a[1]]=i;
+    endpoints[b[0]*size+b[1]]=i;
+  }
+  board.style.gridTemplateColumns='repeat('+size+',1fr)';
+  board.innerHTML='';cells=[];
+  for(let r=0;r<size;r++)for(let c=0;c<size;c++){
+    const idx=r*size+c;
+    const d=document.createElement('div');
+    d.className='cell';d.dataset.idx=idx;
+    if(endpoints[idx]!==undefined){
+      d.textContent=(endpoints[idx]+1);
+      d.style.color=COLORS[endpoints[idx]];
+    }
+    board.appendChild(d);cells.push(d);
+  }
+  paint();
+}
+function colorOf(idx){
+  for(const k in paths){ if(paths[k].indexOf(idx)>=0) return +k; }
+  return -1;
+}
+function paint(){
+  for(let i=0;i<cells.length;i++){
+    const c=colorOf(i);
+    cells[i].style.background = c>=0?COLORS[c]:'#2a2a33';
+    cells[i].classList.toggle('path', c>=0);
+  }
+}
+function idxFromPoint(x,y){
+  const el=document.elementFromPoint(x,y);
+  if(el && el.classList && el.classList.contains('cell')) return +el.dataset.idx;
+  return -1;
+}
+function adjacent(a,b){
+  const ra=Math.floor(a/size),ca=a%size,rb=Math.floor(b/size),cb=b%size;
+  return (Math.abs(ra-rb)+Math.abs(ca-cb))===1;
+}
+function endpointsOf(color){
+  const eps=[];
+  for(const k in endpoints){ if(endpoints[k]===color) eps.push(+k); }
+  return eps;
+}
+function startDraw(idx){
+  let color=-1;
+  if(endpoints[idx]!==undefined) color=endpoints[idx];
+  else color=colorOf(idx);
+  if(color<0) return;
+  active=color;drawing=true;
+  let start;
+  if(endpoints[idx]!==undefined) start=idx;
+  else { const p=paths[color]; start = p.length?p[0]:idx; }
+  paths[color]=[start];
+  paint();
+}
+function moveDraw(idx){
+  if(!drawing||active<0||idx<0) return;
+  const path=paths[active],last=path[path.length-1];
+  if(idx===last) return;
+  if(path.length>=2 && idx===path[path.length-2]){ path.pop();paint();return; }
+  if(path.indexOf(idx)>=0) return;
+  if(!adjacent(last,idx)) return;
+  if(endpoints[idx]!==undefined && endpoints[idx]!==active) return;
+  const occ=colorOf(idx);
+  if(occ>=0 && occ!==active) return;
+  path.push(idx);paint();
+}
+function endDraw(){ drawing=false;active=-1;checkWin(); }
+function connected(color){
+  const p=paths[color];
+  if(p.length<2) return false;
+  const eps=endpointsOf(color);
+  const a=p[0],b=p[p.length-1];
+  return eps.indexOf(a)>=0 && eps.indexOf(b)>=0 && a!==b;
+}
+function checkWin(){
+  for(let i=0;i<pairs.length;i++) if(!connected(i)) return;
+  const bonus=100+time;
+  score+=bonus;scoreEl.textContent=score;
+  levelIdx++;lvEl.textContent=(levelIdx+1);
+  msg.textContent='过关！+'+bonus+' 分';
+  buildLevel();
+}
+board.addEventListener('pointerdown',function(e){
+  if(!running)return;e.preventDefault();
+  const idx=idxFromPoint(e.clientX,e.clientY);
+  if(idx>=0) startDraw(idx);
+});
+document.addEventListener('pointermove',function(e){
+  if(!running||!drawing)return;
+  const idx=idxFromPoint(e.clientX,e.clientY);
+  if(idx>=0) moveDraw(idx);
+});
+document.addEventListener('pointerup',function(){ if(drawing) endDraw(); });
+function tick(){ time--;timeEl.textContent=time; if(time<=0) end(); }
+function end(){
+  running=false;clearInterval(clock);
+  msg.textContent='时间到！最终得分 '+score;
+  startBtn.textContent='再玩一次';
+  try{ window.parent.postMessage({type:'awith-score',score:score},'*'); }catch(e){}
+}
+startBtn.addEventListener('click',function(){
+  score=0;scoreEl.textContent=0;levelIdx=0;time=90;timeEl.textContent=90;lvEl.textContent=1;
+  buildLevel();
+  running=true;drawing=false;active=-1;
+  startBtn.textContent='游戏中…';
+  msg.textContent='拖动连接相同数字（不交叉）';
+  clearInterval(clock);clock=setInterval(tick,1000);
+});
+})();
+</script></body></html>

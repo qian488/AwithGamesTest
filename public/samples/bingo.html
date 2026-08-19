@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>宾果</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#title{font-size:20px;font-weight:700;letter-spacing:2px;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#card{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(92vw,420px);}
+.hdr{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#5b8cff;}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;border-radius:8px;background:#23232b;box-shadow:inset 0 2px 4px rgba(0,0,0,.5);}
+.cell.mark{background:#2f7d4f;color:#fff;}
+.cell.free{background:#3a3a44;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#called{font-size:14px;color:#aaa;min-height:20px;text-align:center;max-width:min(92vw,420px);}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">B I N G O</div>
+<div id="hud">已叫 <span id="calledN">0</span>　本局 <span id="marks">0</span></div>
+<div id="card"></div>
+<button id="call">叫号</button>
+<div id="called">点击「叫号」开始抽数字</div>
+<div id="msg"></div>
+</div>
+<script>
+(function(){
+const cardEl=document.getElementById('card'),calledNEl=document.getElementById('calledN'),marksEl=document.getElementById('marks'),calledEl=document.getElementById('called'),msg=document.getElementById('msg'),callBtn=document.getElementById('call');
+const cols=['B','I','N','G','O'],ranges=[[1,15],[16,30],[31,45],[46,60],[61,75]];
+let grid=[],called=new Set(),marks=0,freeIndex=12,running=false;
+function rint(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function build(){
+  cardEl.innerHTML='';
+  for(let c=0;c<5;c++){const h=document.createElement('div');h.className='hdr';h.textContent=cols[c];cardEl.appendChild(h);}
+  grid=[];
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+    const d=document.createElement('div');
+    if(r===2&&c===2){d.className='cell free';d.textContent='★';grid.push('FREE');}
+    else{const v=rint(ranges[c][0],ranges[c][1]);
+      d.className='cell';d.textContent=v;d.dataset.v=v;grid.push(v);}
+    cardEl.appendChild(d);
+  }
+}
+function hasBingo(){
+  for(let r=0;r<5;r++){let ok=true;for(let c=0;c<5;c++){const i=r*5+c;if(grid[i]==='FREE'||isMarked(i)){}else ok=false;}if(ok)return true;}
+  for(let c=0;c<5;c++){let ok=true;for(let r=0;r<5;r++){const i=r*5+c;if(grid[i]==='FREE'||isMarked(i)){}else ok=false;}if(ok)return true;}
+  let d1=true;for(let i=0;i<5;i++){const k=i*5+i;if(grid[k]!=='FREE'&&!isMarked(k))d1=false;}
+  let d2=true;for(let i=0;i<5;i++){const k=i*5+(4-i);if(grid[k]!=='FREE'&&!isMarked(k))d2=false;}
+  return d1||d2;
+}
+function isMarked(i){return cardEl.children[i+5].classList.contains('mark');}
+function call(){
+  if(!running){running=true;callBtn.textContent='叫号';msg.textContent='';}
+  if(called.size>=75){msg.textContent='所有号码已叫完';return;}
+  let v;do{v=rint(1,75);}while(called.has(v));
+  called.add(v);calledNEl.textContent=called.size;
+  calledEl.textContent='刚叫出：'+(calledEl.textContent.includes('刚叫出')?'':calledEl.textContent)+' '+v;
+  marks=0;
+  for(let i=0;i<25;i++){
+    if(grid[i]!=='FREE'&&grid[i]===v){cardEl.children[i+5].classList.add('mark');}
+    if(grid[i]==='FREE'||cardEl.children[i+5].classList.contains('mark'))marks++;
+  }
+  marksEl.textContent=marks;
+  if(hasBingo()){msg.textContent='🎉 BINGO！你赢了！点击重新开始换牌';callBtn.textContent='再玩一局';running=false;try{window.parent.postMessage({type:'awith-score',score:marks},'*');}catch(e){}}
+}
+callBtn.addEventListener('click',()=>{
+  if(!running&&called.size>0&&callBtn.textContent==='再玩一局'){reset();return;}
+  call();
+});
+function reset(){called=new Set();marks=0;calledNEl.textContent=0;marksEl.textContent=0;calledEl.textContent='点击「叫号」开始抽数字';msg.textContent='';build();running=false;callBtn.textContent='叫号';}
+build();
+})();
+</script></body></html>

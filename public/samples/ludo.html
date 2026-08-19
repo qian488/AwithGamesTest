@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>飞行棋</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:8px;font-size:13px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+#die{width:46px;height:46px;line-height:46px;text-align:center;font-size:26px;font-weight:700;background:#2a2a32;border-radius:8px;}
+canvas{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:manipulation;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div id="title">飞行棋</div>
+<div id="hud">回合 <span id="turn">红</span>　红 <span id="r">0</span>　绿 <span id="g">0</span>　黄 <span id="y">0</span>　蓝 <span id="b">0</span></div>
+<canvas id="board" width="600" height="600"></canvas>
+<div id="die">·</div>
+<div id="msg">点击「掷骰子」开始</div>
+<button id="roll">掷骰子</button>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('board'),ctx=cv.getContext('2d');
+const SIZE=600,CELL=SIZE/15;
+const COLORS=['red','green','yellow','blue'];
+const CNAME={red:'红',green:'绿',yellow:'黄',blue:'蓝'};
+const CC={red:'#ff5a5a',green:'#4caf50',yellow:'#ffd24a',blue:'#5b8cff'};
+const HUMAN='red';
+const PATH=[
+ [6,1],[6,2],[6,3],[6,4],[6,5],
+ [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+ [0,7],
+ [0,8],[1,8],[2,8],[3,8],[4,8],[5,8],
+ [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+ [7,14],
+ [8,14],[8,13],[8,12],[8,11],[8,10],[8,9],
+ [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+ [14,7],
+ [14,6],[13,6],[12,6],[11,6],[10,6],[9,6],
+ [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+ [7,0],
+ [6,0]
+];
+const START={red:38,green:1,yellow:12,blue:25};
+const HOME={
+ red:[[13,7],[12,7],[11,7],[10,7],[9,7]],
+ green:[[7,1],[7,2],[7,3],[7,4],[7,5]],
+ yellow:[[1,7],[2,7],[3,7],[4,7],[5,7]],
+ blue:[[7,13],[7,12],[7,11],[7,10],[7,9]]
+};
+const CENTER=[7,7];
+const BASEPOS={
+ red:[[10,1],[10,3],[12,1],[12,3]],
+ green:[[1,1],[1,3],[3,1],[3,3]],
+ yellow:[[1,11],[1,13],[3,11],[3,13]],
+ blue:[[10,11],[10,13],[12,11],[12,13]]
+};
+const rollBtn=document.getElementById('roll');
+const msg=document.getElementById('msg');
+const dieBox=document.getElementById('die');
+const turnEl=document.getElementById('turn');
+let tokens,cur,die,phase,winner,finished,movable,rollCount,autoRoll;
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function getPos(color,i){
+ const t=tokens[color][i];
+ if(t.state==='base'||t.state==='home') return {r:CENTER[0],c:CENTER[1]};
+ const p=t.p;
+ if(p<=51) return {r:PATH[(START[color]+p)%52][0],c:PATH[(START[color]+p)%52][1]};
+ return {r:HOME[color][p-52][0],c:HOME[color][p-52][1]};
+}
+function tokenScreenPos(c,i){
+ const t=tokens[c][i];
+ if(t.state==='base'){const rc=BASEPOS[c][i];return {x:(rc[1]+0.5)*CELL,y:(rc[0]+0.5)*CELL};}
+ const pos=getPos(c,i);return {x:(pos.c+0.5)*CELL,y:(pos.r+0.5)*CELL};
+}
+function init(){
+ tokens={};finished={red:0,green:0,yellow:0,blue:0};
+ COLORS.forEach(c=>{tokens[c]=[];for(let i=0;i<4;i++)tokens[c].push({state:'base',p:0});});
+ cur=0;die=0;phase='idle';winner=null;rollCount=0;autoRoll=false;movable=[];
+ msg.textContent='点击「掷骰子」开始';rollBtn.disabled=false;dieBox.textContent='·';
+ render();
+}
+function computeMovable(color,d){
+ const res=[];
+ tokens[color].forEach((t,i)=>{
+  if(t.state==='home')return;
+  if(t.state==='base'){if(d===6)res.push(i);return;}
+  if(t.p+d<=57)res.push(i);
+ });
+ return res;
+}
+function roll(){
+ if(phase==='over'||phase!=='idle')return;
+ if(COLORS[cur]!==HUMAN&&!autoRoll)return;
+ autoRoll=false;
+ die=1+Math.floor(Math.random()*6);
+ const color=COLORS[cur];
+ movable=computeMovable(color,die);
+ if(color===HUMAN){
+  if(movable.length===0){msg.textContent='你掷出 '+die+'，无子可走';render();setTimeout(function(){nextTurn(die===6);},700);}
+  else{phase='humanWait';msg.textContent='你掷出 '+die+'，点击要移动的棋子';render();}
+ }else{
+  msg.textContent=CNAME[color]+' 掷出 '+die;render();
+  setTimeout(function(){aiMove(color);},600);
+ }
+}
+function aiMove(color){
+ if(phase==='over')return;
+ const d=die,mv=computeMovable(color,d);
+ if(mv.length===0){nextTurn(d===6);return;}
+ let best=mv[0],bestScore=-1;
+ mv.forEach(function(i){
+  let score=0;const t=tokens[color][i];const np=t.state==='base'?0:(t.p+d);
+  if(t.state==='base')score+=5;
+  if(np>=57)score+=20;else{
+   score+=np;
+   const tp=np<=51?PATH[(START[color]+np)%52]:HOME[color][np-52];
+   COLORS.forEach(function(oc){if(oc===color)return;tokens[oc].forEach(function(ot,j){if(ot.state==='track'&&ot.p<=51){const op=getPos(oc,j);if(op.r===tp[0]&&op.c===tp[1])score+=15;}});});
+  }
+  if(score>bestScore){bestScore=score;best=i;}
+ });
+ doMove(color,best);
+}
+function doMove(color,i){
+ if(phase==='over')return;
+ phase='busy';
+ const t=tokens[color][i];
+ if(t.state==='base'){t.state='track';t.p=0;}
+ else{t.p+=die;if(t.p>=57){t.p=57;t.state='home';finished[color]++;}}
+ checkCapture(color,i);
+ rollCount++;
+ render();
+ if(finished[color]===4){winner=color;phase='over';msg.textContent=CNAME[color]+' 获胜！';try{window.parent.postMessage({type:'awith-score',score:finished.red},'*');}catch(e){}rollBtn.disabled=true;return;}
+ if(rollCount>700){endFallback();return;}
+ if(die===6){
+  if(color===HUMAN){phase='idle';rollBtn.disabled=false;msg.textContent='掷出 6，再掷一次';}
+  else{setTimeout(function(){autoRoll=true;roll();},500);}
+ }else{nextTurn(false);}
+}
+function checkCapture(color,i){
+ const t=tokens[color][i];
+ if(t.state!=='track'||t.p>51)return;
+ const pos=getPos(color,i);
+ COLORS.forEach(function(oc){
+  if(oc===color)return;
+  tokens[oc].forEach(function(ot,j){
+   if(ot.state!=='track'||ot.p>51)return;
+   const op=getPos(oc,j);
+   if(op.r===pos.r&&op.c===pos.c)ot.state='base';
+  });
+ });
+}
+function nextTurn(extra){
+ if(phase==='over')return;
+ if(!extra)cur=(cur+1)%4;
+ phase='idle';
+ if(COLORS[cur]===HUMAN){msg.textContent='轮到你了，点击「掷骰子」';rollBtn.disabled=false;}
+ else{msg.textContent='轮到 '+CNAME[COLORS[cur]]+'…';rollBtn.disabled=true;autoRoll=true;setTimeout(roll,600);}
+ render();
+}
+function endFallback(){
+ phase='over';
+ let best=COLORS[0],bestScore=-1;
+ COLORS.forEach(function(c){let s=finished[c]*1000;tokens[c].forEach(function(t){if(t.state==='track')s+=t.p;});if(s>bestScore){bestScore=s;best=c;}});
+ winner=best;msg.textContent='回合上限，'+CNAME[best]+' 领先获胜';try{window.parent.postMessage({type:'awith-score',score:finished.red},'*');}catch(e){}rollBtn.disabled=true;render();
+}
+function render(){
+ ctx.clearRect(0,0,SIZE,SIZE)
+  AWITH_PAINT(ctx,performance.now(),'#8f6a2f','#2e220f','#ffd24a','suits');;
+ PATH.forEach(function(cell){ctx.fillStyle='#2a2a32';ctx.fillRect(cell[1]*CELL+2,cell[0]*CELL+2,CELL-4,CELL-4);});
+ COLORS.forEach(function(c){const s=PATH[START[c]];ctx.fillStyle=hexA(CC[c],0.85);ctx.fillRect(s[1]*CELL+2,s[0]*CELL+2,CELL-4,CELL-4);});
+ COLORS.forEach(function(c){HOME[c].forEach(function(cell){ctx.fillStyle=hexA(CC[c],0.5);ctx.fillRect(cell[1]*CELL+2,cell[0]*CELL+2,CELL-4,CELL-4);});});
+ ctx.fillStyle='#3a3a44';ctx.fillRect(CENTER[1]*CELL+2,CENTER[0]*CELL+2,CELL-4,CELL-4);
+ const bmap={red:[0,9],green:[0,0],yellow:[9,0],blue:[9,9]};
+ COLORS.forEach(function(c){const m=bmap[c];ctx.fillStyle=hexA(CC[c],0.18);roundRect(m[1]*CELL,m[0]*CELL,6*CELL,6*CELL,14);ctx.fill();
+  BASEPOS[c].forEach(function(rc){ctx.fillStyle=hexA(CC[c],0.5);ctx.beginPath();ctx.arc((rc[1]+0.5)*CELL,(rc[0]+0.5)*CELL,CELL*0.3,0,7);ctx.fill();});});
+ COLORS.forEach(function(c){tokens[c].forEach(function(t,i){const p=tokenScreenPos(c,i);drawToken(p.x,p.y,CC[c],t.state);});});
+ if(phase==='humanWait'){movable.forEach(function(i){const p=tokenScreenPos(HUMAN,i);ctx.strokeStyle='#ffd24a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y,CELL*0.42,0,7);ctx.stroke();});}
+ dieBox.textContent=die||'·';
+ turnEl.textContent=CNAME[COLORS[cur]];
+ document.getElementById('r').textContent=finished.red;
+ document.getElementById('g').textContent=finished.green;
+ document.getElementById('y').textContent=finished.yellow;
+ document.getElementById('b').textContent=finished.blue;
+}
+function drawToken(x,y,color,state){
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,CELL*0.34,0,7);ctx.fill();
+ ctx.lineWidth=2;ctx.strokeStyle='rgba(0,0,0,.5)';ctx.stroke();
+ if(state==='home'){ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',x,y);}
+}
+cv.addEventListener('pointerdown',function(e){
+ if(phase!=='humanWait')return;
+ const rect=cv.getBoundingClientRect();
+ const x=(e.clientX-rect.left)*(SIZE/rect.width);
+ const y=(e.clientY-rect.top)*(SIZE/rect.height);
+ let pick=-1,bestD=1e9;
+ movable.forEach(function(i){const p=tokenScreenPos(HUMAN,i);const dx=p.x-x,dy=p.y-y;const dist=dx*dx+dy*dy;if(dist<bestD){bestD=dist;pick=i;}});
+ if(pick>=0&&bestD<(CELL*0.9)*(CELL*0.9)){doMove(HUMAN,pick);}
+});
+rollBtn.addEventListener('click',roll);
+init();
+})();
+</script></body></html>

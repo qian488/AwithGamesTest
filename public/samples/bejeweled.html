@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>宝石迷阵</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(94vw,400px);background:#0c0c10;padding:3px;border-radius:10px;}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:22px;border-radius:4px;background:#1a1a20;cursor:pointer;touch-action:manipulation;user-select:none;}
+.cell.sel{outline:3px solid #ffd24a;outline-offset:-3px;}
+.cell.empty{background:#15151a;cursor:default;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">宝石迷阵</div>
+<div id="hud">得分 <span id="score">0</span></div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">交换相邻宝石，连成三个或更多同色即消除</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),scoreEl=document.getElementById('score'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const N=8,TYPES=6;
+const EMOJI=['🔴','🟠','🟡','🟢','🔵','🟣'];
+let grid=[],sel=-1,score=0,running=false,busy=false,combo=1,els=[];
+const rand=()=>Math.floor(Math.random()*TYPES);
+function build(){
+  board.innerHTML='';els=[];
+  for(let i=0;i<N*N;i++){
+    const c=document.createElement('div');c.className='cell';
+    c.addEventListener('pointerdown',()=>pick(i));
+    board.appendChild(c);els.push(c);
+  }
+}
+function render(){
+  for(let i=0;i<N*N;i++){
+    const v=grid[i],r=Math.floor(i/N),cc=i%N;
+    if(v===-1){els[i].textContent='';els[i].className='cell empty'+(i===sel?' sel':'');}
+    else{els[i].textContent=EMOJI[v];els[i].className='cell'+(i===sel?' sel':'');}
+  }
+}
+function swap(r1,c1,r2,c2){const a=r1*N+c1,b=r2*N+c2;const t=grid[a];grid[a]=grid[b];grid[b]=t;}
+function findMatches(){
+  const s=new Set();
+  for(let r=0;r<N;r++){let run=1;for(let c=1;c<N;c++){if(grid[r*N+c]!==-1&&grid[r*N+c]===grid[r*N+c-1])run++;else{if(run>=3)for(let k=c-run;k<c;k++)s.add(r*N+k);run=1;}}if(run>=3)for(let k=N-run;k<N;k++)s.add(r*N+k);}
+  for(let c=0;c<N;c++){let run=1;for(let r=1;r<N;r++){if(grid[r*N+c]!==-1&&grid[r*N+c]===grid[(r-1)*N+c])run++;else{if(run>=3)for(let k=r-run;k<r;k++)s.add(k*N+c);run=1;}}if(run>=3)for(let k=N-run;k<N;k++)s.add(k*N+c);}
+  return s;
+}
+function collapse(){
+  for(let c=0;c<N;c++){
+    const col=[];
+    for(let r=N-1;r>=0;r--)if(grid[r*N+c]!==-1)col.push(grid[r*N+c]);
+    for(let r=N-1;r>=0;r--)grid[r*N+c]=col.length>(N-1-r)?col[N-1-r]:rand();
+  }
+}
+function hasMove(){
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(c<N-1){swap(r,c,r,c+1);const m=findMatches().size>0;swap(r,c,r,c+1);if(m)return true;}
+    if(r<N-1){swap(r,c,r+1,c);const m=findMatches().size>0;swap(r,c,r+1,c);if(m)return true;}
+  }
+  return false;
+}
+function gen(){
+  do{for(let i=0;i<N*N;i++)grid[i]=rand();}while(findMatches().size>0||!hasMove());
+}
+function pick(idx){
+  if(busy||!running)return;
+  if(sel<0){sel=idx;render();return;}
+  if(sel===idx){sel=-1;render();return;}
+  const r1=Math.floor(sel/N),c1=sel%N,r2=Math.floor(idx/N),c2=idx%N;
+  if(Math.abs(r1-r2)+Math.abs(c1-c2)===1){
+    swap(r1,c1,r2,c2);
+    if(findMatches().size>0){sel=-1;busy=true;render();combo=1;settle();}
+    else{swap(r1,c1,r2,c2);sel=-1;render();}
+  }else{sel=idx;render();}
+}
+function settle(){
+  const m=findMatches();
+  if(m.size===0){
+    busy=false;
+    if(!hasMove()){msg.textContent='无可消除步，重新洗牌';gen();render();msg.textContent='交换相邻宝石，连成三个或更多同色即消除';try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}
+    return;
+  }
+  m.forEach(k=>{grid[k]=-1;});
+  score+=m.size*10*combo;scoreEl.textContent=score;combo++;
+  render();
+  setTimeout(()=>{collapse();render();setTimeout(settle,180);},200);
+}
+startBtn.addEventListener('click',()=>{
+  gen();render();
+  sel=-1;score=0;scoreEl.textContent=0;combo=1;busy=false;running=true;
+  msg.textContent='交换相邻宝石，连成三个或更多同色即消除';startBtn.textContent='重新开始';
+});
+build();render();
+})();
+</script></body></html>

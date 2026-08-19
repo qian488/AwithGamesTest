@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>21点</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+.seat{width:min(94vw,460px);background:#26262e;border-radius:10px;padding:10px 12px;}
+.seat .lab{font-size:13px;color:#aaa;margin-bottom:6px;display:flex;justify-content:space-between;}
+.cards{display:flex;gap:6px;flex-wrap:wrap;min-height:78px;}
+.card{width:54px;height:74px;border-radius:7px;background:#fafafa;color:#222;display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-weight:700;font-size:16px;box-shadow:0 2px 4px rgba(0,0,0,.4);}
+.card.red{color:#d23;}
+.card .b{text-align:right;transform:rotate(180deg);}
+.card.back{background:repeating-linear-gradient(45deg,#2a4a8a,#2a4a8a 6px,#3a5aaa 6px,#3a5aaa 12px);}
+#btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button:disabled{background:#444;cursor:default;}
+#msg{font-size:14px;min-height:18px;text-align:center;color:#aaa;width:min(94vw,460px);}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">21点 🃏</div>
+<div id="hud">筹码 <span id="chips">100</span>　下注 <span id="bet">10</span>　胜局 <span id="wins">0</span></div>
+<div class="seat"><div class="lab"><span>庄家</span><span id="dt">-</span></div><div class="cards" id="dCards"></div></div>
+<div class="seat"><div class="lab"><span>玩家</span><span id="pt">-</span></div><div class="cards" id="pCards"></div></div>
+<div id="btns">
+ <button id="hit">要牌</button>
+ <button id="stand">停牌</button>
+ <button id="next">下一局</button>
+</div>
+<div id="msg">点击「下一局」开始发牌</div>
+</div>
+<script>
+(function(){
+'use strict';
+const chipsEl=document.getElementById('chips'),betEl=document.getElementById('bet'),winsEl=document.getElementById('wins');
+const dCards=document.getElementById('dCards'),pCards=document.getElementById('pCards'),dt=document.getElementById('dt'),pt=document.getElementById('pt');
+const hitBtn=document.getElementById('hit'),standBtn=document.getElementById('stand'),nextBtn=document.getElementById('next'),msg=document.getElementById('msg');
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SUITS=[{s:'♠',r:false},{s:'♥',r:true},{s:'♦',r:true},{s:'♣',r:false}];
+let deck=[],player=[],dealer=[],chips=100,bet=10,wins=0,phase='idle',holeHidden=true;
+function buildDeck(){deck=[];SUITS.forEach(su=>RANKS.forEach(r=>deck.push({r,su})));}
+function shuffle(){for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=deck[i];deck[i]=deck[j];deck[j]=t;}}
+function draw(){if(deck.length===0){buildDeck();shuffle();}return deck.pop();}
+function value(c){if(c.r==='A')return 11;if(['K','Q','J'].includes(c.r))return 10;return parseInt(c.r,10);}
+function handVal(cards){let s=0,a=0;cards.forEach(c=>{s+=value(c);if(c.r==='A')a++;});while(s>21&&a>0){s-=10;a--;}return s;}
+function render(){
+ dCards.innerHTML='';
+ dealer.forEach((c,i)=>{
+  const d=document.createElement('div');
+  if(holeHidden&&i===1){d.className='card back';dCards.appendChild(d);return;}
+  d.className='card'+(c.su.r?' red':'');
+  d.innerHTML='<div>'+c.r+c.su.s+'</div><div class="b">'+c.r+c.su.s+'</div>';
+  dCards.appendChild(d);
+ });
+ const dv=handVal(dealer);
+ dt.textContent=holeHidden?'?':dv+(dv>21?' 爆':'');
+ pCards.innerHTML='';
+ player.forEach(c=>{const d=document.createElement('div');d.className='card'+(c.su.r?' red':'');d.innerHTML='<div>'+c.r+c.su.s+'</div><div class="b">'+c.r+c.su.s+'</div>';pCards.appendChild(d);});
+ const pv=handVal(player);
+ pt.textContent=pv+(pv>21?' 爆':'');
+ chipsEl.textContent=chips;betEl.textContent=bet;winsEl.textContent=wins;
+}
+function setPhase(p){
+ phase=p;
+ hitBtn.disabled=p!=='player';
+ standBtn.disabled=p!=='player';
+ nextBtn.disabled=p==='player';
+}
+function deal(){
+ if(chips<bet){chips=100;msg.textContent='筹码不足，已重置为 100';}
+ buildDeck();shuffle();player=[];dealer=[];holeHidden=true;
+ chips-=bet;
+ player.push(draw());player.push(draw());dealer.push(draw());dealer.push(draw());
+ render();
+ const pv=handVal(player),dv=handVal(dealer);
+ if(pv===21&&dv===21){holeHidden=false;settle('push');}
+ else if(pv===21){holeHidden=false;settle('blackjack');}
+ else if(dv===21){holeHidden=false;settle('lose');}
+ else{setPhase('player');msg.textContent='要牌还是停牌？';}
+}
+function hit(){if(phase!=='player')return;player.push(draw());render();if(handVal(player)>21){holeHidden=false;settle('lose');}}
+function stand(){if(phase!=='player')return;phase='dealer';holeHidden=false;render();dealerPlay();}
+function dealerPlay(){
+ while(handVal(dealer)<17){dealer.push(draw());render();}
+ const pv=handVal(player),dv=handVal(dealer);
+ if(dv>21)settle('win');
+ else if(dv>pv)settle('lose');
+ else if(dv<pv)settle('win');
+ else settle('push');
+}
+function settle(result){
+ setPhase('over');render();try{window.parent.postMessage({type:'awith-score',score:wins},'*');}catch(e){}
+ if(result==='blackjack'){chips+=Math.floor(bet*2.5);wins++;msg.textContent='黑杰克！赢 '+Math.floor(bet*1.5)+'（1.5倍）';}
+ else if(result==='win'){chips+=bet*2;wins++;msg.textContent='你赢了！+'+bet;}
+ else if(result==='push'){chips+=bet;msg.textContent='平局，退还下注';}
+ else{msg.textContent='你输了，下注 '+bet+' 没了';}
+ if(chips<bet)msg.textContent+=' — 筹码不足，点下一局将重置';
+}
+nextBtn.addEventListener('click',deal);
+hitBtn.addEventListener('click',hit);
+standBtn.addEventListener('click',stand);
+setPhase('idle');render();
+})();
+</script></body></html>

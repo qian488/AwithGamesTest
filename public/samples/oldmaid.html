@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>抽老千</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;max-width:min(94vw,480px);}
+.title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#opps{display:flex;gap:18px;justify-content:center;}
+.opp{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:#9aa;}
+.opp.out{opacity:.35;}
+.row{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;align-items:center;}
+.card{width:46px;height:66px;background:#fff;color:#111;border-radius:7px;display:flex;flex-direction:column;justify-content:space-between;padding:4px 5px;font-weight:700;font-size:15px;box-shadow:0 2px 5px rgba(0,0,0,.45);position:relative;flex:none;}
+.card.red{color:#d23;}
+.card .ct{line-height:1;}
+.card .cs{font-size:11px;font-weight:600;line-height:1;}
+.card .cm{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);font-size:23px;}
+.card.back{background:repeating-linear-gradient(45deg,#28447e,#28447e 6px,#3658a0 6px,#3658a0 12px);}
+.card.small{width:34px;height:48px;font-size:12px;}
+.card.small .cm{font-size:17px;}
+#playerHand .lbl{font-size:12px;color:#9aa;width:100%;text-align:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 14px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:default;}
+#actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;min-height:38px;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#ffd24a;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div class="title">抽老千</div>
+<div id="hud">配对 <span id="pairs">0</span>　对手 <span id="alive">2</span></div>
+<div id="opps">
+  <div class="opp" id="opp1"><div>AI 1</div><div class="stack" id="stack1"></div></div>
+  <div class="opp" id="opp2"><div>AI 2</div><div class="stack" id="stack2"></div></div>
+</div>
+<div id="actions"></div>
+<div class="row" id="playerHand"><div class="lbl">你的手牌</div></div>
+<div id="msg">避开老千（孤张Q）！从对手手里抽牌凑对子。点击开始</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const pairsEl=document.getElementById('pairs'),aliveEl=document.getElementById('alive'),
+stack1=document.getElementById('stack1'),stack2=document.getElementById('stack2'),
+opp1=document.getElementById('opp1'),opp2=document.getElementById('opp2'),
+actions=document.getElementById('actions'),plEl=document.getElementById('playerHand'),
+msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const SUIT=['♠','♥','♦','♣'];
+const rankStr=r=>r===14?'A':r===13?'K':r===12?'Q':r===11?'J':String(r);
+function makeCard(c,faceUp,small){
+  const d=document.createElement('div');
+  d.className='card'+((faceUp&&c&&(c.s===1||c.s===2))?' red':'')+(faceUp?'':' back')+(small?' small':'');
+  if(faceUp&&c){d.innerHTML='<div class="ct">'+rankStr(c.r)+'<span class="cs">'+SUIT[c.s]+'</span></div><div class="cm">'+SUIT[c.s]+'</div>';}
+  return d;
+}
+function newDeck(){const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return d;}
+function shuffle(d){for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;}
+function removePairs(hand){
+  let removed=0,changed=true;
+  while(changed){changed=false;const map={};hand.forEach((c,i)=>{(map[c.r]=map[c.r]||[]).push(i);});
+    for(const r in map){if(map[r].length>=2){const idx=map[r].slice().sort((a,b)=>b-a);hand.splice(idx[0],1);hand.splice(idx[1],1);removed++;changed=true;break;}}}
+  return removed;
+}
+let hands,out,playerPairs,turn,turnCount,phase,gameOverFlag,started,score,bestScore;
+const MAX_TURNS=400;
+function playersAlive(){const a=[];for(let i=0;i<3;i++)if(!out[i]&&hands[i].length>0)a.push(i);return a;}
+function nextTurn(from){let i=from;for(let k=0;k<3;k++){i=(i+1)%3;if(!out[i]&&hands[i].length>0)return i;}return -1;}
+function render(){
+  pairsEl.textContent=playerPairs;aliveEl.textContent=playersAlive().length-1;
+  stack1.innerHTML='';for(let i=0;i<hands[1].length;i++)stack1.appendChild(makeCard(null,false,true));
+  stack2.innerHTML='';for(let i=0;i<hands[2].length;i++)stack2.appendChild(makeCard(null,false,true));
+  opp1.className='opp'+(out[1]?' out':'');
+  opp2.className='opp'+(out[2]?' out':'');
+  plEl.innerHTML='<div class="lbl">你的手牌（'+hands[0].length+' 张）</div>';hands[0].forEach(c=>plEl.appendChild(makeCard(c,true)));
+  actions.innerHTML='';
+  if(phase==='player'){[1,2].forEach(t=>{if(!out[t]&&hands[t].length>0){const b=document.createElement('button');b.textContent='从 AI'+t+' 抽牌';b.addEventListener('click',()=>playerDraw(t));actions.appendChild(b);}});}
+}
+function postBest(){if(score>bestScore){bestScore=score;try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}}
+function startGame(){
+  let d=shuffle(newDeck());
+  const qIndex=d.findIndex(c=>c.r===12);d.splice(qIndex,1); // remove one queen so an odd queen (old maid) remains
+  hands=[[],[],[]];for(let i=0;i<d.length;i++)hands[i%3].push(d[i]);
+  out=[false,false,false];playerPairs=0;turn=0;turnCount=0;
+  playerPairs+=removePairs(hands[0]);removePairs(hands[1]);removePairs(hands[2]);
+  phase='play';msg.textContent='你的回合：从一位对手抽牌';render();takeTurn();
+}
+function doDraw(from,to){
+  const arr=hands[to];const k=Math.floor(Math.random()*arr.length);const c=arr.splice(k,1)[0];
+  hands[from].push(c);const p=removePairs(hands[from]);if(from===0)playerPairs+=p;
+  if(hands[from].length===0)out[from]=true;
+  if(hands[to].length===0)out[to]=true;turnCount++;
+}
+function afterTurn(){const alive=playersAlive();if(alive.length<=1||turnCount>MAX_TURNS){endGame();return;}turn=nextTurn(turn);takeTurn();}
+function takeTurn(){
+  const alive=playersAlive();if(alive.length<=1||turnCount>MAX_TURNS){endGame();return;}
+  if(turn===0){phase='player';msg.textContent='你的回合：从一位对手抽牌';render();}
+  else{setTimeout(aiAct,500);}
+}
+function playerDraw(t){if(phase!=='player')return;if(out[t]||hands[t].length===0)return;doDraw(0,t);afterTurn();}
+function aiAct(){
+  if(phase==='over')return;
+  const idx=turn;let target=-1;for(let k=1;k<3;k++){const t=(idx+k)%3;if(!out[t]&&hands[t].length>0){target=t;break;}}
+  if(target<0){endGame();return;}
+  doDraw(idx,target);afterTurn();
+}
+function endGame(){
+  phase='over';
+  let holder=-1;for(let i=0;i<3;i++)if(hands[i].some(c=>c.r===12))holder=i;
+  const win=holder!==0&&holder>=0;
+  score=playerPairs+(win?20:0);
+  postBest();
+  msg.textContent=win?('🏆 你避开了老千！配对 '+playerPairs+'，+'+(win?20:0)+' 奖励'):('💀 你抽到了老千（孤张Q）！配对 '+playerPairs);
+  startBtn.textContent='再玩一次';render();
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  if(gameOverFlag||!started){gameOverFlag=false;started=true;score=0;bestScore=0;}
+  startGame();
+});
+})();
+</script></body></html>

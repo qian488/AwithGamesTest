@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>填字游戏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:12px 0;overflow:auto;}
+.title{font-size:20px;font-weight:700;}
+#hud{font-size:14px;font-weight:700;}#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:min(90vw,320px);}
+.cell{position:relative;aspect-ratio:1/1;background:#15151a;border:1px solid #333;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;text-transform:uppercase;}
+.cell.off{background:transparent;border-color:transparent;}
+.cell.on{cursor:pointer;background:#2a2a33;}
+.cell.sel{background:#5b8cff;color:#fff;}
+.cell.hl{background:#3a4a6a;}
+.cell .num{position:absolute;top:1px;left:3px;font-size:9px;color:#aaa;font-weight:400;}
+#clue{font-size:13px;min-height:18px;color:#ffd24a;text-align:center;max-width:340px;}
+#kb{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:min(92vw,360px);}
+#kb button{background:#2c2c34;color:#eee;border:0;border-radius:6px;padding:9px 0;font-size:16px;cursor:pointer;}
+#kb button.fn{background:#5b8cff;}
+#msg{font-size:13px;min-height:18px;text-align:center;color:#ffd24a;max-width:340px;}
+#restart{background:#42c06a;border:0;color:#fff;border-radius:6px;padding:8px 16px;font-size:14px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div class="title">填字游戏 📝</div>
+<div id="hud">完成 <span id="prog">0</span>/14</div>
+<div id="grid"></div>
+<div id="clue">点击格子开始填字</div>
+<div id="kb"></div>
+<button id="restart">重新开始</button>
+<div id="msg">根据提示在格子里填入正确的英文单词</div>
+</div>
+<script>
+(function(){
+const W=5,H=5;
+const words=[
+  {row:0,col:0,dir:'A',ans:'SUN',clue:'太阳'},
+  {row:0,col:0,dir:'D',ans:'SON',clue:'儿子'},
+  {row:0,col:1,dir:'D',ans:'USE',clue:'使用'},
+  {row:0,col:2,dir:'D',ans:'NOW',clue:'现在'},
+  {row:1,col:1,dir:'A',ans:'SORT',clue:'整理 / 分类'},
+  {row:1,col:3,dir:'D',ans:'RATE',clue:'评级'},
+  {row:2,col:0,dir:'A',ans:'NEW',clue:'新的'}
+];
+const sol=Array.from({length:H},()=>Array(W).fill(null));
+const active=Array.from({length:H},()=>Array(W).fill(false));
+const num=Array.from({length:H},()=>Array(W).fill(0));
+const cellWords=Array.from({length:H},()=>Array(W).fill(null).map(()=>[]));
+const letters=Array.from({length:H},()=>Array(W).fill(''));
+words.forEach((w,wi)=>{
+  for(let i=0;i<w.ans.length;i++){
+    const r=w.dir==='A'?w.row:w.row+i;
+    const c=w.dir==='A'?w.col+i:w.col;
+    sol[r][c]=w.ans[i];active[r][c]=true;
+    cellWords[r][c].push({wi,idx:i});
+  }
+});
+// numbering
+let n=0;
+for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+  if(!active[r][c])continue;
+  const starts=cellWords[r][c].filter(o=>o.idx===0);
+  if(starts.length){num[r][c]=++n;}
+}
+const gridEl=document.getElementById('grid'),clueEl=document.getElementById('clue'),
+      kbEl=document.getElementById('kb'),msg=document.getElementById('msg'),
+      progEl=document.getElementById('prog'),restartBtn=document.getElementById('restart');
+const cellEls=Array.from({length:H},()=>Array(W).fill(null));
+let cur=null,curDir='A';
+function buildGrid(){
+  gridEl.innerHTML='';
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+    const d=document.createElement('div');
+    if(!active[r][c]){d.className='cell off';}
+    else{
+      d.className='cell on';
+      if(num[r][c]){const s=document.createElement('span');s.className='num';s.textContent=num[r][c];d.appendChild(s);}
+      const t=document.createElement('span');t.className='lt';d.appendChild(t);
+      d.addEventListener('pointerdown',()=>select(r,c));
+    }
+    gridEl.appendChild(d);cellEls[r][c]=d;
+  }
+}
+function activeWord(){
+  if(!cur)return null;
+  const {r,c}=cur;
+  const opts=cellWords[r][c];
+  // choose word matching curDir if exists else the other
+  let o=opts.find(x=>words[x.wi].dir===curDir);
+  if(!o)o=opts[0];
+  if(o)curDir=words[o.wi].dir;
+  return o;
+}
+function select(r,c){
+  if(!active[r][c])return;
+  cur={r,c};
+  const o=activeWord();
+  if(o&&cellWords[r][c].length>1){
+    // toggle direction if cell belongs to two words and same dir already used
+    const dirs=cellWords[r][c].map(x=>words[x.wi].dir);
+    if(dirs.includes('A')&&dirs.includes('D')){
+      const sameDir=cellWords[r][c].find(x=>words[x.wi].dir===curDir&&x.idx===0);
+      // keep simple: if previous selection same cell, toggle
+    }
+  }
+  highlight();
+  const w=o?words[o.wi]:null;
+  if(w)clueEl.textContent=(w.dir==='A'?'横向 ':'纵向 ')+num[w.row][w.col]+'. '+w.clue+' ('+w.ans.length+')';
+}
+function highlight(){
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+    const e=cellEls[r][c];if(!e||!active[r][c])continue;
+    e.classList.remove('sel','hl');
+  }
+  const o=activeWord();
+  if(o){const w=words[o.wi];
+    for(let i=0;i<w.ans.length;i++){const r=w.dir==='A'?w.row:w.row+i;const c=w.dir==='A'?w.col+i:w.col;cellEls[r][c].classList.add('hl');}
+  }
+  if(cur)cellEls[cur.r][cur.c].classList.add('sel');
+}
+function nextCell(){
+  const o=activeWord();if(!o)return;
+  const w=words[o.wi];
+  if(o.idx+1<w.ans.length){
+    const ni=o.idx+1;const r=w.dir==='A'?w.row:w.row+ni;const c=w.dir==='A'?w.col+ni:w.col;
+    select(r,c);
+  }
+}
+function type(ch){
+  if(!cur)return;
+  letters[cur.r][cur.c]=ch;
+  const lt=cellEls[cur.r][cur.c].querySelector('.lt');if(lt)lt.textContent=ch;
+  updateProg();
+  if(checkWin()){msg.textContent='🎉 全部正确，通关啦！';clueEl.textContent='恭喜完成填字';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}return;}
+  nextCell();
+}
+function back(){
+  if(!cur)return;
+  letters[cur.r][cur.c]='';
+  const lt=cellEls[cur.r][cur.c].querySelector('.lt');if(lt)lt.textContent='';
+  updateProg();
+}
+function updateProg(){
+  let done=0,total=0;
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){if(!active[r][c])continue;total++;
+    if(letters[r][c]&&letters[r][c].toUpperCase()===sol[r][c])done++;}
+  progEl.textContent=done;
+}
+function checkWin(){
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+    if(!active[r][c])continue;
+    if(!letters[r][c]||letters[r][c].toUpperCase()!==sol[r][c])return false;
+  }
+  return true;
+}
+function buildKb(){
+  const ks='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  ks.forEach(k=>{const b=document.createElement('button');b.textContent=k;b.addEventListener('pointerdown',()=>type(k));kbEl.appendChild(b);});
+  const bk=document.createElement('button');bk.className='fn';bk.textContent='⌫';bk.addEventListener('pointerdown',back);kbEl.appendChild(bk);
+  const cl=document.createElement('button');cl.className='fn';cl.textContent='清空';cl.addEventListener('pointerdown',()=>{for(let r=0;r<H;r++)for(let c=0;c<W;c++){letters[r][c]='';const lt=cellEls[r][c]&&cellEls[r][c].querySelector('.lt');if(lt)lt.textContent='';}updateProg();msg.textContent='已清空，重新填吧';});
+  kbEl.appendChild(cl);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Backspace'){back();e.preventDefault();return;}
+  if(/^[a-zA-Z]$/.test(e.key))type(e.key.toUpperCase());
+});
+restartBtn.addEventListener('pointerdown',()=>{for(let r=0;r<H;r++)for(let c=0;c<W;c++){letters[r][c]='';const lt=cellEls[r][c]&&cellEls[r][c].querySelector('.lt');if(lt)lt.textContent='';}cur=null;msg.textContent='已重置，加油！';updateProg();highlight();});
+buildGrid();buildKb();updateProg();
+})();
+</script></body></html>

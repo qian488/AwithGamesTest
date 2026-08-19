@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>桥牌</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px;}
+h1{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:12px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud b{color:#ffd24a;}
+#setup{width:min(94vw,460px);background:#2a2a33;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:8px;}
+#setup .lab{font-size:13px;color:#9aa;}
+#setup .row{display:flex;gap:6px;flex-wrap:wrap;}
+#setup button{background:#444;padding:7px 12px;}
+#setup button.sel{background:#5b8cff;outline:2px solid #ffd24a;}
+#board{width:min(94vw,460px);display:flex;flex-direction:column;gap:8px;align-items:center;}
+.opp{display:flex;gap:8px;align-items:center;justify-content:center;}
+.opp .nm{font-size:12px;min-width:40px;}
+.opp .backs{display:flex;gap:2px;}
+.back{width:14px;height:20px;background:repeating-linear-gradient(45deg,#3a3a55,#3a3a55 4px,#2c2c44 4px,#2c2c44 8px);border-radius:3px;}
+.handrow{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;}
+.handrow .nm{font-size:12px;min-width:40px;color:#9aa;}
+.card{position:relative;width:44px;height:62px;background:#f6f4ec;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.5);flex:0 0 auto;user-select:none;color:#222;}
+.card .r{position:absolute;top:3px;left:5px;font-size:13px;font-weight:700;}
+.card .s{position:absolute;bottom:3px;right:5px;font-size:17px;}
+.card.empty{background:#33333d;box-shadow:none;}
+.card.play{cursor:pointer;}
+.card.illegal{opacity:.45;}
+#trick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:70px;align-items:center;}
+.slot{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.slot .lbl{font-size:11px;color:#9aa;}
+#controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+button.go{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:default;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#cdd;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<h1>桥牌 Bridge</h1>
+<div id="hud">将牌 <b id="trump">♠</b>　定约 <b id="contract">9</b>　你方赢墩 <b id="our">0</b>　已打 <b id="done">0</b>　总分 <b id="score">0</b></div>
+<div id="setup">
+  <div class="lab">选择将牌（Trump）</div>
+  <div class="row" id="trumpRow">
+    <button data-t="0">♠ 黑桃</button><button data-t="1">♥ 红心</button><button data-t="2">♦ 方块</button><button data-t="3">♣ 梅花</button><button data-t="-1">NT 无将</button>
+  </div>
+  <div class="lab">选择定约墩数（你方承诺赢的墩数）</div>
+  <div class="row" id="contractRow"></div>
+  <button class="go" id="deal">发牌并开始</button>
+</div>
+<div id="board" style="display:none">
+  <div class="opp"><span class="nm">北家(明手)</span><div class="handrow" id="north"></div></div>
+  <div class="opp"><span class="nm">西家</span><div class="backs" id="west"></div><span class="nm">东家</span><div class="backs" id="east"></div></div>
+  <div id="trick"></div>
+  <div class="handrow"><span class="nm">你(南)</span><div class="handrow" id="south"></div></div>
+  <div id="controls"><button class="go" id="next" style="display:none" disabled>下一局</button></div>
+</div>
+<div id="msg">设置将牌与定约后点击“发牌并开始”</div>
+</div>
+<script>
+(function(){
+const SUITS=[{s:'♠',c:'#222'},{s:'♥',c:'#d23'},{s:'♦',c:'#d23'},{s:'♣',c:'#222'}];
+const RANK={1:'A',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K'};
+const NAMES=['你(南)','西家','北家(明手)','东家'];
+const msg=document.getElementById('msg');
+const trumpEl=document.getElementById('trump'),contractEl=document.getElementById('contract'),ourEl=document.getElementById('our'),doneEl=document.getElementById('done'),scoreEl=document.getElementById('score');
+const setupEl=document.getElementById('setup'),boardEl=document.getElementById('board'),northEl=document.getElementById('north'),westEl=document.getElementById('west'),eastEl=document.getElementById('east'),trickEl=document.getElementById('trick'),southEl=document.getElementById('south');
+const dealBtn=document.getElementById('deal'),nextBtn=document.getElementById('next');
+let players=[],trumpSuit=0,contract=9,turn=0,currentTrick=[],ledSuit=-1,tricksDone=0,myScore=0,phase='setup',running=false,rafId=0,timer=0;
+
+document.querySelectorAll('#trumpRow button').forEach(b=>b.addEventListener('click',()=>{trumpSuit=+b.dataset.t;document.querySelectorAll('#trumpRow button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');updateSetup();}));
+const cr=document.getElementById('contractRow');for(let v=7;v<=13;v++){const b=document.createElement('button');b.dataset.v=v;b.textContent=v;if(v===9)b.classList.add('sel');b.addEventListener('click',()=>{contract=v;document.querySelectorAll('#contractRow button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');updateSetup();});cr.appendChild(b);}
+function updateSetup(){trumpEl.textContent=trumpSuit<0?'NT':SUITS[trumpSuit].s;contractEl.textContent=contract;}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function cardEl(card,cls){const d=document.createElement('div');d.className='card'+(cls||'');if(card){d.style.color=SUITS[card.s].c;d.innerHTML='<span class="r">'+RANK[card.r]+'</span><span class="s">'+SUITS[card.s].s+'</span>';}return d;}
+function legalPlay(card,p){if(currentTrick.length===0)return true;const hasLed=players[p].hand.some(c=>c.s===ledSuit);if(hasLed)return card.s===ledSuit;return true;}
+function trickWinner(){let best=null,bv=-1,bs=false;currentTrick.forEach(pl=>{const isT=(trumpSuit>=0&&pl.card.s===trumpSuit);if(isT&&!bs){best=pl;bv=pl.card.r;bs=true;}else if(isT&&bs){if(pl.card.r>bv){best=pl;bv=pl.card.r;}}else if(!isT&&!bs){if(pl.card.s===ledSuit&&pl.card.r>bv){best=pl;bv=pl.card.r;}}});return best.p;}
+function lowest(idxs,hand){let m=idxs[0];idxs.forEach(i=>{if(hand[i].r<hand[m].r)m=i;});return m;}
+function highest(idxs,hand){let m=idxs[0];idxs.forEach(i=>{if(hand[i].r>hand[m].r)m=i;});return m;}
+function aiChoose(p){
+  const hand=players[p].hand;
+  const legal=hand.map((c,i)=>i).filter(i=>legalPlay(hand[i],p));
+  const led=currentTrick.length?ledSuit:-1;
+  const hasLed=led>=0&&hand.some(c=>c.s===led);
+  let winR=-1,winT=false;
+  currentTrick.forEach(pl=>{const isT=(trumpSuit>=0&&pl.card.s===trumpSuit);if(isT&&!winT){winT=true;winR=pl.card.r;}else if(isT&&winT){if(pl.card.r>winR)winR=pl.card.r;}else if(!isT&&!winT){if(pl.card.s===led&&pl.card.r>winR)winR=pl.card.r;}});
+  if(currentTrick.length===0)return lowest(legal,hand);
+  if(hasLed){const lc=legal.filter(i=>hand[i].s===led);const hiLed=Math.max.apply(null,lc.map(i=>hand[i].r));if(!winT&&hiLed>winR){const wc=lc.filter(i=>hand[i].r>winR);return lowest(wc,hand);}return lowest(lc,hand);}
+  const trumps=legal.filter(i=>(trumpSuit>=0&&hand[i].s===trumpSuit));
+  if(trumpSuit>=0&&trumps.length){if(!winT){const wt=trumps.filter(i=>hand[i].r>winR);if(wt.length)return lowest(wt,hand);}return lowest(trumps,hand);}
+  const ns=legal.filter(i=>!(trumpSuit>=0&&hand[i].s===trumpSuit));
+  if(ns.length)return highest(ns,hand);
+  return lowest(legal,hand);
+}
+
+function render(){
+  ourEl.textContent=(players[0]?players[0].tricks:0)+(players[2]?players[2].tricks:0);
+  doneEl.textContent=tricksDone;scoreEl.textContent=myScore;
+  if(phase==='setup')return;
+  northEl.innerHTML='';players[2].hand.forEach(c=>northEl.appendChild(cardEl(c)));
+  westEl.innerHTML='';for(let k=0;k<players[1].hand.length;k++){const b=document.createElement('div');b.className='back';westEl.appendChild(b);}
+  eastEl.innerHTML='';for(let k=0;k<players[3].hand.length;k++){const b=document.createElement('div');b.className='back';eastEl.appendChild(b);}
+  trickEl.innerHTML='';
+  for(let p=0;p<4;p++){const slot=document.createElement('div');slot.className='slot';const played=currentTrick.find(t=>t.p===p);slot.appendChild(cardEl(played?played.card:null,'empty'));const l=document.createElement('div');l.className='lbl';l.textContent=NAMES[p];slot.appendChild(l);trickEl.appendChild(slot);}
+  southEl.innerHTML='';
+  players[0].hand.forEach((c,i)=>{const el=cardEl(c,'');if(phase==='play'&&turn===0){if(legalPlay(c,0)){el.classList.add('play');el.addEventListener('pointerdown',()=>humanPlay(i));}else el.classList.add('illegal');}southEl.appendChild(el);});
+}
+function loop(){if(!running)return;rafId=requestAnimationFrame(loop);}
+
+function deal(){
+  players=[];for(let i=0;i<4;i++)players.push({hand:[],tricks:0});
+  const deck=shuffle([]);for(let s=0;s<4;s++)for(let r=1;r<=13;r++)deck.push({r:r,s:s});
+  for(let i=0;i<4;i++)for(let k=0;k<13;k++)players[i].hand.push(deck.pop());
+  turn=0;currentTrick=[];ledSuit=-1;tricksDone=0;
+}
+function humanPlay(i){
+  if(phase!=='play'||turn!==0)return;
+  const c=players[0].hand[i];
+  if(!legalPlay(c,0)){msg.textContent='必须跟出 '+(ledSuit>=0?SUITS[ledSuit].s:'')+' 或(无该花色时)任意';return;}
+  playCard(0,i);
+}
+function playCard(p,i){
+  const c=players[p].hand.splice(i,1)[0];
+  if(currentTrick.length===0)ledSuit=c.s;
+  currentTrick.push({p:p,card:c});
+  if(currentTrick.length<4){turn=(p+1)%4;render();continueFlow();}
+  else{render();timer=setTimeout(settle,700);}
+}
+function continueFlow(){if(turn===0){msg.textContent=(currentTrick.length===0?'你的回合：领出':'你的回合：跟牌');render();return;}timer=setTimeout(aiPlay,650);}
+function aiPlay(){const p=turn;playCard(p,aiChoose(p));}
+function settle(){const w=trickWinner();players[w].tricks++;tricksDone++;msg.textContent=NAMES[w]+' 赢得第 '+tricksDone+' 墩';if(tricksDone===13){endDeal();return;}currentTrick=[];turn=w;ledSuit=-1;render();if(turn===0)msg.textContent='你的回合：领出';else timer=setTimeout(aiPlay,650);}
+function endDeal(){
+  running=false;cancelAnimationFrame(rafId);clearTimeout(timer);
+  const our=players[0].tricks+players[2].tricks;
+  const made=our>=contract;
+  if(made)myScore+=contract;else myScore-=(contract-our);
+  msg.textContent=(made?'🎉 定约达成！':'定约失败。')+' 你方赢 '+our+' 墩（定约 '+contract+'）　总分 '+myScore;
+  phase='done';render();nextBtn.style.display='inline-block';nextBtn.disabled=false;
+  try{window.parent.postMessage({type:'awith-score',score:myScore},'*');}catch(e){}
+}
+dealBtn.addEventListener('click',()=>{
+  cancelAnimationFrame(rafId);clearTimeout(timer);
+  setupEl.style.display='none';boardEl.style.display='flex';
+  deal();phase='play';running=true;rafId=requestAnimationFrame(loop);
+  updateSetup();msg.textContent='你的回合：领出第一墩（明手北家已亮出）';render();
+});
+nextBtn.addEventListener('click',()=>{
+  deal();phase='play';tricksDone=0;currentTrick=[];ledSuit=-1;turn=0;
+  nextBtn.style.display='none';nextBtn.disabled=true;
+  running=true;rafId=requestAnimationFrame(loop);
+  msg.textContent='你的回合：领出第一墩';render();
+});
+updateSetup();
+})();
+</script></body></html>

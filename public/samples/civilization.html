@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>文明崛起</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:8px 0;overflow:auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;font-size:14px;font-weight:700;max-width:min(96vw,560px);}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(96vw,560px);}
+.bld{background:#2a2a32;border:1px solid #3a3a44;border-radius:8px;padding:8px;cursor:pointer;font-size:13px;line-height:1.4;text-align:left;}
+.bld:active{transform:scale(.98);}
+.bld .nm{font-weight:700;color:#9fd;}
+.bld .lv{color:#ffd24a;}
+.bld .cost{color:#bbb;font-size:12px;}
+.bld.dis{opacity:.55;cursor:not-allowed;}
+#ctrls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button.alt{background:#c0653a;}
+button.win{background:#3fb96b;}
+button:disabled{opacity:.5;cursor:not-allowed;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:min(96vw,560px);}
+#rival{width:min(96vw,560px);height:14px;background:#3a2a2a;border-radius:7px;overflow:hidden;}
+#rivalfill{height:100%;width:0%;background:#e0556a;transition:width .2s;}
+#rivaltx{font-size:12px;color:#e0556a;}
+</style>
+</head>
+<body><div id="wrap">
+<div id="title">🏛️ 文明崛起</div>
+<div id="hud">
+  <div>🌾<span id="r_food">0</span></div>
+  <div>🪵<span id="r_wood">0</span></div>
+  <div>🪨<span id="r_stone">0</span></div>
+  <div>📚<span id="r_sci">0</span></div>
+  <div>💰<span id="r_gold">0</span></div>
+  <div>⚔️<span id="r_army">0</span></div>
+</div>
+<canvas id="cv" width="560" height="180"></canvas>
+<div id="rivaltx">敌国崛起进度</div>
+<div id="rival"><div id="rivalfill"></div></div>
+<div id="board"></div>
+<div id="ctrls">
+  <button id="next">下一回合 ▶</button>
+  <button id="war" class="alt">征伐敌国 (-20⚔️)</button>
+  <button id="wonder" class="win">建造奇迹 🏛️</button>
+  <button id="restart" class="alt">重新开始</button>
+</div>
+<div id="msg">发展经济，建造奇迹称霸世界；用军队压制先行崛起的敌国。</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const board=$('board'),msg=$('msg'),nextBtn=$('next'),warBtn=$('war'),wonBtn=$('wonder'),restartBtn=$('restart');
+const rivalFill=$('rivalfill');
+const defs=[
+  {key:'farm',  nm:'农场',   res:'food',  costR:'wood',  base:18},
+  {key:'lumber',nm:'伐木场', res:'wood',  costR:'stone', base:16},
+  {key:'quarry',nm:'采石场', res:'stone', costR:'wood',  base:14},
+  {key:'library',nm:'图书馆',res:'sci',   costR:'wood',  base:10},
+  {key:'market',nm:'市场',   res:'gold',  costR:'stone', base:9},
+  {key:'barracks',nm:'兵营', res:'army',  costR:'food',  base:6},
+];
+let res,lvl,rival,rivalGrow,turn,over,raf,winAnim;
+function reset(){
+  res={food:30,wood:30,stone:20,sci:0,gold:0,army:0};
+  lvl={farm:1,lumber:1,quarry:1,library:0,market:0,barracks:0};
+  rival=0;rivalGrow=3;turn=1;over=false;winAnim=0;
+  msg.textContent='发展经济，建造奇迹称霸世界；用军队压制先行崛起的敌国。';
+  buildBoard();loop();
+}
+function buildBoard(){
+  board.innerHTML='';
+  defs.forEach(d=>{
+    const el=document.createElement('div');el.className='bld';el.dataset.k=d.key;
+    el.addEventListener('click',()=>upgrade(d.key));
+    board.appendChild(el);
+  });
+  refresh();
+}
+function prod(k){return Math.floor(lvl[k]*defs.find(d=>d.key===k).base);}
+function upCost(k){
+  const d=defs.find(x=>x.key===k);
+  const n=lvl[k];
+  return {[d.costR]:10*(n+1), stone:(d.costR==='stone'?0:8*(n+1)), food:(d.costR==='food'?0:0)};
+}
+function canUp(k){
+  const d=defs.find(x=>x.key===k);
+  if(lvl[k]>=4)return false;
+  const cost=upCost(k);
+  return res[d.costR]>=cost[d.costR] && res.stone>=cost.stone;
+}
+function upgrade(k){
+  if(over)return;
+  const d=defs.find(x=>x.key===k);
+  if(lvl[k]>=4){return;}
+  const cost=upCost(k);
+  if(res[d.costR]>=cost[d.costR] && res.stone>=cost.stone){
+    res[d.costR]-=cost[d.costR];res.stone-=cost.stone;lvl[k]++;
+    msg.textContent=d.nm+' 升至 '+lvl[k]+' 级。';
+  }
+  refresh();
+}
+function wonderCost(){return {sci:200,gold:150,stone:120};}
+function canWonder(){
+  const c=wonderCost();
+  return lvl.library>=3 && lvl.market>=2 && res.sci>=c.sci && res.gold>=c.gold && res.stone>=c.stone;
+}
+function doWonder(){
+  if(over)return;
+  if(!canWonder()){msg.textContent='需 图书馆3级+市场2级，且 科学200/金币150/石头120。';return;}
+  const c=wonderCost();
+  res.sci-=c.sci;res.gold-=c.gold;res.stone-=c.stone;
+  over='win';msg.textContent='🏛️ 奇迹落成！你的文明傲视群雄，胜利！';
+  try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}
+  refresh();stopLoop();draw();
+}
+function doWar(){
+  if(over)return;
+  if(res.army<20){msg.textContent='军队不足 20，无法征伐。';return;}
+  res.army-=20;rival=Math.max(0,rival-14);
+  msg.textContent='出征！敌国崛起进度 -14。';
+  if(rival<=0){rival=0;}
+  refresh();
+}
+function nextTurn(){
+  if(over)return;
+  lvl.farm&&(res.food+=prod('farm'));
+  res.wood+=prod('lumber');res.stone+=prod('quarry');
+  res.sci+=prod('library');res.gold+=prod('market');
+  res.army+=prod('barracks');
+  // rival grows
+  rival+=rivalGrow;
+  if(turn%10===0)rivalGrow+=1;
+  turn++;
+  if(rival>=100){over='lose';msg.textContent='⚠️ 敌国率先崛起，你的文明被吞没……失败。';stopLoop();try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}}
+  refresh();draw();
+}
+function refresh(){
+  $('r_food').textContent=Math.floor(res.food);
+  $('r_wood').textContent=Math.floor(res.wood);
+  $('r_stone').textContent=Math.floor(res.stone);
+  $('r_sci').textContent=Math.floor(res.sci);
+  $('r_gold').textContent=Math.floor(res.gold);
+  $('r_army').textContent=Math.floor(res.army);
+  rivalFill.style.width=Math.min(100,rival)+'%';
+  // building tiles
+  board.querySelectorAll('.bld').forEach(el=>{
+    const k=el.dataset.k,d=defs.find(x=>x.key===k);
+    const max=lvl[k]>=4;
+    const cost=upCost(k);
+    el.innerHTML='<div class="nm">'+d.nm+' <span class="lv">Lv'+lvl[k]+'</span></div>'+
+      '<div>产出 +'+prod(k)+'/回合</div>'+
+      (max?'<div class="cost">已满级</div>':
+       '<div class="cost">升级: '+cost[d.costR]+d.costR+' · '+cost.stone+'石头</div>');
+    el.classList.toggle('dis',!canUp(k));
+  });
+  wonBtn.disabled=!canWonder();
+  wonBtn.textContent= over==='win'?'已胜利':(canWonder()?'建造奇迹 🏛️':'奇迹未就绪');
+  warBtn.disabled=res.army<20;
+  nextBtn.disabled=!!over;
+}
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  // ground
+  ctx.fillStyle='#241f18';ctx.fillRect(0,140,cv.width,40);
+  // buildings as skyline
+  const xs=[40,140,240,340,440,520];
+  defs.forEach((d,i)=>{
+    const x=xs[i],l=lvl[d.key];
+    const h=20+l*22,w=70;
+    ctx.fillStyle=['#6a8f4a','#8a6a3a','#7a7a7a','#4a6a8f','#c0a040','#a04a4a'][i];
+    ctx.fillRect(x- w/2,140-h,w,h);
+    for(let f=0;f<l;f++){ctx.fillStyle='rgba(255,255,255,.15)';ctx.fillRect(x-w/2+6,140-h+6+f*22,w-12,4);}
+    ctx.fillStyle='#eee';ctx.font='12px system-ui';ctx.textAlign='center';
+    ctx.fillText(d.nm,x,160);
+  });
+  if(over==='win'){
+    winAnim+=0.05;
+    ctx.fillStyle='rgba(63,185,107,'+(0.25+0.2*Math.sin(winAnim))+')';
+    AWITH_PAINT(ctx,performance.now(),'#2f5a8f','#0f1e36','#8fb6ff','blocks');
+  }
+}
+function loop(){
+  stopLoop();
+  function frame(){draw();if(!over)raf=requestAnimationFrame(frame);}
+  raf=requestAnimationFrame(frame);
+}
+function stopLoop(){if(raf)cancelAnimationFrame(raf);raf=null;}
+nextBtn.addEventListener('click',nextTurn);
+warBtn.addEventListener('click',doWar);
+wonBtn.addEventListener('click',doWonder);
+restartBtn.addEventListener('click',reset);
+reset();
+})();
+</script></body></html>

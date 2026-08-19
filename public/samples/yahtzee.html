@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>快艇骰子</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+#dice{display:flex;gap:10px;justify-content:center;}
+.die{width:52px;height:52px;border-radius:10px;background:#2c2c34;border:2px solid #3a3a44;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;cursor:pointer;user-select:none;transition:transform .08s;}
+.die.held{border-color:#ffd24a;background:#3a3424;transform:translateY(-4px);}
+.die.dim{opacity:.55;}
+#cats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;width:min(94vw,420px);}
+.cat{display:flex;justify-content:space-between;align-items:center;background:#2c2c34;border:1px solid #3a3a44;border-radius:6px;padding:7px 10px;font-size:13px;cursor:pointer;}
+.cat .v{color:#8ad;font-weight:700;}
+.cat.filled{opacity:.6;cursor:default;}
+.cat.filled .v{color:#ffd24a;}
+.cat.sel:hover{border-color:#5b8cff;}
+.cat:disabled{cursor:default;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+button:disabled{background:#444;cursor:default;}
+#msg{font-size:14px;min-height:18px;text-align:center;color:#aaa;}
+#board{font-size:13px;color:#bbb;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #776f63, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">快艇骰子 🎲</div>
+<div id="hud">回合 <span id="round">0/13</span>　剩余投掷 <span id="rolls">3</span>　总分 <span id="total">0</span></div>
+<div id="dice"></div>
+<button id="roll">投掷 (3)</button>
+<div id="cats"></div>
+<div id="msg">点击骰子可保留，投完选一个格子记分</div>
+</div>
+<script>
+(function(){
+'use strict';
+const roundEl=document.getElementById('round'),rollsEl=document.getElementById('rolls'),totalEl=document.getElementById('total');
+const diceEl=document.getElementById('dice'),catsEl=document.getElementById('cats'),rollBtn=document.getElementById('roll'),msg=document.getElementById('msg');
+const CATS=[
+ {key:'ones',name:'一点',f:d=>sumEq(d,1)},
+ {key:'twos',name:'二点',f:d=>sumEq(d,2)},
+ {key:'threes',name:'三点',f:d=>sumEq(d,3)},
+ {key:'fours',name:'四点',f:d=>sumEq(d,4)},
+ {key:'fives',name:'五点',f:d=>sumEq(d,5)},
+ {key:'sixes',name:'六点',f:d=>sumEq(d,6)},
+ {key:'threeKind',name:'三条',f:d=>hasN(d,3)?d.reduce((a,b)=>a+b,0):0},
+ {key:'fourKind',name:'四条',f:d=>hasN(d,4)?d.reduce((a,b)=>a+b,0):0},
+ {key:'fullHouse',name:'葫芦',f:d=>isFull(d)?25:0},
+ {key:'smStraight',name:'小顺子',f:d=>isStraight(d,4)?30:0},
+ {key:'lgStraight',name:'大顺子',f:d=>isStraight(d,5)?40:0},
+ {key:'yahtzee',name:'快艇',f:d=>hasN(d,5)?50:0},
+ {key:'chance',name:'机会',f:d=>d.reduce((a,b)=>a+b,0)}
+];
+let dice=[0,0,0,0,0],held=[false,false,false,false,false],rollsLeft=3,filled=0,scores={},over=false;
+function sumEq(d,n){return d.filter(x=>x===n).reduce((a,b)=>a+b,0);}
+function hasN(d,n){const c={};d.forEach(v=>c[v]=(c[v]||0)+1);return Object.values(c).some(x=>x>=n);}
+function isFull(d){const c={};d.forEach(v=>c[v]=(c[v]||0)+1);const v=Object.values(c);return (v.includes(3)&&v.includes(2))||v.includes(5);}
+function isStraight(d,k){const u=[...new Set(d)].sort((a,b)=>a-b);let run=1,mx=1;for(let i=1;i<u.length;i++){if(u[i]===u[i-1]+1){run++;mx=Math.max(mx,run);}else run=1;}return mx>=k;}
+function buildCats(){
+ catsEl.innerHTML='';
+ CATS.forEach(c=>{
+  const b=document.createElement('div');b.className='cat';b.dataset.key=c.key;
+  const n=document.createElement('span');n.textContent=c.name;
+  const v=document.createElement('span');v.className='v';
+  if(scores[c.key]!==undefined){v.textContent=scores[c.key];b.classList.add('filled');}
+  else if(rollsLeft<3&&!over){v.textContent=c.f(dice);b.classList.add('sel');}
+  else v.textContent='-';
+  b.appendChild(n);b.appendChild(v);
+  b.addEventListener('click',()=>choose(c.key));
+  catsEl.appendChild(b);
+ });
+}
+function buildDice(){
+ diceEl.innerHTML='';
+ dice.forEach((v,i)=>{
+  const d=document.createElement('div');d.className='die'+(held[i]?' held':'');
+  d.textContent=v===0?'?':v;
+  d.addEventListener('click',()=>toggleHold(i));
+  diceEl.appendChild(d);
+ });
+}
+function toggleHold(i){
+ if(over||rollsLeft===3)return;
+ held[i]=!held[i];buildDice();
+}
+function roll(){
+ if(over||rollsLeft<=0)return;
+ for(let i=0;i<5;i++) if(!held[i]) dice[i]=1+Math.floor(Math.random()*6);
+ rollsLeft--;
+ update();buildDice();buildCats();
+ if(rollsLeft===0) msg.textContent='已用完投掷，选一个格子记分';
+ else msg.textContent='点击骰子保留，再投或记分';
+}
+function choose(key){
+ if(over||rollsLeft===3||scores[key]!==undefined)return;
+ scores[key]=CATS.find(c=>c.key===key).f(dice);
+ filled++;
+ held=[false,false,false,false,false];rollsLeft=3;
+ if(filled>=13){endGame();return;}
+ update();buildDice();buildCats();
+ msg.textContent='已记入「'+CATS.find(c=>c.key===key).name+'」';
+}
+function upperSum(){let s=0;['ones','twos','threes','fours','fives','sixes'].forEach(k=>{if(scores[k]!==undefined)s+=scores[k];});return s;}
+function grandTotal(){let s=0;CATS.forEach(c=>{if(scores[c.key]!==undefined)s+=scores[c.key];});if(upperSum()>=63)s+=35;return s;}
+function update(){
+ roundEl.textContent=filled+'/13';
+ rollsEl.textContent=rollsLeft;
+ totalEl.textContent=grandTotal();
+ rollBtn.textContent='投掷 ('+rollsLeft+')';
+ rollBtn.disabled=rollsLeft<=0||over;
+}
+function endGame(){
+ over=true;try{window.parent.postMessage({type:'awith-score',score:grandTotal()},'*');}catch(e){}
+ const bonus=upperSum()>=63?35:0;
+ msg.textContent='游戏结束！总分 '+grandTotal()+(bonus?'（含上限奖励+35）':'')+'　点击重新开始';
+ rollBtn.textContent='再来一局';rollBtn.disabled=false;
+ buildCats();buildDice();update();
+}
+rollBtn.addEventListener('click',()=>{
+ if(over){
+  dice=[0,0,0,0,0];held=[false,false,false,false,false];rollsLeft=3;filled=0;scores={};over=false;
+  msg.textContent='点击骰子可保留，投完选一个格子记分';
+  roll();return;
+ }
+ if(rollsLeft>0) roll();
+});
+// initial
+buildDice();buildCats();update();
+})();
+</script></body></html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>桌面乒乓</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;cursor:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">🏓 桌面乒乓</div>
+<div id="hud">你 <span id="ps">0</span>　电脑 <span id="as">0</span></div>
+<canvas id="cv" width="400" height="600"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">移动鼠标 / 手指控制底部球拍，先得 11 分获胜</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const psEl=document.getElementById('ps'),asEl=document.getElementById('as'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const W=400,H=600;
+const PW=72,PH=12,R=8;
+let playerX=W/2,aiX=W/2,ball={x:W/2,y:H/2,vx:0,vy:0},pScore=0,aScore=0;
+let running=false,raf=0,pointerX=W/2,over=false,winner='';
+function resetBall(dir){
+  ball.x=W/2;ball.y=H/2;
+  let ang=(Math.random()*0.6-0.3);
+  let sp=5;
+  ball.vx=sp*Math.sin(ang);
+  ball.vy=dir*sp*Math.cos(ang);
+}
+function startGame(){
+  pScore=0;aScore=0;over=false;winner='';
+  psEl.textContent=0;asEl.textContent=0;
+  playerX=aiX=W/2;
+  msg.textContent='开球！';
+  startBtn.textContent='游戏中…';
+  if(raf)cancelAnimationFrame(raf);
+  running=true;
+  resetBall(Math.random()<0.5?1:-1);
+  loop();
+}
+function endGame(){
+  running=false;if(raf)cancelAnimationFrame(raf);
+  startBtn.textContent='再玩一次';
+  msg.textContent=(winner==='你'?'🎉 你赢了！':'💢 电脑赢了！')+' 最终比分 你 '+pScore+' : '+aScore+' 电脑';
+  try{window.parent.postMessage({type:'awith-score',score:pScore},'*');}catch(e){}
+}
+function loop(){
+  if(!running)return;
+  // AI paddle follows ball with limited speed
+  let aiSpeed=4.5;
+  let d=ball.x-aiX;
+  aiX+=Math.max(-aiSpeed,Math.min(aiSpeed,d));
+  aiX=Math.max(PW/2,Math.min(W-PW/2,aiX));
+  // player paddle
+  playerX=Math.max(PW/2,Math.min(W-PW/2,pointerX));
+  // move ball
+  ball.x+=ball.vx;ball.y+=ball.vy;
+  if(ball.x<R){ball.x=R;ball.vx=-ball.vx;}
+  if(ball.x>W-R){ball.x=W-R;ball.vx=-ball.vx;}
+  // AI paddle (top) collision
+  if(ball.vy<0 && ball.y-R<=PH+12 && ball.y-R>=0){
+    if(Math.abs(ball.x-aiX)<=PW/2+R){bounce(aiX,false);}
+  }
+  // player paddle (bottom) collision
+  if(ball.vy>0 && ball.y+R>=H-PH-12 && ball.y+R<=H){
+    if(Math.abs(ball.x-playerX)<=PW/2+R){bounce(playerX,true);}
+  }
+  // scoring
+  if(ball.y<-R){aScore++;asEl.textContent=aScore;afterPoint(1);return;}
+  if(ball.y>H+R){pScore++;psEl.textContent=pScore;afterPoint(-1);return;}
+  draw();
+  raf=requestAnimationFrame(loop);
+}
+function bounce(px,isPlayer){
+  let rel=(ball.x-px)/(PW/2);
+  let sp=Math.hypot(ball.vx,ball.vy)+0.35;if(sp>12)sp=12;
+  let ang=rel*0.8;
+  ball.vx=sp*Math.sin(ang);
+  ball.vy=(isPlayer?-1:1)*sp*Math.cos(ang);
+}
+function afterPoint(dir){
+  if(pScore>=11||aScore>=11){winner=pScore>=11?'你':'电脑';endGame();return;}
+  resetBall(dir);
+  draw();
+  raf=requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.fillStyle='#15151a';AWITH_PAINT(ctx,performance.now(),'#2f7d3a','#0f2e14','#b6f06a','field');
+  // center net
+  ctx.strokeStyle='#3a3a44';ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);ctx.stroke();ctx.setLineDash([]);
+  // paddles
+  ctx.fillStyle='#ff6b6b';roundRect(aiX-PW/2,12,PW,PH,6);ctx.fill();
+  ctx.fillStyle='#5b8cff';roundRect(playerX-PW/2,H-PH-12,PW,PH,6);ctx.fill();
+  // ball
+  ctx.fillStyle='#ffd24a';ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,Math.PI*2);ctx.fill();
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function getX(e){const r=cv.getBoundingClientRect();return (e.clientX-r.left)*(W/r.width);}
+cv.addEventListener('pointermove',e=>{pointerX=getX(e);});
+cv.addEventListener('pointerdown',e=>{pointerX=getX(e);});
+startBtn.addEventListener('click',startGame);
+draw();
+})();
+</script></body></html>

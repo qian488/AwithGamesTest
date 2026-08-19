@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>黑桃</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:10px;}
+h1{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:12px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud b{color:#ffd24a;}
+#scoreboard{width:min(94vw,460px);background:#2a2a33;border-radius:8px;padding:6px 8px;font-size:13px;}
+#scoreboard .row{display:flex;justify-content:space-between;padding:2px 0;}
+#scoreboard .me{color:#ffd24a;font-weight:700;}
+#trick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:84px;align-items:center;}
+.slot{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.slot .lbl{font-size:11px;color:#9aa;}
+.card{position:relative;width:46px;height:64px;background:#f6f4ec;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.5);flex:0 0 auto;user-select:none;color:#222;}
+.card .r{position:absolute;top:3px;left:5px;font-size:14px;font-weight:700;}
+.card .s{position:absolute;bottom:3px;right:5px;font-size:18px;}
+.card.empty{background:#33333d;box-shadow:none;}
+.card.play{cursor:pointer;}
+.card.illegal{opacity:.45;}
+#hand{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:70px;}
+#bid{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;}
+#bid button{background:#444;width:38px;padding:7px 0;}
+#bid button:hover{background:#5b8cff;}
+#controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:default;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#cdd;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<h1>黑桃 Spades</h1>
+<div id="hud">第 <b id="round">0</b> 局　你 分 <b id="myscore">0</b>　叫 <b id="mybid">-</b>　墩 <b id="mytrick">0</b></div>
+<div id="scoreboard"></div>
+<div id="trick"></div>
+<div id="hand"></div>
+<div id="bid"></div>
+<div id="controls">
+  <button id="start">开始游戏</button>
+  <button id="next" disabled style="display:none">下一局</button>
+</div>
+<div id="msg">点击开始：叫牌后打 13 墩，黑桃为将</div>
+</div>
+<script>
+(function(){
+const SUITS=[{s:'♠',c:'#222'},{s:'♥',c:'#d23'},{s:'♦',c:'#d23'},{s:'♣',c:'#222'}];
+const RANK={1:'A',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K'};
+const NAMES=['你','西家','北家','东家'];
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start'),nextBtn=document.getElementById('next');
+const roundEl=document.getElementById('round'),myscoreEl=document.getElementById('myscore'),mybidEl=document.getElementById('mybid'),mytrickEl=document.getElementById('mytrick');
+const sbEl=document.getElementById('scoreboard'),trickEl=document.getElementById('trick'),handEl=document.getElementById('hand'),bidEl=document.getElementById('bid');
+let players=[],deck=[],turn=0,leader=0,currentTrick=[],ledSuit=-1,spadesBroken=false,tricksDone=0,round=0,phase='idle',running=false,rafId=0,timer=0;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function cardEl(card,cls){const d=document.createElement('div');d.className='card'+(cls||'');if(card){d.style.color=SUITS[card.s].c;d.innerHTML='<span class="r">'+RANK[card.r]+'</span><span class="s">'+SUITS[card.s].s+'</span>';}return d;}
+
+function legalPlay(card,p){
+  if(currentTrick.length===0){
+    if(card.s===0&&!spadesBroken&&players[p].hand.some(c=>c.s!==0))return false;
+    return true;
+  }
+  const hasLed=players[p].hand.some(c=>c.s===ledSuit);
+  if(hasLed)return card.s===ledSuit;
+  return true;
+}
+function trickWinner(){
+  let best=null,bv=-1,bs=false;
+  currentTrick.forEach(pl=>{const sp=pl.card.s===0;
+    if(sp&&!bs){best=pl;bv=pl.card.r;bs=true;}
+    else if(sp&&bs){if(pl.card.r>bv){best=pl;bv=pl.card.r;}}
+    else if(!sp&&!bs){if(pl.card.s===ledSuit&&pl.card.r>bv){best=pl;bv=pl.card.r;}}
+  });
+  return best.p;
+}
+function lowest(idxs,hand){let m=idxs[0];idxs.forEach(i=>{if(hand[i].r<hand[m].r)m=i;});return m;}
+function highest(idxs,hand){let m=idxs[0];idxs.forEach(i=>{if(hand[i].r>hand[m].r)m=i;});return m;}
+function aiChoose(p){
+  const hand=players[p].hand;
+  const legal=hand.map((c,i)=>i).filter(i=>legalPlay(hand[i],p));
+  const led=currentTrick.length?ledSuit:-1;
+  const hasLed=led>=0&&hand.some(c=>c.s===led);
+  if(currentTrick.length===0){
+    if(!spadesBroken){const ns=legal.filter(i=>hand[i].s!==0);if(ns.length)return lowest(ns,hand);}
+    return lowest(legal,hand);
+  }
+  if(hasLed)return lowest(legal.filter(i=>hand[i].s===led),hand);
+  const sp=legal.filter(i=>hand[i].s===0);
+  if(spadesBroken&&sp.length)return lowest(sp,hand);
+  const ns=legal.filter(i=>hand[i].s!==0);
+  if(ns.length)return highest(ns,hand);
+  return lowest(legal,hand);
+}
+function aiBid(p){const sp=players[p].hand.filter(c=>c.s===0).length;const hi=players[p].hand.filter(c=>c.r>=12).length;if(sp===0&&hi===0)return 0;return Math.max(1,sp+(hi>=2?1:0));}
+
+function render(){
+  roundEl.textContent=round;
+  myscoreEl.textContent=players[0]?players[0].score:0;
+  mybidEl.textContent=(phase==='bid'&&players[0]&&players[0].bid===null)?'-':(players[0]?players[0].bid:'-');
+  mytrickEl.textContent=players[0]?players[0].tricks:0;
+  // scoreboard
+  sbEl.innerHTML='';
+  for(let p=0;p<4;p++){const r=document.createElement('div');r.className='row'+(p===0?' me':'');
+    const bid=players[p].bid===null?'-':players[p].bid;
+    r.innerHTML='<span>'+NAMES[p]+'</span><span>叫'+bid+'　墩'+players[p].tricks+'　分'+players[p].score+'</span>';
+    sbEl.appendChild(r);}
+  // trick
+  trickEl.innerHTML='';
+  for(let p=0;p<4;p++){const slot=document.createElement('div');slot.className='slot';
+    const played=currentTrick.find(t=>t.p===p);
+    const c=cardEl(played?played.card:null,'empty');
+    slot.appendChild(c);
+    const l=document.createElement('div');l.className='lbl';l.textContent=NAMES[p];slot.appendChild(l);
+    trickEl.appendChild(slot);}
+  // hand
+  handEl.innerHTML='';
+  if(players[0])players[0].hand.forEach((c,i)=>{const el=cardEl(c,'');
+    if(phase==='play'&&turn===0){if(legalPlay(c,0)){el.classList.add('play');el.addEventListener('pointerdown',()=>humanPlay(i));}else el.classList.add('illegal');}
+    handEl.appendChild(el);});
+  // bid
+  bidEl.innerHTML='';
+  if(phase==='bid'){for(let v=0;v<=13;v++){const b=document.createElement('button');b.textContent=v;b.addEventListener('pointerdown',()=>humanBid(v));bidEl.appendChild(b);}}
+}
+function loop(){if(!running)return;rafId=requestAnimationFrame(loop);}
+
+function start(){
+  cancelAnimationFrame(rafId);clearTimeout(timer);
+  if(!players.length)players=[];
+  if(!players.length){for(let i=0;i<4;i++)players.push({hand:[],bid:null,tricks:0,score:0,name:NAMES[i]});}
+  else{for(let i=0;i<4;i++){players[i].hand=[];players[i].bid=null;players[i].tricks=0;}}
+  deck=shuffle([]);for(let s=0;s<4;s++)for(let r=1;r<=13;r++)deck.push({r:r,s:s});
+  for(let i=0;i<4;i++)for(let k=0;k<13;k++)players[i].hand.push(deck.pop());
+  round++;roundEl.textContent=round;
+  phase='bid';turn=0;currentTrick=[];ledSuit=-1;spadesBroken=false;tricksDone=0;
+  startBtn.disabled=true;nextBtn.style.display='none';nextBtn.disabled=true;
+  msg.textContent='请叫牌（0 = 收荒/nil，需一墩不拿）';
+  running=true;rafId=requestAnimationFrame(loop);
+  render();
+}
+function humanBid(v){
+  if(phase!=='bid'||turn!==0)return;
+  players[0].bid=v;
+  for(let p=1;p<4;p++)players[p].bid=aiBid(p);
+  phase='play';turn=0;leader=0;currentTrick=[];ledSuit=-1;
+  msg.textContent='你的回合：领出第一墩';
+  render();continueFlow();
+}
+function humanPlay(i){
+  if(phase!=='play'||turn!==0)return;
+  const c=players[0].hand[i];
+  if(!legalPlay(c,0)){msg.textContent='必须跟出 '+(ledSuit>=0?SUITS[ledSuit].s:'')+' 或(无该花色时)任意';return;}
+  playCard(0,i);
+}
+function playCard(p,i){
+  const c=players[p].hand.splice(i,1)[0];
+  if(currentTrick.length===0){ledSuit=c.s;}
+  if(c.s===0)spadesBroken=true;
+  currentTrick.push({p:p,card:c});
+  if(currentTrick.length<4){turn=(p+1)%4;render();continueFlow();}
+  else{render();timer=setTimeout(settle,700);}
+}
+function continueFlow(){
+  if(turn===0){msg.textContent=(currentTrick.length===0?'你的回合：领出':'你的回合：跟牌');render();return;}
+  timer=setTimeout(aiPlay,650);
+}
+function aiPlay(){const p=turn;playCard(p,aiChoose(p));}
+function settle(){
+  const w=trickWinner();players[w].tricks++;tricksDone++;
+  msg.textContent=NAMES[w]+' 赢得第 '+tricksDone+' 墩';
+  if(tricksDone===13){endDeal();return;}
+  currentTrick=[];turn=w;leader=w;ledSuit=-1;render();
+  if(turn===0){msg.textContent='你的回合：领出';}
+  else timer=setTimeout(aiPlay,650);
+}
+function endDeal(){
+  running=false;cancelAnimationFrame(rafId);clearTimeout(timer);
+  for(let p=0;p<4;p++){const b=players[p].bid,t=players[p].tricks;
+    if(b===0){players[p].score+= (t===0?50:-50);}
+    else{players[p].score+= (t>=b)?(10*b+(t-b)):(-10*b);}}
+  let order=[0,1,2,3].sort((a,b)=>players[b].score-players[a].score);
+  let txt='本局结束 — ';order.forEach((p,i)=>{txt+=NAMES[p]+players[p].score+(i<3?'　':'');});
+  const win=order[0]===0;
+  msg.textContent=(win?'🎉 你领先！':'本局落后。')+' '+txt;
+  phase='done';render();
+  try{window.parent.postMessage({type:'awith-score',score:players[0].score},'*');}catch(e){}
+  startBtn.disabled=false;startBtn.textContent='重开(清空分数)';
+  nextBtn.style.display='inline-block';nextBtn.disabled=false;
+}
+nextBtn.addEventListener('click',()=>{
+  for(let i=0;i<4;i++){players[i].hand=[];players[i].bid=null;players[i].tricks=0;}
+  deck=shuffle([]);for(let s=0;s<4;s++)for(let r=1;r<=13;r++)deck.push({r:r,s:s});
+  for(let i=0;i<4;i++)for(let k=0;k<13;k++)players[i].hand.push(deck.pop());
+  round++;phase='bid';turn=0;currentTrick=[];ledSuit=-1;spadesBroken=false;tricksDone=0;
+  nextBtn.style.display='none';nextBtn.disabled=true;startBtn.disabled=true;
+  msg.textContent='请叫牌';
+  running=true;rafId=requestAnimationFrame(loop);render();
+});
+startBtn.addEventListener('click',()=>{
+  if(startBtn.textContent.indexOf('重开')>=0)players=[];
+  start();
+});
+})();
+</script></body></html>

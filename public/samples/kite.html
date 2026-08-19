@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>放风筝</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#hud{display:flex;gap:18px;font-size:17px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">🪁 放风筝</div>
+<div id="hud">高度 <span id="alt">0</span>　得分 <span id="score">0</span>　风力 <span id="wind">→</span></div>
+<canvas id="cv" width="400" height="600"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">点击屏幕让风筝上升，别让它落地</div>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const altEl=document.getElementById('alt'),scoreEl=document.getElementById('score'),windEl=document.getElementById('wind'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const W=400,H=600,groundY=560;
+let kite,score,running,raf,last,wx,tWind;
+function reset(){kite={x:200,y:300,vx:0,vy:0,r:18};score=0;wx=0.6;tWind=0;last=performance.now();}
+cv.addEventListener('pointerdown',e=>{
+  if(!running)return;
+  const r=cv.getBoundingClientRect();const px=(e.clientX-r.left)*(W/r.width);
+  kite.vy-=3.4;
+  if(px<W/2)kite.vx-=1.4;else kite.vx+=1.4;
+});
+function end(){
+  running=false;cancelAnimationFrame(raf);
+  msg.textContent='风筝落地了！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function loop(t){
+  if(!running)return;
+  const dt=Math.min(40,t-last);last=t;
+  tWind-=dt;if(tWind<=0){wx=(Math.random()*1.4+0.3)*(Math.random()<0.5?-1:1);tWind=1500+Math.random()*2000;}
+  kite.vy+=0.16;kite.vx+=wx*0.05;kite.vx*=0.98;kite.vy*=0.99;
+  kite.x+=kite.vx;kite.y+=kite.vy;
+  if(kite.x<kite.r){kite.x=kite.r;kite.vx*=-0.5;}
+  if(kite.x>W-kite.r){kite.x=W-kite.r;kite.vx*=-0.5;}
+  if(kite.y<kite.r){kite.y=kite.r;kite.vy=0;}
+  const alt=Math.max(0,Math.floor(groundY-kite.y));
+  score+=dt/22;
+  if(kite.y+kite.r>=groundY){draw();end();return;}
+  altEl.textContent=alt;scoreEl.textContent=Math.floor(score);
+  windEl.textContent=wx>=0?'→':'←';
+  draw();raf=requestAnimationFrame(loop);
+}
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2a2a40');g.addColorStop(1,'#15151a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=2;
+  const off=(performance.now()/20*wx)%W;
+  for(let i=0;i<5;i++){const yy=60+i*90;ctx.beginPath();ctx.moveTo((i*80+off+W)%W,yy);ctx.lineTo(((i*80+off+W)%W)+30*wx,yy);ctx.stroke();}
+  ctx.fillStyle='#3a5a3a';ctx.fillRect(0,groundY,W,H-groundY);
+  const k=kite;ctx.save();ctx.translate(k.x,k.y);ctx.rotate(Math.max(-0.5,Math.min(0.5,k.vx*0.02)));
+  ctx.fillStyle='#ff7b54';ctx.beginPath();ctx.moveTo(0,-k.r);ctx.lineTo(k.r,0);ctx.lineTo(0,k.r);ctx.lineTo(-k.r,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,-k.r);ctx.lineTo(0,k.r);ctx.moveTo(-k.r,0);ctx.lineTo(k.r,0);ctx.stroke();
+  ctx.strokeStyle='#ffd24a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,k.r);
+  for(let i=1;i<=5;i++)ctx.lineTo(Math.sin(performance.now()/200+i)*8,k.r+i*12);
+  ctx.stroke();ctx.restore();
+}
+startBtn.addEventListener('click',()=>{
+  reset();
+  msg.textContent='点击屏幕让风筝上升，左右点击可调整方向';startBtn.textContent='游戏中…';
+  if(running)cancelAnimationFrame(raf);
+  running=true;raf=requestAnimationFrame(loop);
+});
+})();
+</script></body></html>

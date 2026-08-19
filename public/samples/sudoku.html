@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>数独</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;width:100%;}
+#title{font-size:20px;font-weight:700;}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);gap:1px;width:min(94vw,450px);background:#444;border-radius:6px;overflow:hidden;}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;background:#1e1e24;color:#5b8cff;cursor:pointer;user-select:none;}
+.cell.given{color:#eee;cursor:default;}
+.cell.sel{background:#2c3a5c;}
+.cell.bad{color:#ff5a5a;}
+.cell.bt{border-top:2px solid #888;}
+.cell.bl{border-left:2px solid #888;}
+#pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:min(94vw,450px);}
+.np{flex:1;height:44px;border:0;border-radius:6px;background:#565660;color:#fff;font-size:18px;font-weight:700;cursor:pointer;}
+.np.wide{font-size:14px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">数独</div>
+<div id="grid"></div>
+<div id="msg">点击空格，用数字键盘填写</div>
+<div id="pad"></div>
+<button id="restart">新游戏</button>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid');
+const pad=document.getElementById('pad');
+const msg=document.getElementById('msg');
+let solution,puzzle,given,sel,over;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function ok(g,r,c,n){for(let i=0;i<9;i++){if(g[r][i]===n||g[i][c]===n)return false;}const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(g[br+i][bc+j]===n)return false;return true;}
+function fill(g){
+ for(let i=0;i<81;i++){const r=Math.floor(i/9),c=i%9;if(g[r][c]===0){const nums=shuffle([1,2,3,4,5,6,7,8,9]);for(let k=0;k<9;k++){const n=nums[k];if(ok(g,r,c,n)){g[r][c]=n;if(fill(g))return true;g[r][c]=0;}}return false;}}
+ return true;
+}
+function genSolution(){const g=Array.from({length:9},function(){return new Array(9).fill(0);});fill(g);return g;}
+function init(){
+ solution=genSolution();
+ puzzle=solution.map(function(r){return r.slice();});
+ given=Array.from({length:9},function(){return new Array(9).fill(false);});
+ let removed=0,pos=[];for(let i=0;i<81;i++)pos.push(i);
+ shuffle(pos);
+ while(removed<45&&pos.length){const idx=pos.pop();const r=Math.floor(idx/9),c=idx%9;if(puzzle[r][c]!==0){puzzle[r][c]=0;given[r][c]=false;removed++;}}
+ for(let r=0;r<9;r++)for(let c=0;c<9;c++)if(puzzle[r][c]!==0)given[r][c]=true;
+ sel=null;over=false;msg.textContent='点击空格，用数字键盘填写';
+ renderGrid();renderPad();
+}
+function renderGrid(){
+ grid.innerHTML='';
+ for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+  const d=document.createElement('div');d.className='cell';
+  if(given[r][c])d.classList.add('given');
+  if(c%3===2&&c!==8)d.classList.add('bl');
+  if(r%3===2&&r!==8)d.classList.add('bt');
+  if(sel&&sel[0]===r&&sel[1]===c)d.classList.add('sel');
+  const v=puzzle[r][c];d.textContent=v?v:'';
+  if(v&&conflict(r,c))d.classList.add('bad');
+  (function(rr,cc){d.addEventListener('click',function(){if(over||given[rr][cc])return;sel=[rr,cc];renderGrid();});})(r,c);
+  grid.appendChild(d);
+ }
+}
+function conflict(r,c){
+ const v=puzzle[r][c];if(!v)return false;
+ for(let i=0;i<9;i++){if(i!==c&&puzzle[r][i]===v)return true;if(i!==r&&puzzle[i][c]===v)return true;}
+ const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){const rr=br+i,cc=bc+j;if((rr!==r||cc!==c)&&puzzle[rr][cc]===v)return true;}
+ return false;
+}
+function renderPad(){
+ pad.innerHTML='';
+ const keys=['1','2','3','4','5','6','7','8','9','清除','提交'];
+ keys.forEach(function(k){
+  const b=document.createElement('button');b.className='np'+(k==='清除'||k==='提交'?' wide':'');b.textContent=k;
+  b.addEventListener('click',function(){onKey(k);});pad.appendChild(b);
+ });
+}
+function onKey(k){
+ if(over)return;
+ if(!sel){msg.textContent='先点击一个空格';return;}
+ if(k==='清除'){puzzle[sel[0]][sel[1]]=0;renderGrid();}
+ else if(k==='提交'){check();}
+ else{puzzle[sel[0]][sel[1]]=parseInt(k,10);renderGrid();}
+}
+function complete(){for(let r=0;r<9;r++)for(let c=0;c<9;c++)if(puzzle[r][c]===0)return false;return true;}
+function correct(){for(let r=0;r<9;r++)for(let c=0;c<9;c++)if(puzzle[r][c]!==solution[r][c])return false;return true;}
+function check(){
+ if(!complete()){msg.textContent='还有空格未填';return;}
+ if(correct()){over=true;msg.textContent='🎉 完成！全部正确';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}}
+ else{msg.textContent='有错误，继续检查';}
+}
+document.addEventListener('keydown',function(e){
+ if(over)return;
+ if(/^[1-9]$/.test(e.key)){if(sel){puzzle[sel[0]][sel[1]]=parseInt(e.key,10);renderGrid();}}
+ else if(e.key==='Backspace'||e.key==='Delete'){if(sel){puzzle[sel[0]][sel[1]]=0;renderGrid();}}
+});
+document.getElementById('restart').addEventListener('click',init);
+init();
+})();
+</script></body></html>

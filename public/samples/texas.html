@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>德州扑克</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+.title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:15px;font-weight:700;}
+#hud span{color:#ffd24a;}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+#board,#aiHand,#playerHand{min-height:74px;align-items:center;}
+#aiHand .lbl,#playerHand .lbl{font-size:12px;color:#9aa;margin-right:6px;}
+.card{width:50px;height:72px;background:#fff;color:#111;border-radius:7px;display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-weight:700;font-size:17px;box-shadow:0 2px 5px rgba(0,0,0,.45);position:relative;flex:none;}
+.card.red{color:#d23;}
+.card .ct{line-height:1;}
+.card .cs{font-size:12px;font-weight:600;line-height:1;}
+.card .cm{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);font-size:26px;}
+.card.back{background:repeating-linear-gradient(45deg,#28447e,#28447e 6px,#3658a0 6px,#3658a0 12px);}
+.card.small{width:42px;height:60px;font-size:14px;}
+.card.small .cm{font-size:21px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:default;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#ffd24a;}
+#actions{display:flex;gap:8px;min-height:38px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div class="title">德州扑克</div>
+<div id="hud">筹码 <span id="chips">100</span>　底池 <span id="pot">0</span>　第 <span id="round">0</span> 手</div>
+<div class="row" id="board"></div>
+<div class="row" id="aiHand"></div>
+<div class="row" id="playerHand"></div>
+<div id="actions">
+  <button id="fold">弃牌</button>
+  <button id="btnA">看牌</button>
+  <button id="btnB">下注</button>
+</div>
+<div id="msg">用筹码击败 AI。点击开始游戏</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const chipsEl=document.getElementById('chips'),potEl=document.getElementById('pot'),roundEl=document.getElementById('round'),
+boardEl=document.getElementById('board'),aiEl=document.getElementById('aiHand'),plEl=document.getElementById('playerHand'),
+msg=document.getElementById('msg'),startBtn=document.getElementById('start'),
+foldBtn=document.getElementById('fold'),btnA=document.getElementById('btnA'),btnB=document.getElementById('btnB');
+const SUIT=['♠','♥','♦','♣'];
+const rankStr=r=>r===14?'A':r===13?'K':r===12?'Q':r===11?'J':String(r);
+function makeCard(c,faceUp){
+  const d=document.createElement('div');
+  d.className='card'+((faceUp&&c&&(c.s===1||c.s===2))?' red':'')+(faceUp?'':' back');
+  if(faceUp&&c){
+    d.innerHTML='<div class="ct">'+rankStr(c.r)+'<span class="cs">'+SUIT[c.s]+'</span></div>'+
+      '<div class="cm">'+SUIT[c.s]+'</div>';
+  }
+  return d;
+}
+function newDeck(){const d=[];for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return d;}
+function shuffle(d){for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;}
+// ---- hand evaluation ----
+function eval5(c){
+  const rs=c.map(x=>x.r).sort((a,b)=>b-a),su=c.map(x=>x.s);
+  const flush=su.every(s=>s===su[0]);
+  const u=[...new Set(rs)];let straight=false,hi=0;
+  if(u.length===5){
+    if(u[0]-u[4]===4){straight=true;hi=u[0];}
+    else if(u[0]===14&&u[1]===5&&u[2]===4&&u[3]===3&&u[4]===2){straight=true;hi=5;}
+  }
+  const cnt={};rs.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  const g=Object.entries(cnt).map(e=>[+e[0],e[1]]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]);
+  const cc=g.map(x=>x[1]);
+  if(straight&&flush)return[9,hi];
+  if(cc[0]===4)return[8,g[0][0],g[1][0]];
+  if(cc[0]===3&&cc[1]===2)return[7,g[0][0],g[1][0]];
+  if(flush)return[6,rs[0],rs[1],rs[2],rs[3],rs[4]];
+  if(straight)return[5,hi];
+  if(cc[0]===3)return[4,g[0][0],g[1][0],g[2][0]];
+  if(cc[0]===2&&cc[1]===2)return[3,Math.max(g[0][0],g[1][0]),Math.min(g[0][0],g[1][0]),g[2][0]];
+  if(cc[0]===2)return[2,g[0][0],g[1][0],g[2][0],g[3][0]];
+  return[1,rs[0],rs[1],rs[2],rs[3],rs[4]];
+}
+function cmp(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return a[i]-b[i];}return 0;}
+function best7(cards){
+  let best=null;const n=cards.length;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)for(let k=j+1;k<n;k++)for(let l=k+1;l<n;l++)for(let m=l+1;m<n;m++){
+    const e=eval5([cards[i],cards[j],cards[k],cards[l],cards[m]]);
+    if(!best||cmp(e,best)>0)best=e;
+  }
+  return best;
+}
+const CAT=['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺','皇家同花顺'];
+function catName(x){return CAT[x]||'';}
+function e7str(e){const m=[.15,.32,.45,.6,.72,.82,.9,.95,.98,1];return Math.min(1,m[e[0]]+(e[1]||0)/300*.02);}
+function preflopStr(h){const[ a,b]=h;if(a.r===b.r)return .72;const hi=Math.max(a.r,b.r);let s=.18+(hi-2)/24*.4;if(hi===14)s+=.08;if(a.s===b.s)s+=.05;return Math.min(.94,s);}
+function strength(hand,board){return board.length?e7str(best7(hand.concat(board))):preflopStr(hand);}
+
+let deck,playerHand,aiHand,board,playerChips,aiChips,pot,streetIdx,playerBet,aiBet,awaiting,aiBetPending,handOver,gameOverFlag,started,round,bestChips;
+function render(){
+  chipsEl.textContent=playerChips;potEl.textContent=pot;roundEl.textContent=round;
+  boardEl.innerHTML='';
+  for(let i=0;i<5;i++){const c=board[i];const d=c?makeCard(c,true):makeCard(null,false);if(!c)d.style.background='#15151a';boardEl.appendChild(d);}
+  aiEl.innerHTML='<span class="lbl">AI</span>';if(aiHand)aiHand.forEach(c=>aiEl.appendChild(makeCard(c,reveal)));
+  plEl.innerHTML='<span class="lbl">你</span>';if(playerHand)playerHand.forEach(c=>plEl.appendChild(makeCard(c,true)));
+}
+let reveal=false;
+function updateButtons(){
+  startBtn.disabled=awaiting;
+  if(!awaiting){foldBtn.disabled=true;btnA.disabled=true;btnB.disabled=true;return;}
+  foldBtn.disabled=false;
+  if(aiBetPending||(aiBet-playerBet)>0){
+    btnA.textContent='跟注 '+(aiBet-playerBet);btnA.disabled=false;btnB.disabled=true;
+  }else{
+    btnA.textContent='看牌';btnA.disabled=false;btnB.textContent='下注 10';btnB.disabled=false;
+  }
+}
+function postBest(){if(playerChips>bestChips){bestChips=playerChips;try{window.parent.postMessage({type:'awith-score',score:playerChips},'*');}catch(e){}}}
+function startHand(){
+  deck=shuffle(newDeck());playerHand=[deck.pop(),deck.pop()];aiHand=[deck.pop(),deck.pop()];
+  board=[];streetIdx=0;playerBet=0;aiBet=0;aiBetPending=false;handOver=false;reveal=false;
+  playerChips-=5;aiChips-=5;pot=10;round++;
+  render();startBetting();
+}
+function startBetting(){playerBet=0;aiBet=0;aiBetPending=false;awaiting=true;msg.textContent='你的决策';updateButtons();}
+function dealBoard(n){for(let i=0;i<n;i++)board.push(deck.pop());}
+function endStreet(){
+  awaiting=false;
+  if(streetIdx<3){streetIdx++;if(streetIdx===1)dealBoard(3);else dealBoard(1);render();startBetting();}
+  else showdown();
+}
+function aiStrength(){return strength(aiHand,board);}
+function playerStrength(){return strength(playerHand,board);}
+function aiActAfterCheck(){
+  const s=aiStrength();
+  if(s>0.5&&aiChips>=10){aiChips-=10;pot+=10;aiBet=10;aiBetPending=true;msg.textContent='AI 下注 10，跟注或弃牌';updateButtons();}
+  else{msg.textContent='AI 看牌';endStreet();}
+}
+function aiActAfterBet(){
+  const s=aiStrength();
+  if(s>0.45&&aiChips>=(playerBet-aiBet)){const c=playerBet-aiBet;aiChips-=c;pot+=c;aiBet=playerBet;endStreet();}
+  else{msg.textContent='AI 弃牌';conclude(true,false);}
+}
+function playerAction(t){
+  if(!awaiting)return;
+  if(t==='fold'){conclude(false,false);return;}
+  if(t==='a'){
+    if(aiBetPending||(aiBet-playerBet)>0){const c=aiBet-playerBet;playerChips-=c;pot+=c;playerBet=aiBet;aiBetPending=false;endStreet();}
+    else{aiActAfterCheck();}
+  }else if(t==='b'){
+    const amt=10;playerChips-=amt;pot+=amt;playerBet+=amt;aiActAfterBet();
+  }
+}
+function conclude(playerWon,rev){awaiting=false;aiBetPending=false;
+  if(playerWon){playerChips+=pot;msg.textContent='你赢得底池 '+pot+'！';}else{aiChips+=pot;msg.textContent='AI 赢得底池 '+pot+'。';}
+  pot=0;reveal=rev;render();handOver=true;updateButtons();postBest();
+  if(playerChips<=0){gameOver(false);return;}
+  if(aiChips<=0){gameOver(true);return;}
+  startBtn.textContent='下一手牌';
+}
+function showdown(){
+  awaiting=false;const pe=best7(playerHand.concat(board)),ae=best7(aiHand.concat(board));const c=cmp(pe,ae);
+  reveal=true;render();
+  if(c>0){playerChips+=pot;msg.textContent='你赢了！('+catName(pe[0])+')';}
+  else if(c<0){aiChips+=pot;msg.textContent='AI 赢了 ('+catName(ae[0])+')';}
+  else{const h=Math.floor(pot/2);playerChips+=h;aiChips+=pot-h;msg.textContent='平局，平分底池';}
+  pot=0;handOver=true;updateButtons();postBest();
+  if(playerChips<=0){gameOver(false);return;}
+  if(aiChips<=0){gameOver(true);return;}
+  startBtn.textContent='下一手牌';
+}
+function gameOver(win){awaiting=false;gameOverFlag=true;handOver=false;
+  msg.textContent=win?'🏆 你击败了 AI！最终筹码 '+playerChips:'💀 你输光了筹码。';
+  startBtn.textContent='再玩一次';updateButtons();
+  try{window.parent.postMessage({type:'awith-score',score:playerChips},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  if(gameOverFlag||!started){gameOverFlag=false;started=true;playerChips=100;aiChips=100;bestChips=100;round=0;startHand();}
+  else if(handOver){handOver=false;startBtn.textContent='开始游戏';startHand();}
+});
+foldBtn.addEventListener('click',()=>playerAction('fold'));
+btnA.addEventListener('click',()=>playerAction('a'));
+btnB.addEventListener('click',()=>playerAction('b'));
+})();
+</script></body></html>

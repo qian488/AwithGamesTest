@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>极速摩托</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;cursor:pointer;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="title">极速摩托 🏍️</div>
+<div id="hud">距离 <span id="score">0</span> m　速度 <span id="spd">1</span>　最佳 <span id="best">0</span></div>
+<canvas id="cv" width="400" height="600"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">左右两侧点击切换车道，躲避车辆与障碍</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=cv.width,H=cv.height;
+const scoreEl=document.getElementById('score'),spdEl=document.getElementById('spd'),bestEl=document.getElementById('best'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const LANES=[W*0.25,W*0.5,W*0.75];
+let bike,lane,laneX,obstacles,score,speed,best,running,raf,lastT,spawnT,scroll,gameT;
+best=0;bestEl.textContent=0;
+function reset(){
+  lane=1;laneX=LANES[lane];bike={y:H-110,r:18};
+  obstacles=[];score=0;speed=180;scroll=0;gameT=0;spawnT=0;
+  updateHud();
+}
+function updateHud(){scoreEl.textContent=Math.floor(score);spdEl.textContent=(speed/180).toFixed(1);bestEl.textContent=Math.floor(best);}
+function move(dir){
+  if(!running)return;
+  lane=Math.max(0,Math.min(2,lane+dir));
+}
+cv.addEventListener('pointerdown',e=>{
+  if(!running)return;
+  const r=cv.getBoundingClientRect();
+  let cx=e.clientX-r.left;cx*=W/r.width;
+  move(cx<W/2?-1:1);
+});
+function spawnObstacle(){
+  const l=Math.floor(Math.random()*3);
+  obstacles.push({lane:l,y:-40,kind:Math.random()<0.5?'car':'rock',r:18});
+}
+function gameOver(){
+  running=false;cancelAnimationFrame(raf);
+  if(score>best){best=score;bestEl.textContent=Math.floor(best);}
+  msg.textContent='撞车了！距离 '+Math.floor(score)+' m　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:Math.floor(score)},'*');}catch(e){}
+}
+function update(dt){
+  gameT+=dt;speed=180+gameT*6;if(speed>520)speed=520;
+  score+=speed*dt*0.1;updateHud();
+  scroll=(scroll+speed*dt)%60;
+  laneX+=(LANES[lane]-laneX)*Math.min(1,dt*12);
+  bike.y=H-110;
+  spawnT-=dt;if(spawnT<=0){spawnObstacle();spawnT=Math.max(0.4,1.1-speed/600);}
+  for(let i=obstacles.length-1;i>=0;i--){
+    const o=obstacles[i];o.y+=speed*dt;
+    if(o.y>H+40){obstacles.splice(i,1);continue;}
+    if(o.lane===lane&&Math.abs(o.y-bike.y)<o.r+bike.r-6){
+      if(o.kind==='rock'){gameOver();return;}
+      else if(o.y>bike.y-4){gameOver();return;}
+    }
+  }
+}
+function draw(){
+  ctx.fillStyle='#15151a';AWITH_PAINT(ctx,performance.now(),'#6a2f8f','#1e0f36','#d08fff','stars');
+  ctx.fillStyle='#3a3a44';ctx.fillRect(W*0.12,0,W*0.76,H);
+  ctx.fillStyle='#5a5a66';
+  for(let y=-60+scroll;y<H;y+=60){ctx.fillRect(W*0.48-2,y,4,30);}
+  ctx.fillStyle='#2a2a32';ctx.fillRect(0,0,W*0.12,H);ctx.fillRect(W*0.88,0,W*0.12,H);
+  obstacles.forEach(o=>{
+    ctx.font='30px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(o.kind==='car'?'🚗':'🪨',LANES[o.lane],o.y);
+  });
+  ctx.font='32px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('🏍️',laneX,bike.y);
+}
+function loop(t){
+  if(!running)return;
+  if(!lastT)lastT=t;
+  let dt=(t-lastT)/1000;lastT=t;if(dt>0.05)dt=0.05;
+  update(dt);draw();
+  raf=requestAnimationFrame(loop);
+}
+startBtn.addEventListener('click',()=>{
+  reset();running=true;lastT=0;msg.textContent='冲！避开所有障碍';startBtn.textContent='游戏中…';
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+});
+})();
+</script></body></html>

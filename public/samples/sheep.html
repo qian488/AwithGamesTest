@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>羊了个羊</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:18px;font-size:17px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{position:relative;width:min(94vw,360px);height:236px;margin:0 auto;}
+.tile{position:absolute;width:54px;height:54px;display:flex;align-items:center;justify-content:center;font-size:30px;
+  background:#2c2c36;border:2px solid #444;border-radius:10px;cursor:pointer;transition:opacity .15s,transform .1s;user-select:none;}
+.tile.cov{opacity:.32;cursor:default;}
+.tile.sel{transform:scale(.92);border-color:#ffd24a;}
+#tray{display:flex;gap:6px;width:min(94vw,360px);height:56px;margin:6px auto 0;background:#15151a;border-radius:10px;padding:4px;align-items:center;justify-content:center;flex-wrap:nowrap;}
+.slot{width:48px;height:48px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:28px;background:#26262e;border:1px solid #333;border-radius:8px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64786d, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">羊了个羊 🐑</div>
+<div id="hud">剩余 <span id="left">0</span>/<span id="total">0</span>　槽 <span id="slots">0</span>/7</div>
+<div id="board"></div>
+<div id="tray"></div>
+<button id="start">开始游戏</button>
+<div id="msg">点亮的方块可点击，凑齐 3 个相同图标消除，清空全部即获胜</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),tray=document.getElementById('tray');
+const leftEl=document.getElementById('left'),totalEl=document.getElementById('total'),slotsEl=document.getElementById('slots');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const ICONS=['🐑','🍎','🌸','⭐','🍉','🐱'];
+const TILE=54;
+let tiles=[],trayIcons=[],running=false;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function build(){
+  // 18 tiles: 6 icon types x 3 copies
+  let pool=[];
+  for(const ic of ICONS){ pool.push(ic,ic,ic); }
+  shuffle(pool);
+  // layer 0: 4x3 grid (12). layer 1: 2x2 interior (4). layer 2: 2 tiles (2)
+  tiles=[];
+  const L0=[[0,0],[56,0],[112,0],[168,0],[0,56],[56,56],[112,56],[168,56],[0,112],[56,112],[112,112],[168,112]];
+  let p=0;
+  for(const [x,y] of L0) tiles.push({icon:pool[p++],x,y,layer:0,covered:false,el:null});
+  const L1=[[56,56],[112,56],[56,112],[112,112]];
+  for(const [x,y] of L1) tiles.push({icon:pool[p++],x,y,layer:1,covered:false,el:null});
+  const L2=[[56,56],[112,112]];
+  for(const [x,y] of L2) tiles.push({icon:pool[p++],x,y,layer:2,covered:false,el:null});
+}
+
+function recompute(){
+  // a tile is covered if a higher-layer tile's box contains its center
+  for(const t of tiles){
+    const cx=t.x+TILE/2, cy=t.y+TILE/2;
+    t.covered=false;
+    for(const o of tiles){
+      if(o===t)continue;
+      if(o.layer>t.layer && o.x<=cx && cx<=o.x+TILE && o.y<=cy && cy<=o.y+TILE){
+        t.covered=true; break;
+      }
+    }
+  }
+}
+
+function render(){
+  board.innerHTML='';
+  for(const t of tiles){
+    const d=document.createElement('div');
+    d.className='tile'+(t.covered?' cov':'');
+    d.style.left=t.x+'px'; d.style.top=t.y+'px'; d.style.zIndex=String(t.layer+1);
+    d.textContent=t.icon;
+    d.addEventListener('click',()=>clickTile(t));
+    t.el=d; board.appendChild(d);
+  }
+  tray.innerHTML='';
+  for(let i=0;i<7;i++){
+    const s=document.createElement('div'); s.className='slot';
+    if(trayIcons[i]) s.textContent=trayIcons[i];
+    tray.appendChild(s);
+  }
+}
+
+function clickTile(t){
+  if(!running)return;
+  if(tiles.indexOf(t)<0)return;
+  if(t.covered)return;
+  const idx=tiles.indexOf(t);
+  tiles.splice(idx,1);
+  trayIcons.push(t.icon);
+  // sort so identical group together
+  trayIcons.sort();
+  // clear triples
+  let i=0;
+  while(i<trayIcons.length){
+    let j=i; while(j+1<trayIcons.length && trayIcons[j+1]===trayIcons[i]) j++;
+    if(j-i+1>=3){ trayIcons.splice(i,j-i+1); i=0; continue; }
+    i=j+1;
+  }
+  recompute(); render();
+  leftEl.textContent=tiles.length;
+  slotsEl.textContent=trayIcons.length;
+  if(tiles.length===0){ end(true); return; }
+  if(trayIcons.length>=7){ end(false); return; }
+}
+
+function end(win){
+  running=false;
+  msg.textContent= win? '🎉 全部消除，通关！' : '💥 卡槽已满，失败！';try{window.parent.postMessage({type:'awith-score',score:win?1:0},'*');}catch(e){}
+  startBtn.textContent='再玩一次';
+}
+
+startBtn.addEventListener('click',()=>{
+  build();
+  trayIcons=[];
+  recompute();
+  render();
+  totalEl.textContent=tiles.length;
+  leftEl.textContent=tiles.length;
+  slotsEl.textContent=0;
+  msg.textContent='点亮的方块可点击，凑 3 个相同消除';
+  startBtn.textContent='游戏中…';
+  running=true;
+});
+})();
+</script></body></html>

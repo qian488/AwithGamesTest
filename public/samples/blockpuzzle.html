@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>1010方块</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 16px;min-height:100%;}
+.title{font-size:20px;font-weight:700;}
+#hud{font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:min(94vw,400px);background:#15151a;border-radius:10px;padding:5px;}
+.cell{aspect-ratio:1/1;background:#2a2a33;border-radius:3px;transition:background .05s;}
+.cell.hl-ok{box-shadow:inset 0 0 0 2px #5be07a;}
+.cell.hl-bad{box-shadow:inset 0 0 0 2px #ff6b6b;}
+#tray{display:flex;gap:10px;justify-content:center;width:min(94vw,400px);}
+.slot{flex:1;display:flex;align-items:center;justify-content:center;min-height:64px;background:#20202a;border-radius:8px;padding:5px;cursor:pointer;touch-action:none;}
+.slot.sel{outline:2px solid #5b8cff;}
+.slot.used{visibility:hidden;}
+.pcell{border-radius:3px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;color:#cfcfe0;}
+#ghost{position:fixed;pointer-events:none;z-index:999;display:grid;gap:1px;opacity:.9;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="title">1010方块</div>
+  <div id="hud">得分 <span id="score">0</span></div>
+  <div id="board"></div>
+  <div id="tray"></div>
+  <button id="restart">重新开始</button>
+  <div id="msg">点击托盘方块选中，再点棋盘放置（也可直接拖动）</div>
+</div>
+<script>
+(function(){
+  const N=10;
+  const boardEl=document.getElementById('board');
+  const trayEl=document.getElementById('tray');
+  const scoreEl=document.getElementById('score');
+  const msg=document.getElementById('msg');
+  const restartBtn=document.getElementById('restart');
+  const COLORS=['#5b8cff','#ff6b6b','#ffd24a','#5be07a','#c98bff','#ff9f43','#48dbfb','#ff6bd6'];
+  const PIECES=[
+    [[0,0]],
+    [[0,0],[0,1]],
+    [[0,0],[1,0]],
+    [[0,0],[0,1],[0,2]],
+    [[0,0],[1,0],[2,0]],
+    [[0,0],[0,1],[1,0]],
+    [[0,0],[0,1],[1,1]],
+    [[0,1],[1,0],[1,1]],
+    [[0,0],[1,0],[1,1]],
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[0,2],[0,3]],
+    [[0,0],[1,0],[2,0],[3,0]],
+    [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2]],
+    [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]],
+    [[0,0],[0,1],[0,2],[0,3],[0,4]],
+    [[0,0],[1,0],[2,0],[3,0],[4,0]],
+    [[0,0],[0,1],[0,2],[1,1]],
+    [[0,1],[1,0],[1,1],[1,2]],
+    [[0,0],[1,0],[2,0],[2,1],[2,2]]
+  ];
+  let board, tray, score, sel, over, cells=[];
+  let drag=null, downPos=null, moved=false, justDropped=false, lastHL=[];
+
+  function buildBoard(){
+    boardEl.innerHTML='';cells=[];
+    for(let r=0;r<N;r++){const row=[];for(let c=0;c<N;c++){
+      const d=document.createElement('div');d.className='cell';d.dataset.r=r;d.dataset.c=c;
+      d.addEventListener('click',()=>onCellClick(r,c));
+      boardEl.appendChild(d);row.push(d);
+    }cells.push(row);}
+  }
+  function randPiece(){
+    const shape=PIECES[Math.floor(Math.random()*PIECES.length)];
+    const color=COLORS[Math.floor(Math.random()*COLORS.length)];
+    return {shape,color};
+  }
+  function genTray(){
+    let changed=false;
+    for(let i=0;i<3;i++){if(!tray[i]){tray[i]=randPiece();changed=true;}}
+    return changed;
+  }
+  function bbox(shape){
+    let mr=0,mc=0;for(const [r,c] of shape){if(r>mr)mr=r;if(c>mc)mc=c;}return {mr,mc};
+  }
+  function renderTray(){
+    trayEl.innerHTML='';
+    for(let i=0;i<3;i++){
+      const slot=document.createElement('div');
+      slot.className='slot'+(tray[i]?((sel===i)?' sel':''):' used');
+      if(tray[i]){
+        const {mr,mc}=bbox(tray[i].shape);
+        const g=document.createElement('div');
+        g.style.display='grid';
+        g.style.gridTemplateColumns='repeat('+(mc+1)+',1fr)';
+        g.style.gridTemplateRows='repeat('+(mr+1)+',1fr)';
+        g.style.gap='2px';
+        for(let r=0;r<=mr;r++)for(let c=0;c<=mc;c++){
+          const pc=document.createElement('div');pc.className='pcell';
+          const sz=Math.max(12,Math.min(20,Math.floor(150/(mc+1))));
+          pc.style.width=sz+'px';pc.style.height=sz+'px';
+          const on=tray[i].shape.some(p=>p[0]===r&&p[1]===c);
+          pc.style.background=on?tray[i].color:'transparent';
+          g.appendChild(pc);
+        }
+        slot.appendChild(g);
+        slot.addEventListener('pointerdown',e=>startDrag(e,i));
+      }
+      trayEl.appendChild(slot);
+    }
+  }
+  function renderBoard(){
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+      const v=board[r][c];
+      const cell=cells[r][c];
+      cell.classList.remove('hl-ok','hl-bad');
+      if(v){cell.style.background=v;}else{cell.style.background='';}
+    }
+  }
+  function canPlace(shape,r,c){
+    for(const [dr,dc] of shape){
+      const rr=r+dr,cc=c+dc;
+      if(rr<0||rr>=N||cc<0||cc>=N)return false;
+      if(board[rr][cc])return false;
+    }
+    return true;
+  }
+  function canPlaceAnywhere(shape){
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(canPlace(shape,r,c))return true;
+    return false;
+  }
+  function clearHL(){for(const cell of lastHL)cell.classList.remove('hl-ok','hl-bad');lastHL=[];}
+  function highlight(r,c,shape){
+    clearHL();
+    if(r<0)return;
+    const ok=canPlace(shape,r,c);
+    for(const [dr,dc] of shape){
+      const rr=r+dr,cc=c+dc;
+      if(rr>=0&&rr<N&&cc>=0&&cc<N){cells[rr][cc].classList.add(ok?'hl-ok':'hl-bad');lastHL.push(cells[rr][cc]);}
+    }
+  }
+  function tryPlaceAt(r,c){
+    if(sel==null||!tray[sel])return;
+    const piece=tray[sel];
+    if(!canPlace(piece.shape,r,c)){msg.textContent='放不下这里';return;}
+    for(const [dr,dc] of piece.shape){board[r+dr][c+dc]=piece.color;}
+    score+=piece.shape.length;
+    tray[sel]=null;sel=null;
+    let cleared=clearLines();
+    if(cleared>0){score+=cleared*10;msg.textContent='消除 '+cleared+' 行/列！ +'+(cleared*10);}
+    else msg.textContent='';
+    genTray();
+    renderBoard();renderTray();
+    if(!checkOver()){over=true;msg.textContent='游戏结束！最终得分 '+score+'　点击重新开始';try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}
+    return true;
+  }
+  function clearLines(){
+    let cleared=0;
+    for(let r=0;r<N;r++){let full=true;for(let c=0;c<N;c++)if(!board[r][c]){full=false;break;}if(full){for(let c=0;c<N;c++)board[r][c]=null;cleared++;}}
+    for(let c=0;c<N;c++){let full=true;for(let r=0;r<N;r++)if(!board[r][c]){full=false;break;}if(full){for(let r=0;r<N;r++)board[r][c]=null;cleared++;}}
+    return cleared;
+  }
+  function checkOver(){
+    for(let i=0;i<3;i++)if(tray[i]&&canPlaceAnywhere(tray[i].shape))return true;
+    return false;
+  }
+  function onCellClick(r,c){
+    if(over)return;
+    if(justDropped){justDropped=false;return;}
+    tryPlaceAt(r,c);
+  }
+  function cellFromPoint(x,y){
+    const el=document.elementFromPoint(x,y);
+    if(el&&el.classList.contains('cell'))return {r:+el.dataset.r,c:+el.dataset.c};
+    return null;
+  }
+  function makeGhost(piece){
+    const {mr,mc}=bbox(piece.shape);
+    const g=document.createElement('div');g.id='ghost';
+    g.style.gridTemplateColumns='repeat('+(mc+1)+',18px)';
+    g.style.gridTemplateRows='repeat('+(mr+1)+',18px)';
+    for(let r=0;r<=mr;r++)for(let c=0;c<=mc;c++){
+      const pc=document.createElement('div');pc.className='pcell';pc.style.width='18px';pc.style.height='18px';
+      const on=piece.shape.some(p=>p[0]===r&&p[1]===c);
+      pc.style.background=on?piece.color:'transparent';
+      g.appendChild(pc);
+    }
+    document.body.appendChild(g);return g;
+  }
+  function startDrag(e,i){
+    if(over||!tray[i])return;
+    e.preventDefault();
+    sel=i;renderTray();
+    drag={slot:i,piece:tray[i]};
+    downPos={x:e.clientX,y:e.clientY};moved=false;
+    drag.ghost=makeGhost(tray[i]);
+    positionGhost(e.clientX,e.clientY);
+  }
+  function positionGhost(x,y){if(drag&&drag.ghost){drag.ghost.style.left=(x-18)+'px';drag.ghost.style.top=(y-18)+'px';}}
+  function onMove(e){
+    if(!drag)return;
+    const dx=e.clientX-downPos.x,dy=e.clientY-downPos.y;
+    if(dx*dx+dy*dy>64)moved=true;
+    positionGhost(e.clientX,e.clientY);
+    const t=cellFromPoint(e.clientX,e.clientY);
+    if(t)highlight(t.r,t.c,drag.piece.shape);else clearHL();
+  }
+  function onUp(e){
+    if(!drag)return;
+    const piece=drag.piece,slot=drag.slot;
+    clearHL();
+    if(drag.ghost){drag.ghost.remove();drag.ghost=null;}
+    if(moved){
+      const t=cellFromPoint(e.clientX,e.clientY);
+      if(t){if(tryPlaceAt(t.r,t.c))justDropped=true;}
+    }
+    drag=null;
+  }
+  function reset(){
+    board=Array.from({length:N},()=>Array(N).fill(null));
+    tray=[null,null,null];score=0;sel=null;over=false;
+    scoreEl.textContent='0';
+    genTray();
+    renderBoard();renderTray();
+    msg.textContent='点击托盘方块选中，再点棋盘放置（也可直接拖动）';
+  }
+  document.addEventListener('pointermove',onMove,{passive:false});
+  document.addEventListener('pointerup',onUp);
+  restartBtn.addEventListener('click',reset);
+  buildBoard();reset();
+})();
+</script>
+</body>
+</html>

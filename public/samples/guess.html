@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>猜数字</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;width:100%;}
+#title{font-size:20px;font-weight:700;}
+#hud{font-size:14px;font-weight:700;}#hud span{color:#ffd24a;}
+#slots{display:flex;gap:8px;}
+.slot{width:52px;height:64px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:700;background:#15151a;border:2px solid #3a3a44;border-radius:8px;}
+.slot.on{border-color:#5b8cff;}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(94vw,260px);}
+.dg{flex:1;height:50px;border:0;border-radius:8px;background:#565660;color:#fff;font-size:20px;font-weight:700;cursor:pointer;}
+.dg.wide{font-size:14px;}
+#log{width:min(94vw,320px);height:150px;overflow-y:auto;background:#15151a;border-radius:8px;padding:8px;font-size:14px;line-height:1.6;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">猜数字</div>
+<div id="hud">剩余次数 <span id="left">8</span></div>
+<div id="slots"></div>
+<div id="msg">猜一个 4 位不重复数字</div>
+<div id="pad"></div>
+<div id="log"></div>
+<button id="restart">重新开始</button>
+</div>
+<script>
+(function(){
+const slots=document.getElementById('slots');
+const pad=document.getElementById('pad');
+const logEl=document.getElementById('log');
+const msg=document.getElementById('msg');
+const leftEl=document.getElementById('left');
+const MAX=8;
+let answer,entry,len,left,over,log;
+function init(){
+ const d=[0,1,2,3,4,5,6,7,8,9];
+ for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=d[i];d[i]=d[j];d[j]=t;}
+ answer=d.slice(0,4).join('');
+ entry='';len=0;left=MAX;over=false;log=[];
+ renderSlots();renderPad();logEl.innerHTML='';leftEl.textContent=left;msg.textContent='猜一个 4 位不重复数字';
+}
+function renderSlots(){
+ slots.innerHTML='';
+ for(let i=0;i<4;i++){const d=document.createElement('div');d.className='slot'+(i===len&&!over?' on':'');d.textContent=len>i?entry[i]:'';slots.appendChild(d);}
+}
+function renderPad(){
+ pad.innerHTML='';
+ const keys=['1','2','3','4','5','6','7','8','9','清除','0','提交'];
+ keys.forEach(function(k){
+  const b=document.createElement('button');b.className='dg'+(k==='清除'||k==='提交'?' wide':'');b.textContent=k;
+  b.addEventListener('click',function(){onKey(k);});
+  pad.appendChild(b);
+ });
+}
+function onKey(k){
+ if(over)return;
+ if(k==='清除'){entry='';len=0;}
+ else if(k==='提交'){submit();return;}
+ else{if(len<4){entry+=k;len++;}}
+ renderSlots();
+}
+function submit(){
+ if(len<4){msg.textContent='请输入 4 位数字';return;}
+ if(/(\d).*\1/.test(entry)){msg.textContent='数字不能重复';return;}
+ let bulls=0,cows=0;
+ for(let i=0;i<4;i++){if(entry[i]===answer[i])bulls++;else if(answer.indexOf(entry[i])>=0)cows++;}
+ log.push(entry+' → '+bulls+'A '+cows+'B');
+ logEl.innerHTML=log.map(function(x){return '<div>'+x+'</div>';}).join('');logEl.scrollTop=logEl.scrollHeight;
+ if(bulls===4){over=true;msg.textContent='🎉 猜对了！答案 '+answer;try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}return;}
+ left--;leftEl.textContent=left;
+ if(left<=0){over=true;msg.textContent='游戏结束，答案是 '+answer;try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}return;}
+ entry='';len=0;msg.textContent='再猜一次（'+left+' 次机会）';
+ renderSlots();
+}
+document.getElementById('restart').addEventListener('click',init);
+init();
+})();
+</script></body></html>

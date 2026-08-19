@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>祖玛</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:18px;font-size:17px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;cursor:crosshair;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">祖玛 🐸</div>
+<div id="hud">剩余 <span id="left">0</span>　得分 <span id="score">0</span></div>
+<canvas id="cv" width="400" height="600"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">发射彩球，凑齐 3 个同色消除，清空所有球即获胜</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=400,H=600;
+const leftEl=document.getElementById('left'),scoreEl=document.getElementById('score'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const COLORS=['#ff5b5b','#ffd24a','#5bd6ff','#7be06a','#c07bff'];
+const R=12, GAP=24;
+const SHOOT={x:W/2,y:H-30};
+const SPEED=16;
+const PROJ=620;
+
+const pathPts=[];
+const CX=200, CY=270, TURNS=3, STEPS=260;
+for(let s=0;s<=STEPS;s++){
+  const t=s/STEPS;
+  const ang=t*TURNS*2*Math.PI - Math.PI/2;
+  const rad=175*(1-t)+28;
+  pathPts.push({x:CX+Math.cos(ang)*rad, y:CY+Math.sin(ang)*rad});
+}
+const cum=[0];
+for(let i=1;i<pathPts.length;i++){
+  const dx=pathPts[i].x-pathPts[i-1].x, dy=pathPts[i].y-pathPts[i-1].y;
+  cum.push(cum[i-1]+Math.hypot(dx,dy));
+}
+const PATHLEN=cum[cum.length-1];
+function posAt(d){
+  if(d<=0)return pathPts[0];
+  if(d>=PATHLEN)return pathPts[pathPts.length-1];
+  let lo=0,hi=cum.length-1;
+  while(lo<hi){const m=(lo+hi)>>1; if(cum[m]<d)lo=m+1; else hi=m;}
+  const i=Math.max(1,lo), seg=cum[i]-cum[i-1]||1;
+  const f=(d-cum[i-1])/seg;
+  return {x:pathPts[i-1].x+(pathPts[i].x-pathPts[i-1].x)*f,
+          y:pathPts[i-1].y+(pathPts[i].y-pathPts[i-1].y)*f};
+}
+
+let balls=[],projectiles=[],curColor,nextColor,score,running,raf,last,aim;
+let aimDX=0, aimDY=-1;
+
+function newColor(){return COLORS[(Math.random()*COLORS.length)|0];}
+function reanchor(){
+  for(let j=balls.length-2;j>=0;j--) balls[j].dist=balls[j+1].dist-GAP;
+}
+function resolveMatches(){
+  let changed=true;
+  while(changed){
+    changed=false;
+    let i=0;
+    while(i<balls.length){
+      let j=i;
+      while(j+1<balls.length && balls[j+1].color===balls[i].color) j++;
+      if(j-i+1>=3){
+        score+=(j-i+1)*10;
+        balls.splice(i,j-i+1);
+        reanchor();
+        changed=true; break;
+      }
+      i=j+1;
+    }
+  }
+}
+function spawn(){
+  balls=[];
+  const n=42;
+  let d=6;
+  for(let k=0;k<n;k++){ balls.push({color:newColor(),dist:d}); d+=GAP; }
+  reanchor();
+  curColor=newColor(); nextColor=newColor();
+  projectiles=[]; score=0; aim=Math.PI/2;
+}
+function fire(){
+  if(!running)return;
+  const dx=aimDX, dy=aimDY;
+  const len=Math.hypot(dx,dy)||1;
+  projectiles.push({x:SHOOT.x,y:SHOOT.y,vx:dx/len*PROJ,vy:dy/len*PROJ,color:curColor});
+  curColor=nextColor; nextColor=newColor();
+}
+cv.addEventListener('pointermove',e=>{
+  const r=cv.getBoundingClientRect();
+  aimDX=(e.clientX-r.left)*(W/r.width)-SHOOT.x;
+  aimDY=(e.clientY-r.top)*(H/r.height)-SHOOT.y;
+});
+cv.addEventListener('pointerdown',e=>{
+  if(!running)return;
+  const r=cv.getBoundingClientRect();
+  aimDX=(e.clientX-r.left)*(W/r.width)-SHOOT.x;
+  aimDY=(e.clientY-r.top)*(H/r.height)-SHOOT.y;
+  fire();
+});
+
+function update(dt){
+  if(!running)return;
+  if(balls.length){ balls[balls.length-1].dist+=SPEED*dt; reanchor(); }
+  if(balls.length && balls[balls.length-1].dist>=PATHLEN){ end(false); return; }
+  for(let p=projectiles.length-1;p>=0;p--){
+    const pr=projectiles[p];
+    pr.x+=pr.vx*dt; pr.y+=pr.vy*dt;
+    if(pr.x<-20||pr.x>W+20||pr.y<-20||pr.y>H+20){ projectiles.splice(p,1); continue; }
+    let hitIdx=-1, hitDist=1e9;
+    for(let i=0;i<balls.length;i++){
+      const pos=posAt(balls[i].dist);
+      const dd=Math.hypot(pos.x-pr.x,pos.y-pr.y);
+      if(dd<hitDist){hitDist=dd; hitIdx=i;}
+    }
+    if(hitIdx>=0 && hitDist<GAP*0.95){
+      let ahead=false;
+      if(hitIdx<balls.length-1){
+        const a=posAt(balls[hitIdx].dist), b=posAt(balls[hitIdx+1].dist);
+        const tx=b.x-a.x, ty=b.y-a.y;
+        const dot=(pr.x-a.x)*tx+(pr.y-a.y)*ty;
+        ahead=dot>0;
+      } else ahead=true;
+      const idx=ahead? hitIdx+1 : hitIdx;
+      balls.splice(idx,0,{color:pr.color,dist:0});
+      reanchor();
+      resolveMatches();
+      projectiles.splice(p,1);
+    }
+  }
+  if(balls.length===0 && projectiles.length===0){ end(true); return; }
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H)
+  AWITH_PAINT(ctx,performance.now(),'#2f7d4f','#10301e','#8fe0a8','leaves');;
+  ctx.strokeStyle='#2e2e38'; ctx.lineWidth=GAP; ctx.lineCap='round';
+  ctx.beginPath();
+  for(let i=0;i<pathPts.length;i+=4){ const p=pathPts[i]; if(i===0)ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); }
+  ctx.stroke();
+  const hole=posAt(PATHLEN);
+  ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(hole.x,hole.y,R+6,0,7); ctx.fill();
+  ctx.font='22px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('💀',hole.x,hole.y);
+  for(let i=0;i<balls.length;i++){
+    const pos=posAt(balls[i].dist);
+    ctx.fillStyle=balls[i].color;
+    ctx.beginPath(); ctx.arc(pos.x,pos.y,R,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=2; ctx.stroke();
+  }
+  for(const pr of projectiles){
+    ctx.fillStyle=pr.color; ctx.beginPath(); ctx.arc(pr.x,pr.y,R,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=2; ctx.stroke();
+  }
+  ctx.fillStyle='#3a3a46'; ctx.beginPath(); ctx.arc(SHOOT.x,SHOOT.y,R+8,0,7); ctx.fill();
+  const al=42;
+  const len=Math.hypot(aimDX,aimDY)||1;
+  ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(SHOOT.x,SHOOT.y);
+  ctx.lineTo(SHOOT.x+aimDX/len*al, SHOOT.y+aimDY/len*al); ctx.stroke();
+  ctx.fillStyle=curColor; ctx.beginPath(); ctx.arc(SHOOT.x,SHOOT.y,R,0,7); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle=nextColor; ctx.beginPath(); ctx.arc(SHOOT.x+44,SHOOT.y+2,R*0.7,0,7); ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+}
+
+function loop(ts){
+  if(!running)return;
+  if(!last)last=ts;
+  let dt=(ts-last)/1000; last=ts;
+  if(dt>0.05)dt=0.05;
+  update(dt);
+  if(running)draw();
+  if(running)raf=requestAnimationFrame(loop);
+}
+function end(win){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false; cancelAnimationFrame(raf);
+  msg.textContent= win? ('🎉 通关！得分 '+score) : ('💀 被骷髅吃掉了！得分 '+score);
+  startBtn.textContent='再玩一次';
+}
+function refreshHud(){ leftEl.textContent=balls.length; scoreEl.textContent=score; }
+setInterval(()=>{ if(running)refreshHud(); },200);
+startBtn.addEventListener('click',()=>{
+  spawn();
+  scoreEl.textContent=0;
+  leftEl.textContent=balls.length;
+  msg.textContent='点击瞄准发射，凑 3 个同色消除';
+  startBtn.textContent='游戏中…';
+  running=true; last=0;
+  raf=requestAnimationFrame(loop);
+});
+})();
+</script></body></html>

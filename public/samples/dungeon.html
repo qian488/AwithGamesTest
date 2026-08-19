@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>地牢探险</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:12px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:450px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+#hint{font-size:12px;opacity:.7;text-align:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:20px;text-align:center;max-width:94vw;}
+</style>
+</head>
+<body><div id="wrap">
+<div id="title">地牢探险</div>
+<div id="hud">❤️ <span id="hp">20</span>　🗝️层数 <span id="depth">1</span>　💰 <span id="gold">0</span>　得分 <span id="score">0</span></div>
+<canvas id="cv" width="450" height="330"></canvas>
+<div id="hint">方向键 / WASD / 滑动屏幕 移动，撞向敌人攻击，踩楼梯下层</div>
+<button id="start">开始探险</button>
+<div id="msg">深入地牢，收集财宝，活得越深得分越高</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+  const COLS=15, ROWS=11, TILE=30;
+  const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+  const hpEl=document.getElementById('hp'),depthEl=document.getElementById('depth'),goldEl=document.getElementById('gold'),scoreEl=document.getElementById('score');
+  const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+  let grid,player,enemies,treasures,stairs,depth,gold,running=false,raf=0;
+  const WALL=1, FLOOR=0;
+
+  function reachable(){
+    const seen=Array(COLS*ROWS).fill(false);
+    const q=[[player.x,player.y]];seen[player.y*COLS+player.x]=true;
+    while(q.length){
+      const c=q.shift();
+      if(c[0]===stairs.x&&c[1]===stairs.y)return true;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+        const nx=c[0]+d[0],ny=c[1]+d[1];
+        if(nx<0||ny<0||nx>=COLS||ny>=ROWS)return;
+        const i=ny*COLS+nx;
+        if(seen[i]||grid[i]===WALL)return;
+        seen[i]=true;q.push([nx,ny]);
+      });
+    }
+    return false;
+  }
+  function genLevel(){
+    let ok=false,tries=0;
+    while(!ok && tries<40){
+      tries++;
+      grid=new Array(COLS*ROWS).fill(FLOOR);
+      for(let x=0;x<COLS;x++){grid[0*COLS+x]=WALL;grid[(ROWS-1)*COLS+x]=WALL;}
+      for(let y=0;y<ROWS;y++){grid[y*COLS+0]=WALL;grid[y*COLS+COLS-1]=WALL;}
+      for(let y=1;y<ROWS-1;y++)for(let x=1;x<COLS-1;x++){
+        if(Math.random()<0.16)grid[y*COLS+x]=WALL;
+      }
+      player={x:1,y:1,hp:player?player.hp:20,maxhp:20,atk:4,gold:gold};
+      stairs={x:COLS-2,y:ROWS-2};
+      grid[1*COLS+1]=FLOOR;grid[stairs.y*COLS+stairs.x]=FLOOR;
+      ok=reachable();
+    }
+    enemies=[];treasures=[];
+    const ecount=3+depth;
+    const spots=[];
+    for(let y=1;y<ROWS-1;y++)for(let x=1;x<COLS-1;x++){
+      if(grid[y*COLS+x]===FLOOR && (Math.abs(x-player.x)+Math.abs(y-player.y))>3)spots.push([x,y]);
+    }
+    shuffle(spots);
+    for(let i=0;i<ecount && i<spots.length;i++){
+      enemies.push({x:spots[i][0],y:spots[i][1],hp:4+depth*2,atk:1+Math.floor(depth/2)});
+    }
+    const tcount=4;
+    for(let i=0;i<tcount && i<spots.length-ecount;i++){
+      const s=spots[ecount+i];
+      treasures.push({x:s[0],y:s[1],val:5+depth});
+    }
+  }
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}}
+  function occ(x,y){return enemies.some(e=>e.x===x&&e.y===y);}
+  function move(dx,dy){
+    if(!running)return;
+    const nx=player.x+dx, ny=player.y+dy;
+    if(nx<0||ny<0||nx>=COLS||ny>=ROWS)return;
+    if(grid[ny*COLS+nx]===WALL)return;
+    const en=enemies.find(e=>e.x===nx&&e.y===ny);
+    if(en){en.hp-=player.atk;if(en.hp<=0){enemies=enemies.filter(e=>e!==en);gold+=2;}}
+    else{
+      player.x=nx;player.y=ny;
+      const tr=treasures.find(t=>t.x===nx&&t.y===ny);
+      if(tr){gold+=tr.val;treasures=treasures.filter(t=>t!==tr);}
+      if(nx===stairs.x&&ny===stairs.y){depth++;genLevel();}
+    }
+    enemiesAct();
+    update();
+    if(player.hp<=0)lose();
+  }
+  function enemiesAct(){
+    enemies.forEach(function(e){
+      const d=Math.abs(e.x-player.x)+Math.abs(e.y-player.y);
+      if(d===1){player.hp-=e.atk;return;}
+      if(d<=6){
+        const sx=Math.sign(player.x-e.x), sy=Math.sign(player.y-e.y);
+        let moved=false;
+        if(Math.abs(player.x-e.x)>=Math.abs(player.y-e.y)&&sx!==0&&!occ(e.x+sx,e.y)&&grid[e.y*COLS+e.x+sx]!==WALL){e.x+=sx;moved=true;}
+        if(!moved&&sy!==0&&!occ(e.x,e.y+sy)&&grid[(e.y+sy)*COLS+e.x]!==WALL){e.y+=sy;moved=true;}
+        if(!moved&&sx!==0&&!occ(e.x+sx,e.y)&&grid[e.y*COLS+e.x+sx]!==WALL){e.x+=sx;}
+        if(!moved&&sy!==0&&!occ(e.x,e.y+sy)&&grid[(e.y+sy)*COLS+e.x]!==WALL){e.y+=sy;}
+      }
+    });
+  }
+  function update(){
+    hpEl.textContent=Math.max(0,player.hp);depthEl.textContent=depth;goldEl.textContent=gold;
+    scoreEl.textContent=gold+depth*10;
+  }
+  function draw(){
+    ctx.clearRect(0,0,cv.width,cv.height)
+  AWITH_PAINT(ctx,performance.now(),'#2f5a8f','#0f1e36','#8fb6ff','blocks');;
+    for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+      ctx.fillStyle=grid[y*COLS+x]===WALL?'#3a3a44':'#20202a';
+      ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+    }
+    ctx.font='22px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    treasures.forEach(function(t){ctx.fillText('💰',t.x*TILE+TILE/2,t.y*TILE+TILE/2);});
+    ctx.fillStyle='#ffd24a';ctx.fillText('▼',stairs.x*TILE+TILE/2,stairs.y*TILE+TILE/2);
+    enemies.forEach(function(e){ctx.fillText('👹',e.x*TILE+TILE/2,e.y*TILE+TILE/2);});
+    ctx.fillText('🧙',player.x*TILE+TILE/2,player.y*TILE+TILE/2);
+  }
+  function loop(){
+    if(!running)return;
+    draw();
+    raf=requestAnimationFrame(loop);
+  }
+  function lose(){
+    running=false;if(raf)cancelAnimationFrame(raf);
+    const sc=gold+depth*10;
+    msg.textContent='你倒在了第 '+depth+' 层，得分 '+sc+'　点击开始再来一局';
+    startBtn.textContent='再玩一次';
+    try{window.parent.postMessage({type:'awith-score',score:sc},'*');}catch(e){}
+  }
+  function start(){
+    if(raf)cancelAnimationFrame(raf);
+    depth=1;gold=0;player=null;
+    genLevel();
+    player.hp=player.maxhp;
+    running=true;msg.textContent='探险开始！';startBtn.textContent='重新开始';
+    update();loop();
+  }
+  let px=0,py=0;
+  cv.addEventListener('pointerdown',function(e){px=e.clientX;py=e.clientY;});
+  cv.addEventListener('pointerup',function(e){
+    const dx=e.clientX-px, dy=e.clientY-py;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<20)return;
+    if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1,0); else move(0,dy>0?1:-1);
+  });
+  window.addEventListener('keydown',function(e){
+    const k=e.key.toLowerCase();
+    if(k==='arrowup'||k==='w'){move(0,-1);e.preventDefault();}
+    else if(k==='arrowdown'||k==='s'){move(0,1);e.preventDefault();}
+    else if(k==='arrowleft'||k==='a'){move(-1,0);e.preventDefault();}
+    else if(k==='arrowright'||k==='d'){move(1,0);e.preventDefault();}
+  });
+  startBtn.addEventListener('click',start);
+  // draw an idle frame
+  grid=new Array(COLS*ROWS).fill(FLOOR);
+  for(let x=0;x<COLS;x++){grid[0*COLS+x]=WALL;grid[(ROWS-1)*COLS+x]=WALL;}
+  for(let y=0;y<ROWS;y++){grid[y*COLS+0]=WALL;grid[y*COLS+COLS-1]=WALL;}
+  player={x:1,y:1,hp:20,maxhp:20,atk:4,gold:0};
+  stairs={x:COLS-2,y:ROWS-2};
+  enemies=[];treasures=[];
+  draw();
+})();
+</script></body></html>

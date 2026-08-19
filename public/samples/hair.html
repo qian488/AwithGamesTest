@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>发型速配</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1a1a1f;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 0;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#req{font-size:16px;text-align:center;min-height:22px;}
+#req b{color:#7fd1ff;}
+#qbar{width:min(92vw,420px);height:10px;background:#2a2a33;border-radius:6px;overflow:hidden;}
+#qbar i{display:block;height:100%;background:#ff8c42;width:100%;}
+#cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:min(92vw,420px);}
+.mface{position:relative;width:96px;height:96px;margin:0 auto;background:#f1c9a5;border-radius:50%;box-shadow:inset 0 -8px 14px rgba(0,0,0,.15);}
+.mhair{position:absolute;left:-4%;right:-4%;top:-9%;bottom:42%;background:var(--hc,#6b4f2a);border-radius:60% 60% 0 0;z-index:2;}
+.mhair.s-long{bottom:-16%;border-radius:50% 50% 14% 14%;}
+.mhair.s-bun::after{content:'';position:absolute;top:-22px;left:50%;transform:translateX(-50%);width:34px;height:34px;border-radius:50%;background:var(--hc,#6b4f2a);}
+.mhair.s-pony::before,.mhair.s-pony::after{content:'';position:absolute;top:34%;width:22px;height:70px;background:var(--hc,#6b4f2a);border-radius:50%;}
+.mhair.s-pony::before{left:-18px;}.mhair.s-pony::after{right:-18px;}
+.card{background:#26262f;border:3px solid transparent;border-radius:12px;padding:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;user-select:none;touch-action:manipulation;}
+.card.on{border-color:#7CFC00;}
+.card small{font-size:12px;color:#bbb;}
+#start{background:#ff7a59;color:#fff;border:0;border-radius:6px;padding:10px 22px;font-size:16px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;color:#9fe;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">💇 发型速配</div>
+<div id="hud">得分 <span id="score">0</span>　连对 <span id="streak">0</span>　生命 <span id="lives">❤❤❤</span></div>
+<div id="req">顾客想要：<b id="reqtxt">—</b></div>
+<div id="qbar"><i id="qfill"></i></div>
+<div id="cards"></div>
+<button id="start">开始游戏</button>
+<div id="msg">在限时内挑出符合要求的发型</div>
+</div>
+<script>
+(function(){
+const styles=[{n:'短发',c:'s-short'},{n:'长发',c:'s-long'},{n:'丸子头',c:'s-bun'},{n:'双马尾',c:'s-pony'}];
+const colors=[{n:'棕色',c:'#6b4f2a'},{n:'黑色',c:'#1c1c22'},{n:'金色',c:'#e8c14a'},{n:'红色',c:'#c0392b'},{n:'粉色',c:'#e58fb0'},{n:'蓝色',c:'#3a7bd5'}];
+const scoreEl=document.getElementById('score'),streakEl=document.getElementById('streak'),livesEl=document.getElementById('lives');
+const reqTxt=document.getElementById('reqtxt'),qfill=document.getElementById('qfill'),cardsEl=document.getElementById('cards');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let target={s:0,c:0},cands=[],score=0,streak=0,lives=3,qTime=0,qMax=0,running=false,raf=null,last=0;
+function livesText(){return '❤'.repeat(Math.max(0,lives))+'♡'.repeat(Math.max(0,3-lives));}
+function makeFace(s,c){
+  const f=document.createElement('div');f.className='mface';
+  const h=document.createElement('div');h.className='mhair '+styles[s].c;h.style.setProperty('--hc',colors[c].c);
+  f.appendChild(h);return f;
+}
+function buildQuestion(){
+  target={s:Math.floor(Math.random()*styles.length),c:Math.floor(Math.random()*colors.length)};
+  reqTxt.textContent=styles[target.s].n+' · '+colors[target.c].n;
+  const set=new Set([target.s*100+target.c]);
+  while(set.size<4){const s=Math.floor(Math.random()*styles.length),c=Math.floor(Math.random()*colors.length);set.add(s*100+c);}
+  cands=[...set].map(v=>({s:Math.floor(v/100),c:v%100}));
+  // shuffle
+  for(let i=cands.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=cands[i];cands[i]=cands[j];cands[j]=t;}
+  cardsEl.innerHTML='';
+  cands.forEach((cd,idx)=>{
+    const card=document.createElement('div');card.className='card';
+    card.appendChild(makeFace(cd.s,cd.c));
+    const sm=document.createElement('small');sm.textContent=styles[cd.s].n+'·'+colors[cd.c].n;card.appendChild(sm);
+    card.addEventListener('pointerdown',e=>{e.preventDefault();choose(idx,card);});
+    cardsEl.appendChild(card);
+  });
+  qMax=Math.max(4,8-score*0.03);qTime=qMax;
+}
+function choose(idx,card){
+  if(!running)return;
+  if(cands[idx].s===target.s&&cands[idx].c===target.c){
+    score+=10+streak*2;streak++;scoreEl.textContent=score;streakEl.textContent=streak;
+    card.className='card on';msg.textContent='挑对啦！+'+ (10+(streak-1)*2);
+    setTimeout(()=>{if(running)buildQuestion();},250);
+  }else{
+    streak=0;streakEl.textContent=0;lives--;livesEl.textContent=livesText();
+    msg.textContent='不是这一款，看看要求';
+    if(lives<=0){end();return;}
+    setTimeout(()=>{if(running)buildQuestion();},250);
+  }
+}
+function loop(t){
+  if(!running)return;
+  if(!last)last=t;const dt=Math.min(0.1,(t-last)/1000);last=t;
+  qTime-=dt;qfill.style.width=Math.max(0,qTime/qMax*100)+'%';
+  if(qTime<=0){
+    streak=0;streakEl.textContent=0;lives--;livesEl.textContent=livesText();
+    msg.textContent='超时了！';
+    if(lives<=0){end();return;}
+    buildQuestion();
+  }
+  raf=requestAnimationFrame(loop);
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;if(raf)cancelAnimationFrame(raf);raf=null;
+  msg.textContent='游戏结束！得分 '+score+'　点击重新开始';
+  startBtn.textContent='再玩一次';
+}
+function start(){
+  if(raf)cancelAnimationFrame(raf);
+  score=0;streak=0;lives=3;running=true;last=0;
+  scoreEl.textContent=0;streakEl.textContent=0;livesEl.textContent=livesText();
+  buildQuestion();msg.textContent='限时内挑出对的那款发型！';startBtn.textContent='游戏中…';
+  raf=requestAnimationFrame(loop);
+}
+startBtn.addEventListener('click',start);
+})();
+</script></body></html>

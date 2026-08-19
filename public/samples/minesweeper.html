@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扫雷</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#bar{display:flex;gap:16px;align-items:center;}
+#board{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;background:#2b2a33;padding:6px;border-radius:8px;}
+.cell{width:min(9vw,32px);height:min(9vw,32px);background:#3a3a47;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:min(4.5vw,15px);font-weight:700;cursor:pointer;user-select:none;}
+.open{background:#2b2a33;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:7px 13px;font-size:14px;cursor:pointer;}
+</style><style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head><body><div id="wrap">
+<div id="bar"><div style="font-size:20px;font-weight:700">扫雷</div><div id="mine">💣 10</div></div>
+<div id="board"></div><div id="msg"></div><button id="restart">重新开始</button></div>
+<script>
+(function(){
+const N=9,MINES=10;
+const boardEl=document.getElementById('board'),msgEl=document.getElementById('msg'),mineEl=document.getElementById('mine');
+let g,open,flag,over;
+function init(){
+  g=Array.from({length:N},()=>Array(N).fill(0));
+  open=Array.from({length:N},()=>Array(N).fill(false));
+  flag=Array.from({length:N},()=>Array(N).fill(false));
+  over=false;msgEl.textContent='';
+  let placed=0;while(placed<MINES){const r=Math.floor(Math.random()*N),c=Math.floor(Math.random()*N);if(g[r][c]!==-1){g[r][c]=-1;placed++;}}
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(g[r][c]!==-1){let n=0;for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<N&&nc>=0&&nc<N&&g[nr][nc]===-1)n++;}g[r][c]=n;}
+  render();updateMine();
+}
+function render(){
+  boardEl.innerHTML='';
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const d=document.createElement('div');d.className='cell'+(open[r][c]?' open':'');
+    if(open[r][c]){const v=g[r][c];if(v===-1){d.textContent='💣';d.style.color='#ff5b5b';}else if(v>0){d.textContent=v;d.style.color=['','#5b8cff','#6bcb77','#ff7b7b','#c780fa','#ff9f43','#4d96ff','#ff6b6b','#999'][v]||'#fff';}}
+    else if(flag[r][c]){d.textContent='🚩';}
+    d.onclick=()=>reveal(r,c);
+    d.oncontextmenu=e=>{e.preventDefault();toggleFlag(r,c);};
+    boardEl.appendChild(d);
+  }
+}
+function reveal(r,c){
+  if(over||open[r][c]||flag[r][c])return;
+  open[r][c]=true;
+  if(g[r][c]===-1){over=true;msgEl.textContent='踩雷了！游戏结束';try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}revealAll();return;}
+  if(g[r][c]===0)flood(r,c);
+  let closed=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(!open[i][j])closed++;
+  if(closed===MINES){over=true;msgEl.textContent='你赢了！🎉';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}}
+  render();
+}
+function flood(r,c){for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<N&&nc>=0&&nc<N&&!open[nr][nc]&&!flag[nr][nc]){open[nr][nc]=true;if(g[nr][nc]===0)flood(nr,nc);}}}
+function toggleFlag(r,c){if(over||open[r][c])return;flag[r][c]=!flag[r][c];render();updateMine();}
+function updateMine(){let f=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(flag[i][j])f++;mineEl.textContent='💣 '+(MINES-f);}
+function revealAll(){for(let i=0;i<N;i++)for(let j=0;j<N;j++)open[i][j]=true;render();}
+document.getElementById('restart').onclick=init;
+init();
+})();
+</script></body></html>

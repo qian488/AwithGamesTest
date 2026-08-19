@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>井字棋 AI</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#2b2a33;padding:8px;border-radius:10px;}
+.cell{width:min(24vw,90px);height:min(24vw,90px);background:#3a3a47;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:min(12vw,44px);font-weight:700;cursor:pointer;}
+.x{color:#5b8cff;}.o{color:#ff7b7b;}
+#msg{font-size:15px;min-height:20px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer;}
+</style><style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #637766, #15151b 60%) !important;}</style>
+</head><body><div id="wrap">
+<div style="font-size:20px;font-weight:700">井字棋 vs AI</div>
+<div id="board"></div><div id="msg">你执 X，先手</div><button id="restart">重新开始</button></div>
+<script>
+(function(){
+const boardEl=document.getElementById('board'),msgEl=document.getElementById('msg');
+let b,over;
+function init(){b=Array(9).fill('');over=false;msgEl.textContent='你执 X，先手';render();}
+function render(){
+  boardEl.innerHTML='';
+  b.forEach((v,i)=>{const d=document.createElement('div');d.className='cell'+(v==='X'?' x':v==='O'?' o':'');d.textContent=v;d.onclick=()=>play(i);boardEl.appendChild(d);});
+}
+function play(i){
+  if(over||b[i]!=='')return;
+  b[i]='X';
+  if(check('X')){over=true;msgEl.textContent='你赢了！';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}render();return;}
+  if(b.every(x=>x!=='')){over=true;msgEl.textContent='平局';try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}render();return;}
+  const mv=bestMove();
+  if(mv>-1)b[mv]='O';
+  if(check('O')){over=true;msgEl.textContent='AI 赢了';try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}render();return;}
+  if(b.every(x=>x!=='')){over=true;msgEl.textContent='平局';try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}render();return;}
+  render();
+}
+function check(p){const w=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];return w.some(l=>l.every(i=>b[i]===p));}
+function bestMove(){
+  let best=-1,bestS=-2;
+  for(let i=0;i<9;i++)if(b[i]===''){b[i]='O';const s=minimax(0,false);b[i]='';if(s>bestS){bestS=s;best=i;}}
+  return best;
+}
+function minimax(d,max){
+  if(check('O'))return 10-d;
+  if(check('X'))return d-10;
+  if(b.every(x=>x!==''))return 0;
+  if(max){let v=-2;for(let i=0;i<9;i++)if(b[i]===''){b[i]='O';v=Math.max(v,minimax(d+1,false));b[i]='';}return v;}
+  else{let v=2;for(let i=0;i<9;i++)if(b[i]===''){b[i]='X';v=Math.min(v,minimax(d+1,true));b[i]='';}return v;}
+}
+document.getElementById('restart').onclick=init;
+init();
+})();
+</script></body></html>

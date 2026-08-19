@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>月球巡逻</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;height:100%;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:600px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+#bar{display:flex;gap:10px;align-items:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:600px;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">月球巡逻</div>
+<div id="hud">得分 <span id="score">0</span>　速度 <span id="level">1</span>　生命 <span id="lives">3</span></div>
+<canvas id="cv" width="600" height="400"></canvas>
+<div id="bar"><button id="start">开始游戏</button></div>
+<div id="msg">点按跳跃，越过月坑与岩石，别撞上去！</div>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=cv.width,H=cv.height,GROUND=H-50;
+const scoreEl=document.getElementById('score'),levelEl=document.getElementById('level'),livesEl=document.getElementById('lives'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+
+let raf=null,running=false;
+let player,obstacles,score,level,lives,scroll,spawnTimer,lastTime,invuln;
+
+function reset(){
+  score=0;level=1;lives=3;scroll=2.6;invuln=0;
+  player={x:90,y:GROUND,w:42,h:22,vy:0,onGround:true};
+  obstacles=[];spawnTimer=60;
+  updateHUD();
+}
+function updateHUD(){scoreEl.textContent=Math.floor(score);levelEl.textContent=level;livesEl.textContent=lives;}
+
+cv.addEventListener('pointerdown',e=>{if(running&&player.onGround){player.vy=-8.5;player.onGround=false;}});
+
+function start(){
+  cancelAnimationFrame(raf);
+  reset();running=true;startBtn.textContent='游戏中…';msg.textContent='巡逻月球表面！';
+  lastTime=performance.now();loop();
+}
+function loseLife(){
+  lives--;updateHUD();invuln=70;
+  if(lives<=0){end();return;}
+  player.y=GROUND;player.vy=0;player.onGround=true;
+}
+function end(){
+  running=false;cancelAnimationFrame(raf);
+  msg.textContent='游戏结束！最终得分 '+Math.floor(score)+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:Math.floor(score)},'*');}catch(e){}
+}
+
+function spawnObstacle(){
+  const r=Math.random();
+  if(r<0.35){obstacles.push({type:'pit',x:W+20,w:48+Math.random()*40});}
+  else{obstacles.push({type:'rock',x:W+20,w:26,h:22+Math.random()*16});}
+}
+
+function loop(){
+  raf=requestAnimationFrame(loop);
+  const now=performance.now();
+  const dt=Math.min((now-lastTime)/16.67,3);lastTime=now;
+  if(running)update(dt);
+  draw();
+}
+
+function update(dt){
+  score+=scroll*dt*0.08;
+  if(Math.floor(score)>level*400){level++;scroll=Math.min(scroll+0.4,6);updateHUD();}
+
+  spawnTimer-=dt;
+  if(spawnTimer<=0){spawnTimer=70+Math.random()*50-Math.min(level*3,30);spawnObstacle();}
+  for(const o of obstacles)o.x-=scroll*dt;
+  for(let i=obstacles.length-1;i>=0;i--)if(obstacles[i].x<-80)obstacles.splice(i,1);
+
+  const overPit=obstacles.some(o=>o.type==='pit'&&player.x>o.x&&player.x<o.x+o.w);
+  player.vy+=0.4*dt;player.y+=player.vy*dt;
+  if(!overPit&&player.y>=GROUND&&player.vy>=0){player.y=GROUND;player.vy=0;player.onGround=true;}
+  else player.onGround=false;
+  if(player.y>H){loseLife();}
+
+  if(invuln>0)invuln-=dt;
+  if(invuln<=0){
+    for(const o of obstacles){
+      if(o.type==='rock'){const rx=o.x,ry=GROUND-o.h;
+        if(player.x+player.w/2>rx&&player.x-player.w/2<rx+o.w&&player.y>ry&&player.y-player.h<GROUND){loseLife();break;}
+      }
+    }
+  }
+}
+
+function draw(){
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1a1430');g.addColorStop(1,'#0b0b10');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(let i=0;i<40;i++){ctx.fillStyle='#fff';const sx=(i*53+(performance.now()/50))%W;ctx.globalAlpha=0.4;ctx.fillRect(sx,20+(i%5)*8,2,2);}
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#3a3a48';
+  let segStart=0;
+  const pits=obstacles.filter(o=>o.type==='pit').sort((a,b)=>a.x-b.x);
+  for(const p of pits){if(p.x>segStart)ctx.fillRect(segStart,GROUND,p.x-segStart,H-GROUND);segStart=p.x+p.w;}
+  if(segStart<W)ctx.fillRect(segStart,GROUND,W-segStart,H-GROUND);
+  ctx.strokeStyle='#5a5a6a';ctx.beginPath();ctx.moveTo(0,GROUND);ctx.lineTo(W,GROUND);ctx.stroke();
+
+  for(const o of obstacles){
+    if(o.type==='rock'){ctx.fillStyle='#6b6b7a';ctx.fillRect(o.x,GROUND-o.h,o.w,o.h);ctx.fillStyle='#4a4a58';ctx.fillRect(o.x,GROUND-o.h,o.w,4);}
+  }
+
+  const blink=invuln<=0||Math.floor(invuln/5)%2===0;
+  if(blink){
+    ctx.fillStyle='#5b8cff';ctx.fillRect(player.x-player.w/2,player.y-player.h,player.w,player.h);
+    ctx.fillStyle='#cfe0ff';ctx.fillRect(player.x-player.w/2+6,player.y-player.h-6,player.w-12,6);
+    ctx.fillStyle='#222';ctx.beginPath();ctx.arc(player.x-player.w/4,player.y,5,0,Math.PI*2);ctx.arc(player.x+player.w/4,player.y,5,0,Math.PI*2);ctx.fill();
+  }
+}
+startBtn.addEventListener('click',start);
+})();
+</script></body></html>

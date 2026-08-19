@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>点击得分</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #101820;
+        overflow: hidden;
+        font-family: sans-serif;
+        cursor: pointer;
+      }
+      #t {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: #1d9e75;
+        left: 40%;
+        top: 40%;
+        transition: left 0.3s, top 0.3s;
+      }
+      #s {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        color: #fff;
+        font: 20px sans-serif;
+      }
+    </style>
+  <style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+  <body>
+    <div id="s">得分: 0</div>
+    <div id="t"></div>
+    <script>
+      let score = 0;
+      const t = document.getElementById("t");
+      const s = document.getElementById("s");
+      function move() {
+        t.style.left = Math.random() * 80 + 5 + "%";
+        t.style.top = Math.random() * 80 + 5 + "%";
+      }
+      move();
+      t.onclick = (e) => {
+        e.stopPropagation();
+        score++;
+        try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+        s.textContent = "得分: " + score;
+        move();
+      };
+      document.body.onclick = () => {
+        score = Math.max(0, score - 1);
+        s.textContent = "得分: " + score;
+      };
+    </script>
+  </body>
+</html>

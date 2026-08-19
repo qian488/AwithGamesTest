@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>记忆翻牌</title>
+<style>
+  html,body{margin:0;height:100%;background:#22223b;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+  #hud{text-align:center;padding:12px;font-size:14px;color:#c9c9e8}
+  #g{position:absolute;inset:52px 0 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:10px;box-sizing:border-box;max-width:480px;margin:0 auto}
+  .c{aspect-ratio:1;background:#4a4e8c;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:32px;cursor:pointer;transition:background .15s;user-select:none}
+  .c.flip{background:#9a8cff}
+  .c.done{visibility:hidden}
+  #ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(20,20,40,.82);color:#fff;font-size:18px;gap:8px;z-index:5}
+  #ov button{padding:8px 18px;border:0;border-radius:8px;background:#9a8cff;color:#102;font-size:15px;cursor:pointer}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="hud">步数：<span id="mv">0</span>　已配对：<span id="pa">0</span>/8</div>
+<div id="g"></div>
+<div id="ov"><div id="ovt">完成！</div><button>再玩一次</button></div>
+<script>
+const E=['🍎','🍌','🍇','🍉','🍓','🍒','🥝','🍑'];
+let first,lock,steps,paired;
+const g=document.getElementById('g'),mv=document.getElementById('mv'),pa=document.getElementById('pa'),ov=document.getElementById('ov');
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function reset(){const deck=shuffle([...E,...E]);g.innerHTML='';first=null;lock=false;steps=0;paired=0;mv.textContent=0;pa.textContent=0;ov.style.display='none';
+ deck.forEach(e=>{const d=document.createElement('div');d.className='c';d.dataset.e=e;d.textContent='❓';d.onclick=()=>flip(d);g.appendChild(d);});}
+function flip(d){if(lock||d.classList.contains('flip')||d.classList.contains('done'))return;d.classList.add('flip');d.textContent=d.dataset.e;
+ if(!first){first=d;return;}
+ lock=true;steps++;mv.textContent=steps;
+ if(first.dataset.e===d.dataset.e){first.classList.add('done');d.classList.add('done');paired++;pa.textContent=paired;first=null;lock=false;if(paired===8){ov.style.display='flex';try{window.parent.postMessage({type:'awith-score',score:steps},'*');}catch(e){}}}
+ else{setTimeout(()=>{first.classList.remove('flip');d.classList.remove('flip');first.textContent='❓';d.textContent='❓';first=null;lock=false;},650);}
+}
+ov.querySelector('button').onclick=reset;
+reset();
+</script>
+</body></html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>调酒师</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;}
+#box{width:min(94vw,480px);display:flex;flex-direction:column;gap:8px;}
+#hud{display:flex;gap:14px;font-size:16px;font-weight:700;justify-content:center;}
+#hud span{color:#ffd24a;}
+#cust{background:#2a2a33;border-radius:10px;padding:10px;display:flex;align-items:center;gap:12px;}
+#face{font-size:34px;}
+#order{font-size:26px;letter-spacing:2px;min-height:34px;}
+#pat{height:8px;background:#3a3a44;border-radius:4px;overflow:hidden;margin-top:4px;}
+#patbar{height:100%;background:#6be58a;width:100%;}
+#shaker{background:#20202a;border:2px dashed #4a4a55;border-radius:10px;padding:10px;min-height:46px;font-size:26px;letter-spacing:2px;text-align:center;}
+#ings{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;}
+#ings button{font-size:26px;padding:10px 0;border-radius:8px;border:0;background:#2f2f3a;cursor:pointer;}
+.act{display:flex;gap:8px;}
+.act button{flex:1;padding:10px;font-size:15px;border:0;border-radius:8px;cursor:pointer;font-weight:700;}
+#serve{background:#5b8cff;color:#fff;}
+#clear{background:#444;color:#eee;}
+#start{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;align-self:center;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap"><div id="box">
+<div style="font-size:20px;font-weight:700;text-align:center">🍹 调酒师</div>
+<div id="hud">时间 <span id="time">60</span>　得分 <span id="score">0</span>　生命 <span id="lives">3</span></div>
+<div id="cust"><div id="face">🧑</div><div style="flex:1"><div>顾客想要：</div><div id="order"></div><div id="pat"><div id="patbar"></div></div></div></div>
+<div id="shaker">（空）</div>
+<div id="ings"></div>
+<div class="act"><button id="serve">出餐</button><button id="clear">清空</button></div>
+<button id="start">开始游戏</button>
+<div id="msg">按配方点击材料调制，再点「出餐」！</div>
+</div></div>
+<script>
+(function(){
+const timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives');
+const orderEl=document.getElementById('order'),shakerEl=document.getElementById('shaker'),patbar=document.getElementById('patbar');
+const faceEl=document.getElementById('face'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const serveBtn=document.getElementById('serve'),clearBtn=document.getElementById('clear'),ingsEl=document.getElementById('ings');
+const ING=[['lem','🍋'],['ora','🍊'],['str','🍓'],['coc','🥥'],['gra','🍇'],['min','🌿'],['rum','🥃'],['wat','💧'],['pea','🍑'],['blu','🫐']];
+let running=false,timer=0,score=0,lives=3,customer=null,mix=[],patience=0,patMax=0,clock=0;
+function rnd(a,b){return a+Math.random()*(b-a);}
+function buildIng(){
+  ingsEl.innerHTML='';
+  ING.forEach(function(p){
+    const b=document.createElement('button');b.textContent=p[1];b.setAttribute('data-k',p[0]);
+    b.addEventListener('pointerdown',function(e){e.preventDefault();addIng(p[0]);});
+    ingsEl.appendChild(b);
+  });
+}
+function addIng(k){if(!running)return;if(mix.length>=5)return;mix.push(k);renderMix();}
+function renderMix(){shakerEl.textContent=mix.length?mix.map(k=>ING.find(i=>i[0]===k)[1]).join(''):'（空）';}
+function newCustomer(){
+  const n=2+((Math.random()*2)|0); // 2-3
+  const pool=ING.slice();const order=[];
+  for(let i=0;i<n;i++){const idx=(Math.random()*pool.length)|0;order.push(pool.splice(idx,1)[0][0]);}
+  customer=order;patMax=patience=8+rnd(0,4);
+  orderEl.textContent=order.map(k=>ING.find(i=>i[0]===k)[1]).join(' ');
+  faceEl.textContent=['🧑','👩','👨','🧓','👧'][(Math.random()*5)|0];
+}
+function serve(){
+  if(!running)return;
+  const a=mix.slice().sort().join(','),b=customer.slice().sort().join(',');
+  if(a===b){score+=20+(patience/patMax*10|0);scoreEl.textContent=score;mix=[];renderMix();
+    newCustomer();msg.textContent='调得漂亮！+'+score;
+  } else {
+    lives--;livesEl.textContent=lives;mix=[];renderMix();msg.textContent='配方错了，顾客不满！';
+    if(lives<=0){end();return;}
+  }
+}
+function tick(){
+  if(!running)return;
+  timer--;timeEl.textContent=timer;
+  patience-=0.25;patbar.style.width=Math.max(0,patience/patMax*100)+'%';
+  if(patience<=0){
+    lives--;livesEl.textContent=lives;msg.textContent='顾客等太久走了！';
+    if(lives<=0){end();return;}
+    newCustomer();
+  }
+  if(timer<=0){end();return;}
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;clearInterval(clock);
+  msg.textContent='游戏结束！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+}
+startBtn.addEventListener('click',function(){
+  running=true;timer=60;score=0;lives=3;mix=[];
+  scoreEl.textContent=0;livesEl.textContent=3;timeEl.textContent=60;renderMix();
+  newCustomer();msg.textContent='按配方出餐，越快越高分！';
+  startBtn.textContent='游戏中…';clearInterval(clock);clock=setInterval(tick,250);
+});
+serveBtn.addEventListener('click',function(e){e.preventDefault();serve();});
+clearBtn.addEventListener('click',function(e){e.preventDefault();mix=[];renderMix();});
+buildIng();
+})();
+</script></body></html>

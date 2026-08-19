@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>多米诺</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:14px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:480px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+.btns{display:flex;gap:10px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:480px;}
+</style>
+</head>
+<body><div id="wrap">
+<div id="title">多米诺接龙</div>
+<div id="hud">回合 <span id="turn">就绪</span>　你手 <span id="hy">0</span>　电脑手 <span id="ha">0</span>　牌堆 <span id="bone">0</span></div>
+<canvas id="cv" width="480" height="360"></canvas>
+<div class="btns"><button id="draw">抽牌</button><button id="pass">虚过</button><button id="start">重新开始</button></div>
+<div id="msg">点击你手中能接上两端的牌出牌</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const turnEl=document.getElementById('turn'),hyEl=document.getElementById('hy'),haEl=document.getElementById('ha'),boneEl=document.getElementById('bone');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start'),drawBtn=document.getElementById('draw'),passBtn=document.getElementById('pass');
+const SH=20,GAP=6,TW=2*SH;
+let chain,leftEnd,rightEnd,hand,aiHand,boneyard,turn,over,winner,passes,raf=0,aiTimer=null;
+
+function buildDeck(){const d=[];for(let a=0;a<=6;a++)for(let b=a;b<=6;b++)d.push({a,b});return d;}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function pipCount(t){return t.a+t.b;}
+function canPlay(t){if(chain.length===0)return true;return t.a===leftEnd||t.a===rightEnd||t.b===leftEnd||t.b===rightEnd;}
+function anyPlay(h){return h.some(canPlay);}
+
+function init(){
+  let d=shuffle(buildDeck());
+  hand=d.slice(0,7);aiHand=d.slice(7,14);boneyard=d.slice(14);
+  chain=[];leftEnd=null;rightEnd=null;turn='you';over=false;winner=null;passes=0;
+}
+function updateHUD(){hyEl.textContent=hand.length;haEl.textContent=aiHand.length;boneEl.textContent=boneyard.length;
+  turnEl.textContent=over?(winner||'结束'):(turn==='you'?'你':'电脑');}
+
+function playFromHand(idx,who){
+  const h=who==='you'?hand:aiHand;
+  const t=h[idx];
+  if(chain.length===0){chain.push({a:t.a,b:t.b});leftEnd=t.a;rightEnd=t.b;}
+  else if(t.a===rightEnd||t.b===rightEnd){let o;if(t.a===rightEnd)o={a:t.a,b:t.b};else o={a:t.b,b:t.a};chain.push(o);rightEnd=o.b;}
+  else{let o;if(t.a===leftEnd)o={a:t.b,b:t.a};else o={a:t.a,b:t.b};chain.unshift(o);leftEnd=o.a;}
+  h.splice(idx,1);
+}
+function aiPlay(){
+  if(over)return;
+  if(chain.length===0){playFromHand(0,'ai');finishTurn('ai');return;}
+  const playable=aiHand.map((t,i)=>i).filter(i=>canPlay(aiHand[i]));
+  if(playable.length){
+    let best=playable[0];
+    for(const i of playable){const ti=aiHand[i],tb=aiHand[best];if((ti.a===ti.b)&&!(tb.a===tb.b))best=i;else if((ti.a===ti.b)===(tb.a===tb.b)&&pipCount(ti)>pipCount(tb))best=i;}
+    playFromHand(best,'ai');finishTurn('ai');return;
+  }
+  if(boneyard.length){const t=boneyard.shift();aiHand.push(t);if(canPlay(t)){const i=aiHand.length-1;playFromHand(i,'ai');finishTurn('ai');return;}aiTimer=setTimeout(aiPlay,400);return;}
+  pass('ai');
+}
+function finishTurn(who){
+  updateHUD();
+  if((who==='you'&&hand.length===0)||(who==='ai'&&aiHand.length===0)){end(who);return;}
+  if(who==='you'){turn='ai';msg.textContent='电脑出牌中…';aiTimer=setTimeout(aiPlay,450);}
+  else{turn='you';passes=0;msg.textContent='轮到你，点击可接的牌';}
+  updateHUD();render();
+}
+function pass(who){passes++;if(passes>=2){blockedEnd();return;}if(who==='you'){turn='ai';aiTimer=setTimeout(aiPlay,450);}else{turn='you';msg.textContent='电脑虚过，轮到你';}updateHUD();render();}
+function end(who){over=true;cancelAnimationFrame(raf);clearTimeout(aiTimer);winner=(who==='you')?'你赢了':'电脑赢了';
+  try{window.parent.postMessage({type:'awith-score',score:(who==='you'?1:0)},'*');}catch(e){}
+  msg.textContent=winner+'！你剩'+hand.length+'张(点数'+hand.reduce((s,t)=>s+pipCount(t),0)+')';updateHUD();render();startBtn.textContent='再玩一次';}
+function blockedEnd(){
+  const sp=hand.reduce((s,t)=>s+pipCount(t),0),ap=aiHand.reduce((s,t)=>s+pipCount(t),0);
+  over=true;cancelAnimationFrame(raf);clearTimeout(aiTimer);
+  winner=(sp<ap)?'你赢了(点数少)':(ap<sp)?'电脑赢了(点数少)':'平局';
+  try{window.parent.postMessage({type:'awith-score',score:(sp<ap?1:0)},'*');}catch(e){}
+  msg.textContent='双方无法出牌，'+winner+'　你'+sp+'点 电脑'+ap+'点';updateHUD();render();startBtn.textContent='再玩一次';
+}
+
+function click(mx,my){
+  if(over||turn!=='you')return;
+  if(my<250||my>345)return;
+  const n=hand.length;if(!n)return;
+  const totalW=n*TW+(n-1)*GAP;const sx=(480-totalW)/2;
+  const i=Math.floor((mx-sx)/(TW+GAP));
+  if(i<0||i>=n)return;
+  if((mx-sx-i*(TW+GAP))>TW)return;
+  if(chain.length>0&&!canPlay(hand[i])){msg.textContent='这张牌接不上，请抽牌或换一张';return;}
+  playFromHand(i,'you');passes=0;finishTurn('you');
+}
+cv.addEventListener('pointerdown',e=>{
+  const rect=cv.getBoundingClientRect();
+  const mx=(e.clientX-rect.left)*(cv.width/rect.width);
+  const my=(e.clientY-rect.top)*(cv.height/rect.height);
+  click(mx,my);
+});
+drawBtn.addEventListener('click',()=>{
+  if(over||turn!=='you')return;
+  if(anyPlay(hand)){msg.textContent='你还能出牌，先出牌';return;}
+  if(boneyard.length===0){msg.textContent='牌堆已空，无法出牌则虚过';return;}
+  const t=boneyard.shift();hand.push(t);updateHUD();
+  if(canPlay(t))msg.textContent='抽到可出的牌，点击它出牌';
+  else if(boneyard.length===0){msg.textContent='无法出牌，请虚过';}
+  else msg.textContent='抽到接不上的牌，继续抽牌';
+  render();
+});
+passBtn.addEventListener('click',()=>{
+  if(over||turn!=='you')return;
+  if(anyPlay(hand)){msg.textContent='你还能出牌，不能虚过';return;}
+  if(boneyard.length>0){msg.textContent='牌堆还有牌，需先抽牌';return;}
+  pass('you');
+});
+
+function pipPos(cx,cy,s,v){
+  const o=s*0.28;const pts={
+    1:[[0,0]],2:[[-o,-o],[o,o]],3:[[-o,-o],[0,0],[o,o]],
+    4:[[-o,-o],[o,-o],[-o,o],[o,o]],5:[[-o,-o],[o,-o],[0,0],[-o,o],[o,o]],
+    6:[[-o,-o],[o,-o],[-o,0],[o,0],[-o,o],[o,o]]};
+  (pts[v]||[]).forEach(([dx,dy])=>{ctx.beginPath();ctx.arc(cx+dx,cy+dy,s*0.09,0,7);ctx.fill();});
+}
+function drawTile(x,y,S,t,hi){
+  const w=2*S,h=S;
+  ctx.fillStyle=hi?'#fff7d6':'#f3ede0';ctx.strokeStyle=hi?'#ffd24a':'#b9b09a';ctx.lineWidth=hi?3:1.5;
+  roundRect(x,y,w,h,4);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#b9b09a';ctx.beginPath();ctx.moveTo(x+S,y);ctx.lineTo(x+S,y+h);ctx.stroke();
+  ctx.fillStyle='#222';
+  pipPos(x+S/2,y+h/2,S,t.a);pipPos(x+S+S/2,y+h/2,S,t.b);
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+function render(){
+  ctx.clearRect(0,0,cv.width,cv.height)
+  AWITH_PAINT(ctx,performance.now(),'#a83232','#3a0f0f','#ffd24a','suits');;
+  // chain
+  if(chain.length){
+    const n=chain.length,gap=4;
+    const S=Math.max(10,Math.min(22,Math.floor((440-(n-1)*gap)/(2*n))));
+    const tw=2*S,totalW=n*tw+(n-1)*gap,sx=(480-totalW)/2,cy=60;
+    for(let k=0;k<n;k++){drawTile(sx+k*(tw+gap),cy,S,chain[k],false);}
+    ctx.fillStyle='#aaa';ctx.font='12px system-ui';ctx.textAlign='left';ctx.textBaseline='alphabetic';
+    ctx.fillText('左端 '+leftEnd,8,40);ctx.textAlign='right';ctx.fillText('右端 '+rightEnd,472,40);
+  }else{
+    ctx.fillStyle='#888';ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('你先出任意一张牌开局',240,90);
+  }
+  // hand
+  const n=hand.length;if(n){
+    const totalW=n*TW+(n-1)*GAP,sx=(480-totalW)/2,sy=290;
+    for(let i=0;i<n;i++){
+      const playable=chain.length===0||canPlay(hand[i]);
+      drawTile(sx+i*(TW+GAP),sy,SH,hand[i],playable&&turn==='you');
+    }
+  }
+}
+function loop(){if(over)return;render();raf=requestAnimationFrame(loop);}
+
+startBtn.addEventListener('click',()=>{
+  cancelAnimationFrame(raf);clearTimeout(aiTimer);
+  init();updateHUD();startBtn.textContent='重新开始';
+  msg.textContent='点击你手中任意一张牌开局';
+  loop();
+});
+
+init();updateHUD();turnEl.textContent='就绪';render();
+})();
+</script></body></html>

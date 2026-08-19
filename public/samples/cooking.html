@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>烹饪大师</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;width:100%;max-width:min(94vw,480px);}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:17px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#order{display:flex;gap:10px;justify-content:center;margin:4px 0;}
+.slot{width:54px;height:54px;border-radius:10px;background:#2a2a33;display:flex;align-items:center;justify-content:center;font-size:30px;border:2px solid #3a3a45;}
+.slot.done{border-color:#7CFC00;background:#1f3a1f;}
+.slot.next{border-color:#5b8cff;}
+#palette{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;}
+.ing{background:#2a2a33;border:2px solid #3a3a45;border-radius:10px;padding:12px 0;font-size:28px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+.ing:active{background:#3a3a48;}
+#start{background:#ff8c42;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div id="title">烹饪大师</div>
+<div id="hud">分数 <span id="score">0</span>　时间 <span id="time">60</span></div>
+<div id="order"></div>
+<div id="palette"></div>
+<button id="start">开始游戏</button>
+<div id="msg">按订单顺序点击食材完成料理！</div>
+</div>
+<script>
+(function(){
+  const PALETTE=['🍅','🧀','🥬','🍞','🥚','🍗','🍤','🍚'];
+  const orderEl=document.getElementById('order'), palEl=document.getElementById('palette');
+  const scoreEl=document.getElementById('score'), timeEl=document.getElementById('time');
+  const msg=document.getElementById('msg'), startBtn=document.getElementById('start');
+  let recipe, progress, score, time, running, raf, last;
+  PALETTE.forEach(em=>{
+    const b=document.createElement('button');
+    b.className='ing';b.textContent=em;b.dataset.em=em;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();onIng(em);});
+    palEl.appendChild(b);
+  });
+  function newRecipe(){
+    recipe=[];for(let i=0;i<3;i++)recipe.push(PALETTE[Math.floor(Math.random()*PALETTE.length)]);
+    progress=0;renderOrder();
+  }
+  function renderOrder(){
+    orderEl.innerHTML='';
+    recipe.forEach((em,i)=>{
+      const s=document.createElement('div');
+      s.className='slot'+(i<progress?' done':'')+(i===progress?' next':'');
+      s.textContent=em;
+      orderEl.appendChild(s);
+    });
+  }
+  function onIng(em){
+    if(!running)return;
+    if(em===recipe[progress]){
+      progress++;
+      if(progress>=recipe.length){
+        score+=100;time+=3;scoreEl.textContent=score;
+        msg.textContent='完成订单！+100 分，+3 秒';
+        newRecipe();
+      }else{
+        renderOrder();msg.textContent='不错，继续…';
+      }
+    }else{
+      time=Math.max(0,time-3);timeEl.textContent=time;progress=0;renderOrder();
+      msg.textContent='食材错误！-3 秒';
+    }
+  }
+  function loop(ts){
+    if(!running)return;
+    if(last==null)last=ts;
+    const dt=ts-last;last=ts;
+    time-=dt/1000;
+    if(time<=0){time=0;timeEl.textContent=0;gameOver();return;}
+    timeEl.textContent=Math.ceil(time);
+    raf=requestAnimationFrame(loop);
+  }
+  function start(){
+    if(raf)cancelAnimationFrame(raf);
+    running=true;score=0;time=60;last=null;
+    scoreEl.textContent=0;timeEl.textContent=60;
+    newRecipe();
+    msg.textContent='按订单顺序点击食材！';
+    startBtn.textContent='重新开始';
+    raf=requestAnimationFrame(loop);
+  }
+  function gameOver(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+    running=false;
+    if(raf)cancelAnimationFrame(raf);
+    raf=null;
+    msg.textContent='时间到！最终分数 '+score+'　点击重新开始';
+    startBtn.textContent='再玩一次';
+  }
+  startBtn.addEventListener('click',start);
+})();
+</script></body></html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>四子棋</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 16px;min-height:100%;}
+.title{font-size:20px;font-weight:700;}
+#hud{font-size:15px;color:#cfcfe0;}
+#turn{font-size:16px;font-weight:700;}
+#turn .y{color:#ffd24a;}
+#turn .r{color:#ff6b6b;}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:min(94vw,420px);background:#15151a;border-radius:10px;padding:6px;}
+.cell{aspect-ratio:1/1;background:#2a2a33;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.cell .disc{width:82%;height:82%;border-radius:50%;}
+.disc.y{background:radial-gradient(circle at 35% 30%,#ffe27a,#e0a800);}
+.disc.r{background:radial-gradient(circle at 35% 30%,#ff9a9a,#d83333);}
+button.act{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="title">四子棋 (Connect Four)</div>
+  <div id="hud">你 <span style="color:#ffd24a">●</span> 对战 AI <span style="color:#ff6b6b">●</span></div>
+  <div id="turn"></div>
+  <div id="board"></div>
+  <button class="act" id="restart">重新开始</button>
+  <div id="msg">点击任意一列落下你的棋子（黄色）</div>
+</div>
+<script>
+(function(){
+  const ROWS=6,COLS=7;
+  const boardEl=document.getElementById('board');
+  const msg=document.getElementById('msg');
+  const turnEl=document.getElementById('turn');
+  let board,cells,over,current;
+  function build(){
+    boardEl.innerHTML='';cells=[];
+    for(let r=0;r<ROWS;r++){const row=[];
+      for(let c=0;c<COLS;c++){
+        const d=document.createElement('div');d.className='cell';d.dataset.c=c;
+        const disc=document.createElement('div');disc.className='disc';
+        d.appendChild(disc);
+        d.addEventListener('click',()=>play(c));
+        boardEl.appendChild(d);row.push(disc);
+      }
+      cells.push(row);
+    }
+  }
+  function dropRow(c){
+    for(let r=ROWS-1;r>=0;r--)if(board[r][c]===0)return r;
+    return -1;
+  }
+  function valid(c){return board[0][c]===0;}
+  function winner(){
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const v=board[r][c];if(!v)continue;
+      if(c+3<COLS&&board[r][c+1]===v&&board[r][c+2]===v&&board[r][c+3]===v)return v;
+      if(r+3<ROWS&&board[r+1][c]===v&&board[r+2][c]===v&&board[r+3][c]===v)return v;
+      if(r+3<ROWS&&c+3<COLS&&board[r+1][c+1]===v&&board[r+2][c+2]===v&&board[r+3][c+3]===v)return v;
+      if(r-3>=0&&c+3<COLS&&board[r-1][c+1]===v&&board[r-2][c+2]===v&&board[r-3][c+3]===v)return v;
+    }
+    return 0;
+  }
+  function render(){
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      const v=board[r][c];const disc=cells[r][c];
+      disc.className='disc'+(v===1?' y':v===2?' r':'');
+    }
+  }
+  function setTurn(){
+    if(over){turnEl.innerHTML='';return;}
+    turnEl.innerHTML=current===1?'轮到：<span class="y">你（黄）</span>':'轮到：<span class="r">AI（红）</span>';
+  }
+  function play(c){
+    if(over||current!==1)return;
+    const r=dropRow(c);if(r<0)return;
+    board[r][c]=1;render();
+    const w=winner();
+    if(w){over=true;render();msg.textContent='🎉 你赢了！点击重新开始';setTurn();try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}return;}
+    if(full()){over=true;msg.textContent='平局！点击重新开始';setTurn();try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}return;}
+    current=2;setTurn();msg.textContent='AI 思考中…';
+    setTimeout(aiTurn,350);
+  }
+  function aiTurn(){
+    if(over)return;
+    let move=-1;
+    for(let c=0;c<COLS&&move<0;c++){if(valid(c)){const r=dropRow(c);board[r][c]=2;if(winner()===2){board[r][c]=0;move=c;}else board[r][c]=0;}}
+    if(move<0){for(let c=0;c<COLS&&move<0;c++){if(valid(c)){const r=dropRow(c);board[r][c]=1;if(winner()===1){board[r][c]=0;move=c;}else board[r][c]=0;}}}
+    if(move<0){const order=[3,2,4,1,5,0,6];for(const c of order){if(valid(c)){move=c;break;}}}
+    if(move<0){over=true;msg.textContent='平局！点击重新开始';setTurn();try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}return;}
+    const r=dropRow(move);board[r][move]=2;render();
+    const w=winner();
+    if(w){over=true;msg.textContent='😼 AI 赢了！点击重新开始';setTurn();try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}return;}
+    if(full()){over=true;msg.textContent='平局！点击重新开始';setTurn();try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}return;}
+    current=1;setTurn();msg.textContent='点击任意一列落子';
+  }
+  function full(){for(let c=0;c<COLS;c++)if(valid(c))return false;return true;}
+  function reset(){
+    board=Array.from({length:ROWS},()=>Array(COLS).fill(0));
+    over=false;current=1;
+    render();setTurn();
+    msg.textContent='点击任意一列落下你的棋子（黄色）';
+  }
+  document.getElementById('restart').addEventListener('click',reset);
+  build();reset();
+})();
+</script>
+</body>
+</html>

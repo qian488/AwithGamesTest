@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>大陆争霸</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:19px;font-weight:700;}
+#hud{display:flex;gap:14px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;}#hud span{color:#ffd24a;}
+#map{position:relative;width:min(94vw,600px);aspect-ratio:3/2;background:#1b2a22;border-radius:10px;overflow:hidden;touch-action:none;user-select:none;}
+#lines{position:absolute;inset:0;width:100%;height:100%;}
+.node{position:absolute;transform:translate(-50%,-50%);min-width:46px;height:40px;padding:2px 6px;background:#5b8cff;color:#fff;border:2px solid #2a2a33;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;line-height:1.1;}
+.node.A{background:#e0556a;}
+.node.sel{outline:3px solid #ffd24a;box-shadow:0 0 8px #ffd24a;}
+.node .a{font-size:13px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:14px;cursor:pointer;}
+button.alt{background:#444;}
+#msg{font-size:13px;min-height:18px;text-align:center;max-width:min(94vw,600px);}
+#controls{display:flex;gap:8px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #636d7c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">大陆争霸</div>
+<div id="hud">你 <span id="hum">7</span>　电脑 <span id="ai">7</span>　回合 <span id="turn">你</span>　布防 <span id="pool">0</span></div>
+<div id="map"><svg id="lines" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>
+<div id="controls">
+  <button id="end">完成布防</button>
+  <button id="start" class="alt">新游戏</button>
+</div>
+<div id="msg">布防阶段：点你的领地加兵；完成后点「完成布防」进入进攻。</div>
+</div>
+<script>
+(function(){
+const T=[["北境",12,15],["西山",30,10],["中央平原",50,35],["东海",78,30],["南岭",55,75],["西陲",18,60],["远东",88,60],["高地",35,50],["湖畔",65,18],["峡谷",42,70],["沙海",80,82],["冻原",8,40],["群岛",92,40],["林海",25,85]];
+const EDGES=[[0,1],[0,11],[0,5],[0,7],[1,2],[1,8],[1,7],[2,8],[2,3],[2,9],[2,7],[3,8],[3,12],[3,6],[5,11],[5,7],[5,13],[5,9],[6,12],[6,10],[8,12],[9,4],[9,10],[4,10],[4,13]];
+const ADJ={};T.forEach((_,i)=>ADJ[i]=[]);EDGES.forEach(([a,b])=>{ADJ[a].push(b);ADJ[b].push(a);});
+const mapEl=document.getElementById('map'),linesEl=document.getElementById('lines'),msg=document.getElementById('msg'),
+humEl=document.getElementById('hum'),aiEl=document.getElementById('ai'),turnEl=document.getElementById('turn'),poolEl=document.getElementById('pool'),
+endBtn=document.getElementById('end'),startBtn=document.getElementById('start');
+let owner,armies,turn,phase,sel,pool,over,nodes;
+function drawLines(){
+  let s='';EDGES.forEach(([a,b])=>{s+='<line x1="'+T[a][1]+'" y1="'+T[a][2]+'" x2="'+T[b][1]+'" y2="'+T[b][2]+'" stroke="#3a4a40" stroke-width="0.7"/>';});
+  linesEl.innerHTML=s;
+}
+function renderNodes(){
+  nodes=[];
+  T.forEach((t,i)=>{
+    let n=mapEl.querySelector('[data-i="'+i+'"]');
+    if(!n){n=document.createElement('div');n.dataset.i=i;n.className='node';n.addEventListener('pointerdown',()=>click(i));mapEl.appendChild(n);nodes.push(n);}
+    n.className='node'+(owner[i]==='A'?' A':'')+(sel===i?' sel':'');
+    n.style.left=t[1]+'%';n.style.top=t[2]+'%';
+    n.innerHTML='<span>'+t[0]+'</span><span class="a">'+armies[i]+'</span>';
+  });
+}
+function render(){
+  renderNodes();
+  humEl.textContent=owner.filter(o=>o==='H').length;
+  aiEl.textContent=owner.filter(o=>o==='A').length;
+  turnEl.textContent=turn==='H'?'你':'电脑';
+  poolEl.textContent=pool;
+  endBtn.textContent=phase==='reinforce'?'完成布防':'结束回合';
+  endBtn.disabled=turn!=='H';
+}
+function startHuman(){
+  turn='H';phase='reinforce';sel=-1;
+  pool=Math.max(3,Math.floor(owner.filter(o=>o==='H').length/3)+2);
+  msg.textContent='布防：点你的领地加兵（'+pool+' 个），完成后点「完成布防」';
+  render();
+}
+function click(i){
+  if(over||turn!=='H')return;
+  if(phase==='reinforce'){
+    if(owner[i]==='H'){armies[i]++;pool--;if(pool<=0){phase='attack';msg.textContent='进攻：选你有≥2军的领地，再点相邻敌方进攻';}render();}
+    return;
+  }
+  if(phase==='attack'){
+    if(sel<0){
+      if(owner[i]==='H'){if(armies[i]>=2){sel=i;render();}else msg.textContent='该领地军队不足，无法进攻';}
+      return;
+    }
+    if(i===sel){sel=-1;render();return;}
+    if(owner[i]==='H'){
+      if(ADJ[sel].includes(i)){const mv=armies[sel]-1;armies[i]+=mv;armies[sel]=1;sel=-1;render();}
+      return;
+    }
+    if(owner[i]==='A'){
+      if(ADJ[sel].includes(i)){battle(sel,i);}else msg.textContent='目标不相邻';
+    }
+  }
+}
+function dice(n){const r=[];for(let i=0;i<n;i++)r.push(1+Math.floor(Math.random()*6));return r.sort((a,b)=>b-a);}
+function battle(src,dst){
+  const atk=Math.min(3,armies[src]-1),def=Math.min(2,armies[dst]);
+  const ar=dice(atk),dr=dice(def);
+  let al=0,dl=0;
+  for(let k=0;k<Math.min(atk,def);k++){if(ar[k]>dr[k])dl++;else al++;}
+  armies[src]-=al;armies[dst]-=dl;
+  if(armies[dst]<=0){
+    const move=armies[src]-1;armies[src]=1;armies[dst]=move;owner[dst]='H';
+    msg.textContent='攻占 '+T[dst][0]+'！';
+  }else{
+    msg.textContent=T[src][0]+' 进攻 '+T[dst][0]+'：你失 '+al+' 敌失 '+dl;
+  }
+  checkWin();
+  if(!over){if(armies[sel]>=2)render();else{sel=-1;render();}}
+}
+function checkWin(){
+  const h=owner.filter(o=>o==='H').length,a=owner.filter(o=>o==='A').length;
+  if(a===0){over=true;msg.textContent='🎉 你统一了大陆！点击新游戏再战';try{window.parent.postMessage({type:'awith-score',score:h},'*');}catch(e){}}
+  else if(h===0){over=true;msg.textContent='💀 你被电脑消灭了。点击新游戏再战';try{window.parent.postMessage({type:'awith-score',score:h},'*');}catch(e){}}
+}
+function aiTurn(){
+  turn='A';phase='ai';sel=-1;render();
+  const aiTerr=owner.map((o,i)=>o==='A'?i:-1).filter(i=>i>=0);
+  pool=Math.max(3,Math.floor(aiTerr.length/3)+2);
+  // reinforce border territories
+  const border=aiTerr.filter(i=>ADJ[i].some(j=>owner[j]==='H'));
+  let bi=0;for(let p=0;p<pool;p++){const t=border.length?border[bi%border.length]:aiTerr[bi%aiTerr.length];armies[t]++;bi++;}
+  // attacks
+  let guard=0;
+  while(guard++<80){
+    let acted=false;
+    for(const i of aiTerr){
+      if(armies[i]<2)continue;
+      const targets=ADJ[i].filter(j=>owner[j]==='H');
+      if(!targets.length)continue;
+      // pick weakest enemy neighbor
+      targets.sort((a,b)=>armies[a]-armies[b]);
+      const tgt=targets[0];
+      if(armies[i]>armies[tgt]||Math.random()<0.4){
+        const atk=Math.min(3,armies[i]-1),def=Math.min(2,armies[tgt]);
+        const ar=dice(atk),dr=dice(def);let al=0,dl=0;
+        for(let k=0;k<Math.min(atk,def);k++){if(ar[k]>dr[k])dl++;else al++;}
+        armies[i]-=al;armies[tgt]-=dl;
+        if(armies[tgt]<=0){const move=armies[i]-1;armies[i]=1;armies[tgt]=move;owner[tgt]='A';}
+        acted=true;
+        if(owner.filter(o=>o==='H').length===0)break;
+      }
+    }
+    if(!acted)break;
+    if(owner.filter(o=>o==='H').length===0||owner.filter(o=>o==='A').length===0)break;
+  }
+  checkWin();
+  if(!over)startHuman();
+}
+endBtn.addEventListener('click',()=>{
+  if(over||turn!=='H')return;
+  if(phase==='reinforce'){phase='attack';msg.textContent='进攻：选你有≥2军的领地，再点相邻敌方进攻';render();}
+  else{aiTurn();}
+});
+startBtn.addEventListener('click',newGame);
+function newGame(){
+  owner=[];armies=[];
+  for(let i=0;i<T.length;i++){owner[i]= i%2===0?'H':'A';armies[i]=4;
+    const n=mapEl.querySelector('[data-i="'+i+'"]');if(n)n.remove();}
+  over=false;sel=-1;drawLines();startHuman();
+}
+newGame();
+})();
+</script></body></html>

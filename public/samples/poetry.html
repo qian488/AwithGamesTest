@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>藏头诗</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#head{font-size:40px;font-weight:700;color:#ffd24a;width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:#2b2b34;border-radius:10px;}
+#row{display:flex;gap:8px;width:min(90vw,360px);}
+#inp{flex:1;background:#15151a;border:1px solid #3a3a44;color:#eee;border-radius:6px;padding:9px;font-size:16px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+#poem{font-size:16px;line-height:1.7;min-height:30px;text-align:center;color:#9aa0b5;width:min(90vw,360px);}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div id="title">藏头诗</div>
+<div id="hud">进度 <span id="prog">0/4</span>　得分 <span id="score">0</span>　失误 <span id="miss">0/3</span></div>
+<div id="head">春</div>
+<div id="row"><input id="inp" placeholder="输入以该字开头的四字短语" autocomplete="off"><button id="go">提交</button></div>
+<div id="poem"></div>
+<div id="msg">用上方藏头字，写出一句四字短语（需在内置词库中）</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const POEMS={
+ '春':['春暖花开','春华秋实','春风化雨','春回大地','春色满园','春意盎然'],
+ '夏':['夏日炎炎','夏虫语冰','夏雨雨人','夏树苍翠'],
+ '秋':['秋高气爽','秋水伊人','秋风落叶','秋实春华'],
+ '冬':['冬暖夏凉','冬日可爱','冬温夏清'],
+ '花':['花好月圆','花团锦簇','花红柳绿','花言巧语','花容月貌'],
+ '月':['月明千里','月下花前','月白风清','月明星稀'],
+ '山':['山清水秀','山高水长','山穷水尽','山光水色'],
+ '水':['水落石出','水到渠成','水天一色','水滴石穿'],
+ '风':['风调雨顺','风和日丽','风花雪月','风平浪静'],
+ '云':['云开见日','云淡风轻','云蒸霞蔚'],
+ '海':['海阔天空','海枯石烂','海纳百川'],
+ '心':['心旷神怡','心平气和','心花怒放','心想事成'],
+ '天':['天高云淡','天长地久','天涯海角','天经地义'],
+ '日':['日积月累','日理万机','日新月异'],
+ '星':['星罗棋布','星光璀璨','星火燎原']
+};
+const ALL=new Set();for(const k in POEMS)for(const p of POEMS[k])ALL.add(p);
+const headEl=document.getElementById('head'),inp=document.getElementById('inp'),goBtn=document.getElementById('go'),poemEl=document.getElementById('poem'),msg=document.getElementById('msg'),startBtn=document.getElementById('start'),progEl=document.getElementById('prog'),scoreEl=document.getElementById('score'),missEl=document.getElementById('miss');
+let head='',line=0,score=0,miss=0,running=false,poemLines=[];
+function newLine(){const keys=Object.keys(POEMS);head=keys[Math.floor(Math.random()*keys.length)];headEl.textContent=head;}
+function start(){score=0;scoreEl.textContent=0;miss=0;missEl.textContent='0/3';line=0;poemLines=[];running=true;startBtn.textContent='重新开始';poemEl.textContent='';newLine();progEl.textContent='0/4';msg.textContent='写出以「'+head+'」开头的四字短语';inp.value='';inp.focus();}
+function submit(){if(!running)return;const v=inp.value.trim();inp.value='';if(v.length!==4){msg.textContent='请输入正好四个字';return;}
+  if(v[0]!==head){msg.textContent='必须以「'+head+'」开头';return;}
+  if(!ALL.has(v)){miss++;missEl.textContent=miss+'/3';msg.textContent='「'+v+'」不在词库中';
+    if(miss>=3){end();}return;}
+  poemLines.push(v);score+=25;scoreEl.textContent=score;line++;poemEl.textContent=poemLines.join('　');progEl.textContent=line+'/4';
+  if(line>=4){msg.textContent='成诗一首！+'+(4*25)+' 分，继续下一首';setTimeout(()=>{if(running){poemLines=[];poemEl.textContent='';line=0;newLine();progEl.textContent='0/4';msg.textContent='写出以「'+head+'」开头的四字短语';}},900);}
+  else{newLine();msg.textContent='写出以「'+head+'」开头的四字短语';}}
+function end(){running=false;msg.textContent='游戏结束！共得 '+score+' 分　点击开始再来一局';startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}
+startBtn.addEventListener('click',start);goBtn.addEventListener('click',submit);
+inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+})();
+</script></body></html>

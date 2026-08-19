@@ -1,0 +1,108 @@
+Games analyzed: 322
+Clusters (size>=2) at Jaccard>=0.3, k=4: 24
+======================================================================
+
+[#1] size=3  cats=街机
+   - joust  (街机)  长矛对决
+   - robotron  (街机)  机器人战争
+   - spyhunter  (街机)  间谍猎车
+
+[#2] size=3  cats=街机
+   - scramble  (街机)  突击队
+   - xevios  (街机)  洞穴射击
+   - laser  (街机)  激光防线
+
+[#3] size=2  cats=街机
+   - galaga  (街机)  大蜜蜂
+   - shootemup  (街机)  弹幕射击
+
+[#4] size=2  cats=体育
+   - tennis  (体育)  网球
+   - volleyball  (体育)  排球
+
+[#5] size=2  cats=体育
+   - moto  (体育)  摩托越野
+   - skate  (体育)  滑板
+
+[#6] size=2  cats=棋牌
+   - spades  (棋牌)  黑桃
+   - bridge  (棋牌)  桥牌
+
+[#7] size=2  cats=益智
+   - puyo  (益智)  噗哟噗哟
+   - columns  (益智)  宝石方块
+
+[#8] size=2  cats=动作
+   - ninja  (动作)  忍者跳跃
+   - jetpack  (动作)  喷射背包
+
+[#9] size=2  cats=体育
+   - rugby  (体育)  橄榄球
+   - cycling  (体育)  自行车
+
+[#10] size=2  cats=休闲
+   - aquarium  (休闲)  水族馆
+   - zoo  (休闲)  动物园
+
+[#11] size=2  cats=休闲
+   - cafe  (休闲)  咖啡店
+   - bakery  (休闲)  面包店
+
+[#12] size=2  cats=休闲
+   - hair  (休闲)  美发沙龙
+   - makeup  (休闲)  化妆游戏
+
+[#13] size=2  cats=文字
+   - spelling  (文字)  拼写蜜蜂
+   - wordguess  (文字)  你画我猜猜词
+
+[#14] size=2  cats=动作
+   - tunnelrun  (动作)  隧道狂奔
+   - cliffdrop  (动作)  悬崖速降
+
+[#15] size=2  cats=棋牌
+   - reversi9  (棋牌)  九路黑白棋
+   - gomoku5  (棋牌)  五子棋
+
+[#16] size=2  cats=棋牌
+   - spider  (棋牌)  蜘蛛纸牌
+   - klondyke  (棋牌)  克朗代克
+
+[#17] size=2  cats=文字
+   - boggle  (文字)  字母骰子
+   - palindrome  (文字)  回文挑战
+
+[#18] size=2  cats=体育
+   - bobsled  (体育)  雪橇
+   - waterski  (体育)  滑水
+
+[#19] size=2  cats=动作
+   - vampire  (动作)  吸血鬼猎手
+   - pirate  (动作)  海盗冒险
+
+[#20] size=2  cats=休闲
+   - balloon  (休闲)  气球大作战
+   - picnic  (休闲)  野餐时光
+
+[#21] size=2  cats=棋牌
+   - euchre  (棋牌)  尤克牌
+   - piquet  (棋牌)  皮克牌
+
+[#22] size=2  cats=文字
+   - tongue  (文字)  绕口令
+   - wordrace  (文字)  拼词竞速
+
+[#23] size=2  cats=体育
+   - discus  (体育)  铁饼
+   - javelin  (体育)  标枪
+
+[#24] size=2  cats=策略
+   - crusade  (策略)  十字军
+   - dynasty  (策略)  王朝霸业
+
+======================================================================
+Strong pairs (Jaccard>=0.45): 4
+   0.630  tennis  <->  volleyball
+   0.503  scramble  <->  xevios
+   0.461  tongue  <->  wordrace
+   0.455  euchre  <->  piquet

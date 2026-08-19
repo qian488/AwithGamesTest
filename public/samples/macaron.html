@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>马卡龙</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;width:min(94vw,420px);}
+.cell{aspect-ratio:1/1;border-radius:50%;cursor:pointer;box-shadow:inset 0 -4px 6px rgba(0,0,0,.35),inset 0 3px 5px rgba(255,255,255,.35);transition:transform .08s;}
+.cell.sel{outline:3px solid #fff;transform:scale(1.08);}
+button{background:#ff7aa8;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:420px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">马卡龙</div>
+<div id="hud">得分 <span id="score">0</span>　步数 <span id="moves">25</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">交换相邻马卡龙，连成 3 个以上同色即可消除</div>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),scoreEl=document.getElementById('score'),movesEl=document.getElementById('moves'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const R=8,C=8,K=5,MAXMOVES=25;
+const COLORS=['#ff8fb1','#ffd24a','#7ad17a','#6fa8ff','#c79bff'];
+let board=[],cellEls=[],sel=null,score=0,moves=MAXMOVES,running=false;
+function rndCol(){return Math.floor(Math.random()*K);}
+function buildBoard(){
+  do{
+    board=[];
+    for(let r=0;r<R;r++){board[r]=[];for(let c=0;c<C;c++){
+      let col;
+      do{col=rndCol();}
+      while((c>=2&&board[r][c-1]===col&&board[r][c-2]===col)||(r>=2&&board[r-1][c]===col&&board[r-2][c]===col));
+      board[r][c]=col;
+    }}
+  }while(!hasMoves());
+}
+function findMatches(){
+  const s=new Set();
+  for(let r=0;r<R;r++){let run=1;for(let c=1;c<=C;c++){
+    if(c<C&&board[r][c]!==-1&&board[r][c]===board[r][c-1])run++;
+    else{if(run>=3)for(let k=0;k<run;k++)s.add(r+','+(c-1-k));run=1;}
+  }}
+  for(let c=0;c<C;c++){let run=1;for(let r=1;r<=R;r++){
+    if(r<R&&board[r][c]!==-1&&board[r][c]===board[r-1][c])run++;
+    else{if(run>=3)for(let k=0;k<run;k++)s.add((r-1-k)+','+c);run=1;}
+  }}
+  return s;
+}
+function swapV(r1,c1,r2,c2){const t=board[r1][c1];board[r1][c1]=board[r2][c2];board[r2][c2]=t;}
+function hasMoves(){
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    if(c+1<C){swapV(r,c,r,c+1);const ok=findMatches().size>0;swapV(r,c,r,c+1);if(ok)return true;}
+    if(r+1<R){swapV(r,c,r+1,c);const ok=findMatches().size>0;swapV(r,c,r+1,c);if(ok)return true;}
+  }
+  return false;
+}
+function applyMatches(){
+  let total=0;
+  while(true){
+    const m=findMatches();
+    if(m.size===0)break;
+    total+=m.size;
+    for(const key of m){const p=key.split(',');board[+p[0]][+p[1]]=-1;}
+    for(let c=0;c<C;c++){
+      let write=R-1;
+      for(let r=R-1;r>=0;r--){if(board[r][c]!==-1){board[write][c]=board[r][c];write--;}}
+      for(let r=write;r>=0;r--)board[r][c]=rndCol();
+    }
+  }
+  score+=total*10;scoreEl.textContent=score;
+}
+function reshuffle(){
+  let flat=[];
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++)flat.push(board[r][c]);
+  do{
+    for(let i=flat.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=flat[i];flat[i]=flat[j];flat[j]=t;}
+    let k=0;for(let r=0;r<R;r++)for(let c=0;c<C;c++)board[r][c]=flat[k++];
+  }while(findMatches().size>0||!hasMoves());
+}
+function render(){
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const el=cellEls[r*C+c];
+    el.style.background=COLORS[board[r][c]];
+    el.className='cell'+(sel&&sel.r===r&&sel.c===c?' sel':'');
+  }
+}
+function onCell(r,c){
+  if(!running)return;
+  if(!sel){sel={r,c};render();return;}
+  if(sel.r===r&&sel.c===c){sel=null;render();return;}
+  if(Math.abs(sel.r-r)+Math.abs(sel.c-c)===1){
+    const a=sel;sel=null;
+    swapV(a.r,a.c,r,c);
+    if(findMatches().size===0){swapV(a.r,a.c,r,c);render();return;}
+    moves--;movesEl.textContent=moves;
+    applyMatches();render();
+    if(moves<=0){gameOver();return;}
+    if(!hasMoves()){reshuffle();render();}
+  }else{sel={r,c};render();}
+}
+function gameOver(){
+  running=false;sel=null;render();
+  msg.textContent='步数用完了！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function start(){
+  buildBoard();sel=null;score=0;moves=MAXMOVES;running=true;
+  scoreEl.textContent=0;movesEl.textContent=moves;
+  startBtn.textContent='游戏中…';msg.textContent='交换相邻马卡龙消除同色！';
+  render();
+}
+if(cellEls.length===0){
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const el=document.createElement('div');
+    el.className='cell';
+    el.addEventListener('pointerdown',()=>onCell(r,c));
+    grid.appendChild(el);cellEls.push(el);
+  }
+}
+startBtn.addEventListener('click',start);
+})();
+</script></body></html>

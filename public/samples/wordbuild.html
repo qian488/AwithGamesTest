@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>组词达人</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;max-width:min(94vw,480px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#rack{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.tile{width:42px;height:48px;background:linear-gradient(#f4d58d,#e0b15a);color:#3a2a10;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;box-shadow:0 3px 0 #a87b2e;}
+#input{width:100%;max-width:300px;padding:11px;font-size:20px;border-radius:8px;border:2px solid #3a3a44;background:#15151a;color:#eee;text-align:center;text-transform:uppercase;}
+#input:focus{outline:none;border-color:#5b8cff;}
+#found{width:100%;max-width:360px;min-height:26px;font-size:15px;color:#9aa;text-align:center;line-height:1.6;}
+#msg{font-size:15px;min-height:22px;text-align:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-size:15px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">📚 组词达人</div>
+<div id="hud">得分 <span id="score">0</span>　时间 <span id="time">60</span>　已组 <span id="count">0</span></div>
+<div id="rack"></div>
+<input id="input" autocomplete="off" placeholder="用上方字母组词" />
+<div id="found"></div>
+<div id="msg">用给出的字母拼出尽可能多的单词（≥3 个字母）</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),countEl=document.getElementById('count'),
+rackEl=document.getElementById('rack'),input=document.getElementById('input'),foundEl=document.getElementById('found'),
+msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const RACKS=["PLANET","GARDEN","BASKET","FLOWER","CASTLE","ORANGE","SILVER","WINDOW","RAINBOW","MARKET","FOREST","ISLAND"];
+const DICT=new Set(("apple plan planet plant plane panel penal petal plate pleat plaza place pale palm lamp leap lane lean "+
+"late tale rate gate ate eat tea ape net ten pen pet pan nap tap pat ant tan apt neap "+
+"garden rage gear garb dare dear read dean earn near rage grade danger ranged grand anger "+
+"drag grad darn rand rang agar ager aged and den red end ran rag age gad nag ear era are "+
+"basket bake beak base best bet bat tab ask task take sake kebab bask skate stake set sat "+
+"sea eat tea ate east seat beat beatable abort "+
+"flower flow low owl row woe foe for ore roe fowl lower flew few wolf role lore our "+
+"cast cave caste cat act ace ale ate eat tea sea set let tale late scale lace case cleat "+
+"orange range anger gear rage age ago oar ore roar near earn rag nag go one eon are ear era "+
+"silver live evil vile lie rile rise sire vies isle lier liar rev vise veil rive sliver "+
+"window wind win won now own down din ion nod don widow "+
+"rainbow rain brain brain bairn baron robin rob inroad onward "+
+"market maker take rake make mate meat team tame tram tramp mart mark ark arm art "+
+"forest fore rest sort sore tore rote rose sore test toes soft fret fort ore foe for "+
+"island sail sand said slain stain stain snail nail lain land lid lad and end den sin sin "+
+"cat dog sun rat bat hat mat map cap cup top pot tip pit pin pan pen ten net let leg log "+
+"big pig dig wig fig sit bit fit hit kit lit nut cut hut but run gun fun bun son ton not "+
+"hot lot rot cot got box fox ice ace ago are ear eat tea sea set sat tar art far car bar "+
+"pea pie tie toe one our out van can tan ant man fan ran ban bin fin win won own cow how "+
+"bee see tee fee toe doe toe vow cow now new dew few raw saw law paw jaw").split(/\s+/).filter(Boolean));
+const VALUES={a:1,e:1,i:1,o:1,u:1,n:1,r:1,t:1,l:1,s:1,d:2,g:2,b:3,c:3,m:3,p:3,f:4,h:4,v:4,w:4,y:4,k:5,j:8,x:8,q:10,z:10};
+let rack='',rackCount={},score=0,found=[],running=false,timer=null,timeLeft=0;
+function renderRack(){
+  rackEl.innerHTML='';
+  for(const ch of rack){
+    const t=document.createElement('div');t.className='tile';t.textContent=ch;rackEl.appendChild(t);
+  }
+}
+function canMake(word){
+  const need={};
+  for(const ch of word){need[ch]=(need[ch]||0)+1;if(need[ch]>(rackCount[ch]||0))return false;}
+  return true;
+}
+function wordScore(word){
+  let s=0;for(const ch of word)s+=VALUES[ch]||0;
+  if(word.length>=5)s+=(word.length-4)*3;
+  return s;
+}
+function tick(){
+  timeLeft--;timeEl.textContent=timeLeft;
+  if(timeLeft<=0)end();
+}
+function submit(){
+  if(!running)return;
+  const val=input.value.trim().toUpperCase();
+  if(!val)return;
+  if(val.length<3){msg.textContent='至少需要 3 个字母';return;}
+  if(!canMake(val)){msg.textContent='「'+val+'」用不到这些字母';return;}
+  if(!DICT.has(val)){msg.textContent='「'+val+'」不在词库中';return;}
+  if(found.indexOf(val)>=0){msg.textContent='「'+val+'」已经组过了';return;}
+  const gain=wordScore(val);
+  found.push(val);countEl.textContent=found.length;
+  score+=gain;scoreEl.textContent=score;
+  foundEl.textContent='已组：'+found.join('  ');
+  msg.textContent='👍 '+val+'　+'+gain;
+  input.value='';
+}
+function start(){
+  rack=RACKS[Math.floor(Math.random()*RACKS.length)];
+  rackCount={};for(const ch of rack)rackCount[ch]=(rackCount[ch]||0)+1;
+  renderRack();
+  score=0;scoreEl.textContent=0;found=[];foundEl.textContent='';countEl.textContent=0;
+  timeLeft=60;timeEl.textContent=60;running=true;input.disabled=false;input.value='';input.focus();
+  if(timer)clearInterval(timer);
+  timer=setInterval(tick,1000);
+  msg.textContent='用给出的字母拼出单词吧！';
+  startBtn.style.display='none';
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;input.disabled=true;if(timer){clearInterval(timer);timer=null;}
+  msg.textContent='时间到！共组出 '+found.length+' 个词，得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';startBtn.style.display='';
+}
+startBtn.addEventListener('click',start);
+input.disabled=true;
+input.addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+})();
+</script></body></html>

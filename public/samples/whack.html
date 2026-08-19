@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>打地鼠</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(86vw,360px);}
+.hole{position:relative;aspect-ratio:1/1;background:radial-gradient(circle at 50% 38%,#3a5a3a,#1f331f);border-radius:12px;overflow:hidden;cursor:pointer;box-shadow:inset 0 -8px 12px rgba(0,0,0,.5);}
+.mole{position:absolute;left:50%;bottom:-80%;transform:translateX(-50%);width:70%;height:80%;font-size:46px;display:flex;align-items:center;justify-content:center;transition:bottom .08s ease-out;}
+.mole.show{bottom:10%;}
+.mole.gold{filter:drop-shadow(0 0 6px #ffd24a);}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #66757c, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div style="font-size:20px;font-weight:700">🔨 打地鼠</div>
+<div id="hud">时间 <span id="time">30</span>　得分 <span id="score">0</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">地鼠冒头就敲它！偶尔冒出金色地鼠 🌟，值 3 分。</div>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let holes=[],up=[],timers=[],left=30,score=0,running=false,clock;
+for(let i=0;i<9;i++){
+  const h=document.createElement('div');h.className='hole';
+  const m=document.createElement('div');m.className='mole';h.appendChild(m);
+  h.addEventListener('pointerdown',()=>hit(i));
+  grid.appendChild(h);holes.push(h);up.push(false);timers.push(null);
+}
+function hit(i){
+  if(!running||!up[i])return;
+  const m=holes[i].querySelector('.mole');
+  up[i]=false;clearTimeout(timers[i]);
+  m.classList.remove('show');m.classList.remove('gold');
+  score+= (m.dataset.gold==='1')?3:1;
+  scoreEl.textContent=score;
+  schedule(i);
+}
+function pop(i){
+  if(!running)return;
+  const m=holes[i].querySelector('.mole');
+  const gold=Math.random()<0.12;
+  m.dataset.gold=gold?'1':'0';
+  m.textContent=gold?'🌟':'🐹';
+  if(gold)m.classList.add('gold');else m.classList.remove('gold');
+  m.classList.add('show');up[i]=true;
+  const life=500+Math.random()*500;
+  timers[i]=setTimeout(()=>{up[i]=false;m.classList.remove('show');m.classList.remove('gold');schedule(i);},life);
+}
+function schedule(i){if(!running)return;const wait=250+Math.random()*600;timers[i]=setTimeout(()=>pop(i),wait);}
+function tick(){left--;timeEl.textContent=left;if(left<=0)end();}
+function end(){
+  running=false;clearInterval(clock);timers.forEach(t=>clearTimeout(t));
+  holes.forEach((h,i)=>{up[i]=false;h.querySelector('.mole').classList.remove('show');h.querySelector('.mole').classList.remove('gold');});
+  msg.textContent='时间到！得分 '+score;
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;left=30;timeEl.textContent=30;
+  msg.textContent='地鼠冒头就敲它！';startBtn.textContent='游戏中…';running=true;
+  holes.forEach((_,i)=>schedule(i));
+  clearInterval(clock);clock=setInterval(tick,1000);
+});
+})();
+</script>
+</body>
+</html>

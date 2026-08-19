@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>电梯行动</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;overflow:hidden;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:20px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+#btns{display:flex;gap:12px;}
+#btns button{flex:1;min-width:90px;font-size:18px;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">🛗 电梯行动</div>
+<div id="hud">送达 <span id="score">0</span>　生命 <span id="lives">3</span></div>
+<canvas id="game" width="400" height="600"></canvas>
+<div id="btns"><button id="down">▼ 下行</button><button id="up">▲ 上行</button></div>
+<div id="msg">把乘客送到目标楼层，等太久会扣生命</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+  const canvas=document.getElementById('game');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const scoreEl=document.getElementById('score');
+  const livesEl=document.getElementById('lives');
+  const msg=document.getElementById('msg');
+  const startBtn=document.getElementById('start');
+  const upBtn=document.getElementById('up');
+  const downBtn=document.getElementById('down');
+  const F=6, M=24, CAP=4;
+  const floorH=(H-2*M)/F;
+  let waiting, riders, elevatorFloor, targetFloor, elevatorY, lives, score, running, raf, spawnT, lastT, processed, speed;
+
+  function floorY(f){ return H-M - f*floorH - floorH/2; }
+  function reset(){
+    waiting=[]; riders=[]; elevatorFloor=0; targetFloor=0;
+    elevatorY=floorY(0); lives=3; score=0; spawnT=40; processed=true; speed=1;
+    scoreEl.textContent=0; livesEl.textContent=3;
+  }
+  function up(){ if(!running)return; if(targetFloor<F-1){ targetFloor++; processed=false; } }
+  function down(){ if(!running)return; if(targetFloor>0){ targetFloor--; processed=false; } }
+  function onArrive(f){
+    for(let i=riders.length-1;i>=0;i--){
+      if(riders[i].target===f){ score+=10; scoreEl.textContent=score; riders.splice(i,1); }
+    }
+    for(let i=waiting.length-1;i>=0;i--){
+      if(waiting[i].floor===f && riders.length<CAP){ riders.push(waiting[i]); waiting.splice(i,1); }
+    }
+  }
+  function spawnP(){
+    const avail=[];
+    for(let f=0;f<F;f++){
+      if(f===elevatorFloor) continue;
+      if(waiting.some(w=>w.floor===f)) continue;
+      avail.push(f);
+    }
+    if(!avail.length) return;
+    const f=avail[(Math.random()*avail.length)|0];
+    let t; do{ t=(Math.random()*F)|0; }while(t===f);
+    waiting.push({floor:f, target:t, patience:600, max:600});
+  }
+  function update(dt){
+    speed=Math.min(1+score*0.01, 2.6);
+    // patience
+    for(let i=waiting.length-1;i>=0;i--){
+      waiting[i].patience-=dt*speed;
+      if(waiting[i].patience<=0){ waiting.splice(i,1); lives--; livesEl.textContent=lives; if(lives<=0){ gameOver(); return; } }
+    }
+    // elevator move
+    const ty=floorY(targetFloor);
+    elevatorY+=(ty-elevatorY)*Math.min(1,0.22*dt);
+    if(Math.abs(ty-elevatorY)<1.2 && !processed){
+      elevatorY=ty; processed=true; elevatorFloor=targetFloor; onArrive(elevatorFloor);
+    }
+    // spawn
+    spawnT-=dt*speed;
+    if(spawnT<=0){ spawnP(); spawnT=Math.max(45, 110-score*1.5); }
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H)
+  AWITH_PAINT(ctx,performance.now(),'#6a2f8f','#1e0f36','#d08fff','stars');;
+    ctx.fillStyle='#23232c'; ctx.fillRect(20, M-6, W-40, H-2*M+12);
+    ctx.strokeStyle='#3a3a45'; ctx.lineWidth=2;
+    for(let f=0;f<F;f++){
+      const y=H-M - f*floorH;
+      ctx.beginPath(); ctx.moveTo(20,y); ctx.lineTo(W-20,y); ctx.stroke();
+      ctx.fillStyle='#6a6a75'; ctx.font='12px system-ui'; ctx.textAlign='left'; ctx.textBaseline='middle';
+      ctx.fillText((F-f)+'F', 24, y+floorH/2);
+    }
+    // waiting passengers
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(const p of waiting){
+      const y=floorY(p.floor);
+      ctx.font='22px serif'; ctx.fillText('🧍', 70, y);
+      const r=10; ctx.fillStyle='#ffd24a';
+      ctx.beginPath(); ctx.arc(70+r, y-r, r, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1e1e24'; ctx.font='bold 11px system-ui';
+      ctx.fillText((F-p.target), 70+r, y-r);
+      // patience bar
+      const pw=40*Math.max(0,p.patience/p.max);
+      ctx.fillStyle='#33333d'; ctx.fillRect(92, y-3, 40, 6);
+      ctx.fillStyle= p.patience/p.max<0.3?'#e0473b':'#5bd97a';
+      ctx.fillRect(92, y-3, pw, 6);
+    }
+    // elevator
+    const ex=W/2-30, ew=70;
+    ctx.fillStyle='#5b8cff';
+    ctx.fillRect(ex, elevatorY-floorH/2+4, ew, floorH-8);
+    ctx.fillStyle='#1e1e24'; ctx.fillRect(ex+4, elevatorY-floorH/2+8, ew-8, floorH-16);
+    ctx.font='18px serif';
+    for(let i=0;i<riders.length;i++){
+      const rx=ex+16+(i%2)*34, ry=elevatorY-10+((i/2)|0)*22;
+      ctx.fillText('🧍', rx, ry);
+      ctx.fillStyle='#ffd24a'; ctx.beginPath(); ctx.arc(rx+8, ry-8, 8, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1e1e24'; ctx.font='bold 9px system-ui'; ctx.fillText((F-riders[i].target), rx+8, ry-8);
+      ctx.font='18px serif';
+    }
+  }
+  function loop(t){
+    raf=requestAnimationFrame(loop);
+    if(!lastT) lastT=t;
+    let dt=(t-lastT)/16.667; lastT=t; if(dt>3) dt=3; if(dt<=0) dt=1;
+    if(running){ update(dt); }
+    draw();
+  }
+  function gameOver(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+    running=false; cancelAnimationFrame(raf);
+    msg.textContent='生命耗尽！送达 '+score+'　点击开始再来一局';
+    startBtn.textContent='再玩一次';
+  }
+  function start(){
+    reset(); running=true; lastT=0;
+    msg.textContent='出发！'; startBtn.textContent='游戏中…';
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
+  }
+  upBtn.addEventListener('click',up);
+  downBtn.addEventListener('click',down);
+  canvas.addEventListener('pointerdown',e=>{
+    if(!running)return; e.preventDefault();
+    const r=canvas.getBoundingClientRect();
+    const y=(e.clientY-r.top)*(H/r.height);
+    if(y<H/2) up(); else down();
+  });
+  window.addEventListener('keydown',e=>{
+    if(e.code==='ArrowUp'){ e.preventDefault(); up(); }
+    if(e.code==='ArrowDown'){ e.preventDefault(); down(); }
+  });
+  startBtn.addEventListener('click',start);
+})();
+</script></body></html>

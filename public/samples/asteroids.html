@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>小行星</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:600px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;opacity:.85;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">小行星 🪨</div>
+<div id="hud">得分 <span id="score">0</span>　关卡 <span id="level">1</span>　生命 <span id="lives">3</span></div>
+<canvas id="cv" width="600" height="400"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">方向键转向 / 加速，空格射击。触屏：按住拖动控制飞船并自动开火。</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const scoreEl=document.getElementById('score'),levelEl=document.getElementById('level'),livesEl=document.getElementById('lives'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const W=600,H=400;
+const ROT=3.4,THR=240,BSPEED=460,BR=2.2,SHIPR=11;
+let ship=null,bullets=[],asts=[],score=0,level=1,lives=3,running=false,raf=0,last=0,invuln=0,fireCd=0,keys={},stars=[];
+for(let i=0;i<70;i++)stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.4+0.3});
+function resetShip(){ship={x:W/2,y:H/2,a:-Math.PI/2,vx:0,vy:0,alive:true};}
+function spawnLevel(){
+  asts=[];
+  const n=3+level;
+  for(let i=0;i<n;i++){
+    let x,y;do{x=Math.random()*W;y=Math.random()*H;}while(Math.hypot(x-ship.x,y-ship.y)<120);
+    const ang=Math.random()*Math.PI*2,sp=30+Math.random()*40+level*4;
+    asts.push(mkAst(x,y,3,Math.cos(ang)*sp,Math.sin(ang)*sp));
+  }
+}
+function mkAst(x,y,size,vx,vy){
+  const r=[0,12,22,32][size];
+  const pts=[];const n=9+size*2;
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2;const rr=r*(0.7+Math.random()*0.45);pts.push([Math.cos(a)*rr,Math.sin(a)*rr]);}
+  return {x,y,vx,vy,r,size,rot:Math.random()*Math.PI*2,vr:(Math.random()-0.5)*1.5,pts};
+}
+function start(){
+  score=0;level=1;lives=3;bullets=[];invuln=0;fireCd=0;
+  resetShip();spawnLevel();
+  scoreEl.textContent=0;levelEl.textContent=1;livesEl.textContent=3;
+  msg.textContent='击碎所有小行星！';
+  startBtn.textContent='重新开始';
+  running=true;last=performance.now();
+  cancelAnimationFrame(raf);loop(last);
+}
+function fire(){
+  if(!running||!ship.alive)return;
+  const a=ship.a;
+  bullets.push({x:ship.x+Math.cos(a)*SHIPR,y:ship.y+Math.sin(a)*SHIPR,vx:ship.vx+Math.cos(a)*BSPEED,vy:ship.vy+Math.sin(a)*BSPEED,life:1.1});
+  if(bullets.length>6)bullets.shift();
+}
+function splitAst(a){
+  if(a.size>1){
+    const ns=a.size-1;
+    for(let k=0;k<2;k++){
+      const ang=Math.random()*Math.PI*2,sp=40+Math.random()*50;
+      asts.push(mkAst(a.x,a.y,ns,Math.cos(ang)*sp+a.vx*0.4,Math.sin(ang)*sp+a.vy*0.4));
+    }
+  }
+}
+function die(){
+  lives--;livesEl.textContent=lives;
+  if(lives<=0){gameOver();return;}
+  invuln=1.6;resetShip();
+}
+function nextLevel(){
+  level++;levelEl.textContent=level;spawnLevel();
+}
+function gameOver(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;cancelAnimationFrame(raf);
+  startBtn.textContent='再玩一次';
+  msg.textContent='游戏结束！最终得分 '+score+'（关卡 '+level+'）';
+}
+function wrap(o){if(o.x<0)o.x+=W;if(o.x>=W)o.x-=W;if(o.y<0)o.y+=H;if(o.y>=H)o.y-=H;}
+function update(dt){
+  // ship
+  if(ship.alive){
+    if(keys.left)ship.a-=ROT*dt;
+    if(keys.right)ship.a+=ROT*dt;
+    if(keys.up){ship.vx+=Math.cos(ship.a)*THR*dt;ship.vy+=Math.sin(ship.a)*THR*dt;}
+    if(pointer.active){
+      const a=Math.atan2(pointer.y-ship.y,pointer.x-ship.x);
+      ship.a=a;
+      ship.vx+=Math.cos(a)*THR*0.7*dt;ship.vy+=Math.sin(a)*THR*0.7*dt;
+    }
+    ship.vx*=Math.pow(0.55,dt);ship.vy*=Math.pow(0.55,dt);
+    ship.x+=ship.vx*dt;ship.y+=ship.vy*dt;wrap(ship);
+    if(invuln>0)invuln-=dt;
+    fireCd-=dt;
+    if((keys.fire||pointer.active)&&fireCd<=0){fire();fireCd=0.16;}
+  }
+  // bullets
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;wrap(b);b.life-=dt;if(b.life<=0)bullets.splice(i,1);}
+  // asteroids
+  for(const a of asts){a.x+=a.vx*dt;a.y+=a.vy*dt;a.rot+=a.vr*dt;wrap(a);}
+  // bullet-asteroid
+  for(let i=bullets.length-1;i>=0;i--){
+    const b=bullets[i];
+    for(let j=asts.length-1;j>=0;j--){
+      const a=asts[j];
+      if(Math.hypot(b.x-a.x,b.y-a.y)<a.r){
+        score+=a.size*20;scoreEl.textContent=score;
+        splitAst(a);asts.splice(j,1);bullets.splice(i,1);break;
+      }
+    }
+  }
+  // ship-asteroid
+  if(ship.alive&&invuln<=0){
+    for(const a of asts){if(Math.hypot(ship.x-a.x,ship.y-a.y)<a.r+SHIPR){die();break;}}
+  }
+  if(asts.length===0&&running)nextLevel();
+}
+function render(){
+  ctx.fillStyle='#15151a';AWITH_PAINT(ctx,performance.now(),'#2a2a5e','#0a0a1f','#9aa6ff','stars');
+  ctx.fillStyle='#3a3a48';
+  for(const s of stars){ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();}
+  if(running||ship){
+    // asteroids
+    ctx.strokeStyle='#bbb';ctx.lineWidth=2;
+    for(const a of asts){ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.rot);ctx.beginPath();a.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.stroke();ctx.restore();}
+    // bullets
+    ctx.fillStyle='#ffd24a';
+    for(const b of bullets){ctx.beginPath();ctx.arc(b.x,b.y,BR,0,Math.PI*2);ctx.fill();}
+    // ship
+    if(ship&&ship.alive&&(invuln<=0||Math.floor(invuln*10)%2===0)){
+      ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);
+      ctx.strokeStyle='#5b8cff';ctx.lineWidth=2;ctx.beginPath();
+      ctx.moveTo(SHIPR,0);ctx.lineTo(-SHIPR*0.8,-SHIPR*0.7);ctx.lineTo(-SHIPR*0.4,0);ctx.lineTo(-SHIPR*0.8,SHIPR*0.7);ctx.closePath();ctx.stroke();
+      ctx.restore();
+    }
+    if(!running){
+      ctx.fillStyle='#fff';ctx.font='bold 30px system-ui';ctx.textAlign='center';
+      ctx.fillText('小行星',W/2,H/2-10);
+      ctx.font='16px system-ui';ctx.fillStyle='#ffd24a';
+      ctx.fillText('点击「开始游戏」',W/2,H/2+24);
+    }
+  }
+}
+function loop(t){
+  if(!running)return;
+  const dt=Math.min(0.05,(t-last)/1000);last=t;
+  update(dt);render();
+  raf=requestAnimationFrame(loop);
+}
+// input
+const pointer={active:false,x:0,y:0};
+function toLocal(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(cv.width/r.width),y:(e.clientY-r.top)*(cv.height/r.height)};}
+cv.addEventListener('pointerdown',e=>{const p=toLocal(e);pointer.active=true;pointer.x=p.x;pointer.y=p.y;});
+cv.addEventListener('pointermove',e=>{if(!pointer.active)return;const p=toLocal(e);pointer.x=p.x;pointer.y=p.y;});
+window.addEventListener('pointerup',()=>{pointer.active=false;});
+window.addEventListener('keydown',e=>{
+  if(e.code==='ArrowLeft')keys.left=true;
+  else if(e.code==='ArrowRight')keys.right=true;
+  else if(e.code==='ArrowUp')keys.up=true;
+  else if(e.code==='Space'){keys.fire=true;e.preventDefault();}
+});
+window.addEventListener('keyup',e=>{
+  if(e.code==='ArrowLeft')keys.left=false;
+  else if(e.code==='ArrowRight')keys.right=false;
+  else if(e.code==='ArrowUp')keys.up=false;
+  else if(e.code==='Space')keys.fire=false;
+});
+startBtn.addEventListener('click',start);
+resetShip();render();
+})();
+</script></body></html>

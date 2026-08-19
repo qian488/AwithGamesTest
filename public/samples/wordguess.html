@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>你画我猜猜词</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px;max-width:min(94vw,480px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#clue{font-size:64px;text-align:center;line-height:1;}
+#cat{font-size:16px;color:#9aa;}
+#blanks{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:40px;}
+#blanks span{width:26px;height:36px;border-bottom:3px solid #5b8cff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;text-transform:uppercase;}
+#input{width:100%;max-width:300px;padding:11px;font-size:20px;border-radius:8px;border:2px solid #3a3a44;background:#15151a;color:#eee;text-align:center;}
+#input:focus{outline:none;border-color:#5b8cff;}
+.row{display:flex;gap:10px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-size:15px;cursor:pointer;}
+#hint{background:#444;}
+#skip{background:#444;}
+#msg{font-size:15px;min-height:22px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🤔 你画我猜猜词</div>
+<div id="hud">得分 <span id="score">0</span>　生命 <span id="lives">❤️❤️❤️</span>　已猜 <span id="guessed">0</span></div>
+<div id="clue">🐱</div>
+<div id="cat">动物</div>
+<div id="blanks"></div>
+<input id="input" autocomplete="off" placeholder="猜单词" />
+<div class="row">
+<button id="submit">提交</button>
+<button id="hint">💡 提示</button>
+<button id="skip">跳过</button>
+</div>
+<div id="msg">根据表情与类别猜出单词</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),guessedEl=document.getElementById('guessed'),
+clueEl=document.getElementById('clue'),catEl=document.getElementById('cat'),blanksEl=document.getElementById('blanks'),
+input=document.getElementById('input'),msg=document.getElementById('msg'),startBtn=document.getElementById('start'),
+submitBtn=document.getElementById('submit'),hintBtn=document.getElementById('hint'),skipBtn=document.getElementById('skip');
+const WORDS=[
+ ["cat","🐱","动物"],["dog","🐶","动物"],["tiger","🐯","动物"],["elephant","🐘","动物"],
+ ["rabbit","🐰","动物"],["lion","🦁","动物"],["bear","🐻","动物"],["panda","🐼","动物"],
+ ["penguin","🐧","动物"],["snake","🐍","动物"],["frog","🐸","动物"],["pig","🐷","动物"],
+ ["cow","🐮","动物"],["deer","🦌","动物"],["duck","🦆","动物"],["mouse","🐭","动物"],
+ ["fish","🐟","动物"],["horse","🐴","动物"],["bee","🐝","动物"],["monkey","🐵","动物"],
+ ["apple","🍎","食物"],["banana","🍌","食物"],["grape","🍇","食物"],["lemon","🍋","食物"],
+ ["orange","🍊","食物"],["egg","🥚","食物"],["milk","🥛","食物"],["cake","🍰","食物"],
+ ["sun","☀️","自然"],["moon","🌙","自然"],["star","⭐","自然"],["fire","🔥","自然"],
+ ["water","💧","自然"],["rain","🌧️","自然"],["snow","❄️","自然"],["wind","🌬️","自然"],
+ ["cloud","☁️","自然"],["mountain","⛰️","自然"],["river","🌊","自然"],["rainbow","🌈","自然"],
+ ["lightning","⚡","自然"],["flower","🌸","植物"],["tree","🌳","植物"],["leaf","🍃","植物"],
+ ["umbrella","☂️","物品"],["book","📖","物品"],["pen","🖊️","物品"],["key","🔑","物品"],
+ ["bell","🔔","物品"],["gift","🎁","物品"],["candle","🕯️","物品"],["clock","⏰","物品"],
+ ["kite","🪁","物品"],["sock","🧦","物品"],["glove","🧤","物品"],["hat","🎩","物品"],
+ ["glasses","👓","物品"],["bike","🚲","物品"],["car","🚗","物品"],["plane","✈️","物品"],
+ ["boat","⛵","物品"],["house","🏠","物品"],["rocket","🚀","物品"],["hammer","🔨","物品"],
+ ["queen","👑","人物"],["prince","🤴","人物"],["baby","👶","人物"],["girl","👧","人物"],["boy","👦","人物"]
+];
+let score=0,lives=3,guessed=0,order=[],pos=0,cur=null,revealed=[],running=false;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function livesStr(){return '❤️'.repeat(lives)+'🖤'.repeat(3-lives);}
+function renderBlanks(){
+  blanksEl.innerHTML='';
+  for(let i=0;i<cur[0].length;i++){
+    const s=document.createElement('span');
+    s.textContent=revealed[i]?cur[0][i]:'';
+    blanksEl.appendChild(s);
+  }
+}
+function nextWord(){
+  if(pos>=order.length){order=shuffle(WORDS.map((_,i)=>i));pos=0;}
+  cur=WORDS[order[pos++]];revealed=cur[0].split('').map(()=>false);
+  clueEl.textContent=cur[1];catEl.textContent=cur[2];
+  renderBlanks();input.value='';input.focus();
+  msg.textContent='类别：'+cur[2]+'　猜猜它是什么单词？';
+}
+function revealOne(){
+  for(let i=0;i<revealed.length;i++){if(!revealed[i]){revealed[i]=true;renderBlanks();return i;}}
+  return -1;
+}
+function submit(){
+  if(!running)return;
+  const val=input.value.trim().toLowerCase();
+  if(!val)return;
+  if(val===cur[0]){
+    guessed++;guessedEl.textContent=guessed;
+    const gain=cur[0].length*5;
+    score+=gain;scoreEl.textContent=score;
+    for(let i=0;i<revealed.length;i++)revealed[i]=true;renderBlanks();
+    msg.textContent='✅ 正确！ +'+gain;
+    const t=setTimeout(()=>{if(running)nextWord();},500);
+  }else{
+    lives--;livesEl.textContent=livesStr();
+    if(lives<=0){end();}
+    else{msg.textContent='❌ 不对，再试试（正确答案：'+cur[0]+'）';const t=setTimeout(()=>{if(running)nextWord();},1200);}
+  }
+}
+function hint(){
+  if(!running)return;
+  const i=revealOne();
+  if(i>=0){score=Math.max(0,score-2);scoreEl.textContent=score;msg.textContent='💡 提示：第 '+(i+1)+' 个字母是「'+cur[0][i].toUpperCase()+'」';}
+}
+function skip(){
+  if(!running)return;
+  lives--;livesEl.textContent=livesStr();
+  msg.textContent='⏭️ 已跳过：'+cur[0];
+  if(lives<=0){end();}else{const t=setTimeout(()=>{if(running)nextWord();},600);}
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;input.disabled=true;
+  msg.textContent='游戏结束！共猜中 '+guessed+' 个，得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';startBtn.style.display='';
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;lives=3;livesEl.textContent=livesStr();guessed=0;guessedEl.textContent=0;
+  order=shuffle(WORDS.map((_,i)=>i));pos=0;running=true;input.disabled=false;
+  startBtn.style.display='none';nextWord();
+});
+submitBtn.addEventListener('click',submit);
+hintBtn.addEventListener('click',hint);
+skipBtn.addEventListener('click',skip);
+input.addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+})();
+</script></body></html>

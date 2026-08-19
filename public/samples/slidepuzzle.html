@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>数字华容道</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(86vw,360px);}
+.tile{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:700;border-radius:10px;background:#3a3a45;cursor:pointer;user-select:none;transition:transform .08s;}
+.tile.empty{background:transparent;cursor:default;}
+.tile:not(.empty):active{transform:scale(.94);}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">数字华容道</div>
+<div id="hud">步数 <span id="moves">0</span>　时间 <span id="time">0</span></div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">把数字按顺序排好（1–8，空格在右下）</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),movesEl=document.getElementById('moves'),timeEl=document.getElementById('time'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const N=3;
+let tiles=[],empty=0,moves=0,secs=0,running=false,clock,els=[];
+function build(){
+  board.innerHTML='';els=[];
+  for(let i=0;i<N*N;i++){
+    const t=document.createElement('div');t.className='tile';
+    t.addEventListener('pointerdown',()=>slide(i));
+    board.appendChild(t);els.push(t);
+  }
+}
+function render(){
+  for(let i=0;i<N*N;i++){
+    const v=tiles[i];
+    if(v===0){els[i].textContent='';els[i].className='tile empty';}
+    else{els[i].textContent=v;els[i].className='tile';}
+  }
+}
+function neighbors(i){
+  const r=Math.floor(i/N),c=i%N,out=[];
+  if(r>0)out.push(i-N);if(r<N-1)out.push(i+N);
+  if(c>0)out.push(i-1);if(c<N-1)out.push(i+1);
+  return out;
+}
+function slide(i){
+  if(!running)return;
+  if(neighbors(i).indexOf(empty)<0)return;
+  tiles[empty]=tiles[i];tiles[i]=0;empty=i;
+  moves++;movesEl.textContent=moves;render();
+  if(solved())win();
+}
+function solved(){
+  for(let i=0;i<N*N-1;i++)if(tiles[i]!==i+1)return false;
+  return tiles[N*N-1]===0;
+}
+function win(){
+  try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}
+  running=false;clearInterval(clock);
+  msg.textContent='🎉 完成！用时 '+secs+' 秒，'+moves+' 步　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+}
+function shuffle(){
+  tiles=[];for(let i=1;i<N*N;i++)tiles.push(i);tiles.push(0);empty=N*N-1;
+  let last=-1;
+  for(let k=0;k<200;k++){
+    const nb=neighbors(empty).filter(n=>n!==last);
+    const pick=nb[Math.floor(Math.random()*nb.length)];
+    tiles[empty]=tiles[pick];tiles[pick]=0;last=empty;empty=pick;
+  }
+  if(solved()){const nb=neighbors(empty);const pick=nb[Math.floor(Math.random()*nb.length)];tiles[empty]=tiles[pick];tiles[pick]=0;empty=pick;}
+}
+startBtn.addEventListener('click',()=>{
+  shuffle();render();
+  moves=0;movesEl.textContent=0;secs=0;timeEl.textContent=0;
+  msg.textContent='滑动数字方块，把空格移到右下角';
+  startBtn.textContent='重新开始';
+  running=true;clearInterval(clock);clock=setInterval(()=>{secs++;timeEl.textContent=secs;},1000);
+});
+build();render();
+})();
+</script></body></html>

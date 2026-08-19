@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>汽车解谜</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 16px;min-height:100%;}
+.title{font-size:20px;font-weight:700;}
+#hud{font-size:15px;color:#cfcfe0;}
+#nav{display:flex;gap:10px;align-items:center;}
+#nav button{background:#3a3a45;color:#eee;border:0;border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer;}
+#name{font-size:15px;font-weight:700;min-width:120px;text-align:center;}
+#board{position:relative;width:min(92vw,400px);aspect-ratio:1/1;background:#15151a;border-radius:10px;touch-action:none;overflow:hidden;}
+.car{position:absolute;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);}
+.car.h{cursor:grab;}.car.v{cursor:grab;}
+.exit{position:absolute;right:-2px;top:0;width:6px;background:#5be07a;border-radius:0 4px 4px 0;}
+button.act{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="title">汽车解谜 (Rush Hour)</div>
+  <div id="nav"><button id="prev">◀</button><div id="name"></div><button id="next">▶</button></div>
+  <div id="board"></div>
+  <button class="act" id="reset">重置本关</button>
+  <div id="msg">拖动汽车移动，让红色车从右侧出口开出</div>
+</div>
+<script>
+(function(){
+  const N=6,board=document.getElementById('board'),msg=document.getElementById('msg'),nameEl=document.getElementById('name');
+  const LEVELS=[
+    {name:'关卡 1 · 简单', cars:[
+      {id:'r',color:'#ff4d4d',r:2,c:1,len:2,dir:'h',red:true,emoji:'🚗'},
+      {id:'v1',color:'#5b8cff',r:0,c:3,len:3,dir:'v',emoji:'🚙'},
+      {id:'h1',color:'#ffd24a',r:4,c:0,len:2,dir:'h',emoji:'🚕'}
+    ]},
+    {name:'关卡 2 · 中等', cars:[
+      {id:'r',color:'#ff4d4d',r:2,c:1,len:2,dir:'h',red:true,emoji:'🚗'},
+      {id:'b1',color:'#5b8cff',r:2,c:3,len:3,dir:'v',emoji:'🚙'},
+      {id:'b2',color:'#c98bff',r:0,c:4,len:2,dir:'v',emoji:'🚐'},
+      {id:'b3',color:'#ff9f43',r:0,c:2,len:2,dir:'h',emoji:'🚕'},
+      {id:'b4',color:'#5be07a',r:4,c:4,len:2,dir:'h',emoji:'🚚'}
+    ]},
+    {name:'关卡 3 · 困难', cars:[
+      {id:'r',color:'#ff4d4d',r:2,c:0,len:2,dir:'h',red:true,emoji:'🚗'},
+      {id:'v1',color:'#5b8cff',r:0,c:2,len:3,dir:'v',emoji:'🚙'},
+      {id:'v2',color:'#c98bff',r:2,c:3,len:3,dir:'v',emoji:'🚐'},
+      {id:'v3',color:'#ff9f43',r:0,c:4,len:3,dir:'v',emoji:'🚚'},
+      {id:'h1',color:'#ffd24a',r:0,c:0,len:2,dir:'h',emoji:'🚕'},
+      {id:'h2',color:'#5be07a',r:5,c:0,len:2,dir:'h',emoji:'🚛'}
+    ]}
+  ];
+  let idx=0,cars=[],elMap={},cell=0,drag=null,won=false;
+  function cellsOf(car){
+    const out=[];
+    for(let i=0;i<car.len;i++){
+      if(car.dir==='h')out.push([car.r,car.c+i]);else out.push([car.r+i,car.c]);
+    }
+    return out;
+  }
+  function occupied(exceptId){
+    const m={};
+    for(const car of cars){
+      if(car.id===exceptId)continue;
+      for(const [r,c] of cellsOf(car))m[r+','+c]=car.id;
+    }
+    return m;
+  }
+  function canPlace(car,nr,nc){
+    if(nr<0||nc<0)return false;
+    if(car.dir==='h'){if(nc+car.len>N)return false;}else{if(nr+car.len>N)return false;}
+    const occ=occupied(car.id);
+    for(const [r,c] of cellsOf({dir:car.dir,r:nr,c:nc,len:car.len}))if(occ[r+','+c])return false;
+    return true;
+  }
+  function load(i){
+    idx=i;won=false;
+    const L=LEVELS[idx];nameEl.textContent=L.name;
+    cars=L.cars.map(c=>Object.assign({},c));
+    board.innerHTML='';
+    elMap={};
+    cell=board.clientWidth/N;
+    for(const car of cars){
+      const el=document.createElement('div');
+      el.className='car '+car.dir;
+      el.style.background=car.color;
+      el.textContent=car.emoji||'';
+      el.addEventListener('pointerdown',e=>startDrag(e,car.id));
+      board.appendChild(el);elMap[car.id]=el;
+      if(car.red){const ex=document.createElement('div');ex.className='exit';ex.style.height=cell+'px';elMap[car.id]._exit=ex;board.appendChild(ex);}
+    }
+    positionAll();
+    msg.textContent='拖动汽车移动，让红色车从右侧出口开出';
+  }
+  function positionAll(){
+    cell=board.clientWidth/N;
+    for(const car of cars){
+      const el=elMap[car.id];
+      el.style.width=(car.dir==='h'?car.len:1)*cell+'px';
+      el.style.height=(car.dir==='v'?car.len:1)*cell+'px';
+      el.style.left=car.c*cell+'px';
+      el.style.top=car.r*cell+'px';
+      if(car.red&&el._exit){el._exit.style.top=car.r*cell+'px';el._exit.style.height=cell+'px';}
+    }
+  }
+  function startDrag(e,id){
+    if(won)return;
+    const car=cars.find(c=>c.id===id);
+    drag={car,startX:e.clientX,startY:e.clientY,origR:car.r,origC:car.c};
+    e.preventDefault();
+  }
+  function moveDrag(e){
+    if(!drag)return;
+    cell=board.clientWidth/N;
+    const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+    let nr=drag.origR,nc=drag.origC;
+    if(drag.car.dir==='h'){
+      nc=drag.origC+Math.round(dx/cell);
+    }else{
+      nr=drag.origR+Math.round(dy/cell);
+    }
+    nr=Math.max(0,Math.min(N-drag.car.len,nr));
+    nc=Math.max(0,Math.min(N-drag.car.len,nc));
+    if(canPlace(drag.car,nr,nc)){
+      drag.car.r=nr;drag.car.c=nc;
+      positionAll();
+      if(drag.car.red&&drag.car.c+drag.car.len===N){
+        won=true;msg.textContent='🎉 红色车成功冲出出口！点击 ▶ 下一关';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}
+      }
+    }
+  }
+  function endDrag(){drag=null;}
+  document.addEventListener('pointermove',moveDrag,{passive:false});
+  document.addEventListener('pointerup',endDrag);
+  window.addEventListener('resize',()=>{if(!won)positionAll();});
+  document.getElementById('prev').addEventListener('click',()=>load((idx+LEVELS.length-1)%LEVELS.length));
+  document.getElementById('next').addEventListener('click',()=>load((idx+1)%LEVELS.length));
+  document.getElementById('reset').addEventListener('click',()=>load(idx));
+  load(0);
+})();
+</script>
+</body>
+</html>

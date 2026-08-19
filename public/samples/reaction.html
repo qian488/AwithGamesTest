@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>反应力测试</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#pad{width:min(90vw,380px);aspect-ratio:1/1;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#c0392b;cursor:pointer;user-select:none;touch-action:manipulation;box-shadow:0 4px 12px rgba(0,0,0,.4);}
+#pad.go{background:#2f9d4f;}
+#pad small{font-size:15px;opacity:.85;text-align:center;padding:0 16px;}
+#big{font-size:30px;font-weight:800;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+#list{font-size:14px;color:#aaa;text-align:center;min-height:20px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f655e, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">反应力测试</div>
+<div id="hud">回合 <span id="round">0</span>/5　平均 <span id="avg">—</span> ms</div>
+<div id="pad"><div id="big">准备好了吗？</div><small id="hint">点击「开始」后，等屏幕变绿再点击</small></div>
+<button id="start">开始</button>
+<div id="list"></div>
+<div id="msg"></div>
+</div>
+<script>
+(function(){
+const pad=document.getElementById('pad'),big=document.getElementById('big'),hint=document.getElementById('hint'),roundEl=document.getElementById('round'),avgEl=document.getElementById('avg'),listEl=document.getElementById('list'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let running=false,phase='idle',startT=0,round=0,times=[],timer=0;
+const TOTAL=5;
+function reset(){round=0;times=[];roundEl.textContent=0;avgEl.textContent='—';listEl.textContent='';msg.textContent='';phase='idle';running=false;pad.classList.remove('go');pad.style.background='#c0392b';big.textContent='准备好了吗？';hint.textContent='点击「开始」后，等屏幕变绿再点击';}
+function nextRound(){
+  round++;roundEl.textContent=round;phase='wait';
+  pad.classList.remove('go');pad.style.background='#c0392b';
+  big.textContent='等待绿色…';hint.textContent='不要提前点击！';
+  const delay=1200+Math.random()*2800;
+  timer=setTimeout(()=>{phase='go';startT=performance.now();pad.classList.add('go');pad.style.background='#2f9d4f';big.textContent='点！';hint.textContent='立刻点击';},delay);
+}
+pad.addEventListener('pointerdown',()=>{
+  if(!running){
+    if(phase==='idle'){startBtn.click();}
+    return;
+  }
+  if(phase==='wait'){clearTimeout(timer);phase='early';pad.classList.remove('go');pad.style.background='#7a1f1f';big.textContent='太早了';hint.textContent='等变绿再点';msg.textContent='本回合无效，稍后重来';setTimeout(()=>{if(running)nextRound();},900);return;}
+  if(phase==='go'){const rt=Math.round(performance.now()-startT);times.push(rt);phase='done';pad.classList.remove('go');pad.style.background='#2c6bbf';big.textContent=rt+' ms';hint.textContent='很好！';listEl.textContent=times.map((t,i)=>'第'+(i+1)+'次 '+t).join('　');
+    if(times.length>=TOTAL)finish();else setTimeout(()=>{if(running)nextRound();},700);
+    return;}
+  if(phase==='early')return;
+});
+function finish(){running=false;phase='done';const sum=times.reduce((a,b)=>a+b,0);const avg=Math.round(sum/times.length);avgEl.textContent=avg;try{window.parent.postMessage({type:'awith-score',score:avg},'*');}catch(e){}msg.textContent='完成！平均反应 '+avg+' ms（共 '+times.length+' 次）';startBtn.textContent='再玩一次';big.textContent='结束';pad.style.background='#c0392b';}
+startBtn.addEventListener('click',()=>{
+  if(running){return;}
+  reset();running=true;startBtn.textContent='游戏中…';msg.textContent='';nextRound();
+});
+reset();
+})();
+</script></body></html>

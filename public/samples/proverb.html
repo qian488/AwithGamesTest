@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>成语接龙</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui;height:100%;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:min(94vw,480px);margin:0 auto;}
+#hud{display:flex;gap:16px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#current{font-size:30px;font-weight:700;letter-spacing:2px;min-height:40px;text-align:center;}
+#req{font-size:15px;color:#9aa;min-height:20px;}
+#chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:400px;}
+.chip{padding:10px 14px;background:#5b8cff;color:#fff;border-radius:8px;font-size:20px;cursor:pointer;user-select:none;}
+.chip:active{transform:scale(.95);}
+.chip.bad{background:#c0392b;}
+.row{display:flex;gap:10px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">成语接龙</div>
+<div id="hud">时间 <span id="time">90</span>　得分 <span id="score">0</span>　命 <span id="lives">3</span></div>
+<div id="current">— — — —</div>
+<div id="req">点开始，接出下一个成语</div>
+<div id="chips"></div>
+<button id="start">开始游戏</button>
+<div id="msg">下一个成语要以高亮字开头</div>
+</div>
+<script>
+(function(){
+const timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives');
+const currentEl=document.getElementById('current'),reqEl=document.getElementById('req'),chipsEl=document.getElementById('chips');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const IDIOMS=["一心一意","意气风发","发愤图强","强词夺理","理直气壮","壮志凌云","云开见日","日积月累","累卵之危","危言耸听","听天由命","命中注定","定国安邦","邦家之光","光明正大","大公无私","私相授受","受宠若惊","惊天动地","地久天长","长年累月","月明星稀","稀奇古怪","怪诞不经","经天纬地","地大物博","博古通今","今非昔比","比翼双飞","飞黄腾达","达官贵人","人山人海","海阔天空","空穴来风","风平浪静","静观其变","变化多端","端本正源","源远流长","长生不老","老当益壮","壮志未酬","酬功给效","人定胜天","天长地久","久负盛名","名落孙山","山清水秀","秀色可餐","餐风饮露","露宿风餐"];
+let running=false,raf=null,lastT=0,timeLeft=0,score=0,lives=3;
+let current="",required="";
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function loop(t){
+  if(!running)return;
+  if(!lastT)lastT=t;
+  const dt=(t-lastT)/1000;lastT=t;
+  timeLeft-=dt;
+  if(timeLeft<=0){timeLeft=0;timeEl.textContent=0;end();return;}
+  timeEl.textContent=Math.ceil(timeLeft);
+  raf=requestAnimationFrame(loop);
+}
+function getCandidates(req){
+  const correct=shuffle(IDIOMS.filter(w=>w[0]===req && w!==current));
+  const wrong=shuffle(IDIOMS.filter(w=>w[0]!==req));
+  let picks=correct.slice(0,Math.min(3,correct.length));
+  let p=0;
+  while(picks.length<4 && p<wrong.length){picks.push(wrong[p++]);}
+  return shuffle(picks);
+}
+function renderChips(){
+  chipsEl.innerHTML='';
+  const picks=getCandidates(required);
+  picks.forEach(w=>{
+    const d=document.createElement('div');d.className='chip';d.textContent=w;
+    d.addEventListener('pointerdown',()=>choose(w,d));
+    chipsEl.appendChild(d);
+  });
+}
+function choose(w,el){
+  if(!running)return;
+  if(w[0]===required){
+    score+=10;scoreEl.textContent=score;
+    current=w;currentEl.textContent=w;
+    required=w[w.length-1];
+    reqEl.textContent='下一个以「'+required+'」开头';
+    msg.textContent='接得好！+10';
+    const cont=IDIOMS.some(x=>x[0]===required && x!==current);
+    if(!cont){win();return;}
+    renderChips();
+  }else{
+    lives--;livesEl.textContent=lives;
+    el.classList.add('bad');msg.textContent='开头不对，扣一命';
+    if(lives<=0){end();}
+  }
+}
+function win(){
+  running=false;cancelAnimationFrame(raf);
+  score+=50;scoreEl.textContent=score;
+  startBtn.textContent='再玩一次';
+  msg.textContent='无敌接龙！奖励 +50，得分 '+score;
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function end(){
+  running=false;cancelAnimationFrame(raf);
+  startBtn.textContent='再玩一次';
+  msg.textContent='游戏结束！得分 '+score+'，点开始再来一局';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;lives=3;scoreEl.textContent=0;livesEl.textContent=3;
+  timeLeft=90;timeEl.textContent=90;msg.textContent='点高亮字开头的成语';
+  current=IDIOMS[Math.floor(Math.random()*IDIOMS.length)];
+  currentEl.textContent=current;
+  required=current[current.length-1];
+  reqEl.textContent='下一个以「'+required+'」开头';
+  running=true;lastT=0;renderChips();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+});
+})();
+</script></body></html>

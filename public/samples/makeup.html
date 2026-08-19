@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>精准上妆</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1a1a1f;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 0;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:360px;height:auto;display:block;margin:0 auto;background:#101015;border-radius:10px;touch-action:none;}
+#start{background:#ff7a59;color:#fff;border:0;border-radius:6px;padding:10px 22px;font-size:16px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;color:#9fe;text-align:center;max-width:360px;}
+</style>
+</head>
+<body><div id="wrap">
+<div id="title">💄 精准上妆</div>
+<div id="hud">分数 <span id="score">0</span>　顾客 <span id="cust">0</span>　时间 <span id="time">90</span></div>
+<canvas id="cv" width="360" height="420"></canvas>
+<button id="start">开始上妆</button>
+<div id="msg">指针靠近目标圈时点击，越准品质越高，完成全部部位</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const scoreEl=document.getElementById('score'),custEl=document.getElementById('cust'),timeEl=document.getElementById('time');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const CX=180,CY=200,R=120,AMP=30;
+const NAMES=['唇','左眼','右眼','左腮','右腮'];
+const STEPS=[
+  {dx:0,dy:0.42},
+  {dx:-0.32,dy:-0.12},
+  {dx:0.32,dy:-0.12},
+  {dx:-0.45,dy:0.28},
+  {dx:0.45,dy:0.28}
+];
+let step=0,phase=0,guide={x:0,y:0},score=0,customers=0,timeLeft=90,running=false,raf=null,last=0;
+function stepPos(i){return {x:CX+STEPS[i].dx*R,y:CY+STEPS[i].dy*R};}
+function updateGuide(){
+  const p=stepPos(step);
+  guide.x=p.x+Math.sin(phase*Math.PI*2)*AMP;
+  guide.y=p.y+Math.cos(phase*Math.PI*2)*AMP*0.7;
+}
+function drawFace(){
+  ctx.fillStyle='#f1c9a5';ctx.beginPath();ctx.arc(CX,CY,R,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#3a2a22';
+  ctx.beginPath();ctx.arc(CX-0.32*R,CY-0.12*R,12,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(CX+0.32*R,CY-0.12*R,12,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#b5654d';ctx.lineWidth=6;ctx.beginPath();ctx.arc(CX,CY+0.42*R,26,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+}
+function render(){
+  ctx.clearRect(0,0,cv.width,cv.height)
+  AWITH_PAINT(ctx,performance.now(),'#3a6f8f','#142a36','#8fd4ff','dots');;
+  drawFace();
+  for(let i=0;i<STEPS.length;i++){
+    const p=stepPos(i);
+    ctx.strokeStyle=i===step?'#ffd24a':'rgba(255,255,255,0.25)';
+    ctx.lineWidth=i===step?3:1.5;ctx.beginPath();ctx.arc(p.x,p.y,i===step?22:14,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.6)';ctx.font='11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(NAMES[i],p.x,p.y- (i===step?34:26));
+  }
+  if(running){
+    ctx.fillStyle='#5b8cff';ctx.beginPath();ctx.arc(guide.x,guide.y,9,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle='#bbb';ctx.font='13px system-ui';ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.fillText('当前部位：'+NAMES[step],cv.width/2,10);
+  scoreEl.textContent=score;custEl.textContent=customers;timeEl.textContent=Math.ceil(timeLeft);
+}
+function apply(){
+  if(!running)return;
+  const p=stepPos(step);
+  const d=Math.hypot(guide.x-p.x,guide.y-p.y);
+  const qual=Math.max(0,1-d/AMP);
+  const gain=Math.round(qual*12);
+  score+=gain;scoreEl.textContent=score;
+  msg.textContent=(qual>0.8?'超精准!':qual>0.5?'不错':'偏了')+' +'+gain;
+  step++;
+  if(step>=STEPS.length){step=0;customers++;custEl.textContent=customers;msg.textContent='完成一位顾客！下一位～';}
+  phase=Math.random();
+  updateGuide();render();
+}
+function loop(t){
+  if(!running)return;
+  if(!last)last=t;const dt=Math.min(0.05,(t-last)/1000);last=t;
+  const sp=Math.max(0.6,1.6-score*0.01);
+  phase+=dt*sp/1.0;
+  updateGuide();
+  timeLeft-=dt;
+  if(timeLeft<=0){timeLeft=0;render();end();return;}
+  render();raf=requestAnimationFrame(loop);
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;if(raf)cancelAnimationFrame(raf);raf=null;
+  msg.textContent='下班啦！服务 '+customers+' 位顾客，得分 '+score+'　点击重新开始';
+  startBtn.textContent='再上妆一次';
+}
+function start(){
+  if(raf)cancelAnimationFrame(raf);
+  score=0;customers=0;timeLeft=90;step=0;phase=0;running=true;last=0;
+  scoreEl.textContent=0;custEl.textContent=0;timeEl.textContent=90;
+  updateGuide();msg.textContent='跟着指针，精准上妆！';startBtn.textContent='上妆中…';
+  render();raf=requestAnimationFrame(loop);
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();apply();});
+startBtn.addEventListener('click',start);
+updateGuide();render();
+})();
+</script></body></html>

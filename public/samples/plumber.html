@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>水管工</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;overflow:hidden;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:20px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+canvas{width:100%;max-width:400px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">🔧 水管工</div>
+<div id="hud">关卡 <span id="level">1</span>　步数 <span id="moves">0</span></div>
+<canvas id="game" width="400" height="400"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">点击水管旋转，把水从左下入口接到右下出口</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+  const canvas=document.getElementById('game');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  const levelEl=document.getElementById('level');
+  const movesEl=document.getElementById('moves');
+  const msg=document.getElementById('msg');
+  const startBtn=document.getElementById('start');
+  const N0=1, N1=7;
+  let N, grid, flowGrid, startRow, endRow, level=1, moves=0, raf=0;
+
+  function rot(m){ return ((m<<1)|(m>>3))&15; }
+  function genPath(startRow,endRow){
+    let c=0,r=startRow; const path=[[c,r]];
+    while(c<N-1 || r!==endRow){
+      const opts=[];
+      if(c<N-1) opts.push('R');
+      if(r>0 && r>endRow) opts.push('U');
+      if(r<N-1 && r<endRow) opts.push('D');
+      let pick;
+      if(r===endRow && c<N-1) pick='R';
+      else pick=opts[(Math.random()*opts.length)|0];
+      if(pick==='R') c++; else if(pick==='U') r--; else r++;
+      path.push([c,r]);
+    }
+    return path;
+  }
+  function dirBit(a,b){ if(b[0]>a[0]) return 2; if(b[0]<a[0]) return 8; if(b[1]>a[1]) return 4; return 1; }
+  function generate(){
+    N=Math.min(5+Math.floor((level-1)/2), N1);
+    startRow=(Math.random()*(N-1)|0)+0; if(startRow<0)startRow=0;
+    endRow=(Math.random()*(N-1)|0)+0;
+    if(startRow>N-1)startRow=N-1; if(endRow>N-1)endRow=N-1;
+    grid=Array.from({length:N},()=>new Array(N).fill(0));
+    const path=genPath(startRow,endRow);
+    const onPath=Array.from({length:N},()=>new Array(N).fill(false));
+    for(let k=0;k<path.length;k++){
+      const cur=path[k]; onPath[cur[0]][cur[1]]=true;
+      let m=0;
+      if(k===0) m|=8; else m|=dirBit(cur,path[k-1]);
+      if(k===path.length-1) m|=2; else m|=dirBit(cur,path[k+1]);
+      grid[cur[0]][cur[1]]=m;
+    }
+    for(let c=0;c<N;c++)for(let r=0;r<N;r++){
+      if(!onPath[c][r]) grid[c][r]= (Math.random()<0.5?10:3);
+    }
+    let tries=0;
+    do{
+      for(let c=0;c<N;c++)for(let r=0;r<N;r++){
+        const n=Math.random()*4|0; for(let i=0;i<n;i++) grid[c][r]=rot(grid[c][r]);
+      }
+      tries++;
+    } while(checkWin() && tries<60);
+  }
+  function checkWin(){
+    flowGrid=Array.from({length:N},()=>new Array(N).fill(false));
+    if(!(grid[0][startRow] & 8)) return false;
+    flowGrid[0][startRow]=true;
+    const q=[[0,startRow]];
+    const dirs=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]];
+    while(q.length){
+      const cur=q.pop(); const c=cur[0], r=cur[1], m=grid[c][r];
+      for(const d of dirs){
+        const dc=d[0], dr=d[1], bit=d[2];
+        if(!(m&bit)) continue;
+        const nc=c+dc, nr=r+dr;
+        if(nc<0||nc>=N||nr<0||nr>=N||flowGrid[nc][nr]) continue;
+        const opp = bit===1?4:bit===4?1:bit===2?8:2;
+        if(grid[nc][nr]&opp){ flowGrid[nc][nr]=true; q.push([nc,nr]); }
+      }
+    }
+    return flowGrid[N-1][endRow] && (grid[N-1][endRow]&2);
+  }
+  function cellAt(e){
+    const rect=canvas.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*(W/rect.width);
+    const y=(e.clientY-rect.top)*(H/rect.height);
+    const cs=W/N;
+    const c=Math.floor(x/cs), r=Math.floor(y/cs);
+    if(c<0||c>=N||r<0||r>=N) return;
+    grid[c][r]=rot(grid[c][r]);
+    moves++; movesEl.textContent=moves;
+    if(checkWin()) win();
+  }
+  function win(){
+  try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}
+    msg.textContent='过关！准备下一关…';
+    level++; levelEl.textContent=level;
+    setTimeout(()=>{ generate(); moves=0; movesEl.textContent=0; msg.textContent='接通水管！'; }, 700);
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H)
+  AWITH_PAINT(ctx,performance.now(),'#b5371b','#3a1208','#ff9b54','blocks');;
+    const cs=W/N;
+    for(let c=0;c<N;c++)for(let r=0;r<N;r++){
+      const x=c*cs, y=r*cs;
+      ctx.fillStyle='#20202a'; ctx.fillRect(x+1,y+1,cs-2,cs-2);
+      const cx=x+cs/2, cy=y+cs/2, m=grid[c][r];
+      const flowing=flowGrid && flowGrid[c][r];
+      ctx.strokeStyle=flowing?'#4cc9f0':'#6a6a75';
+      ctx.lineWidth=cs*0.26; ctx.lineCap='round';
+      const dirs=[[0,-1,1],[1,0,2],[0,1,4],[-1,0,8]];
+      for(const d of dirs){
+        if(!(m&d[2])) continue;
+        ctx.beginPath(); ctx.moveTo(cx,cy);
+        ctx.lineTo(cx+d[0]*cs/2, cy+d[1]*cs/2); ctx.stroke();
+      }
+      ctx.fillStyle=flowing?'#4cc9f0':'#6a6a75';
+      ctx.beginPath(); ctx.arc(cx,cy,cs*0.13,0,Math.PI*2); ctx.fill();
+    }
+    // source + sink markers
+    const scs=W/N;
+    ctx.fillStyle='#ffd24a';
+    ctx.fillRect(0, startRow*scs+scs*0.35, 6, scs*0.3);
+    ctx.fillRect(W-6, endRow*scs+scs*0.35, 6, scs*0.3);
+    ctx.font=(scs*0.4)+'px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('🚰', 12, startRow*scs+scs/2);
+    ctx.fillText('🏁', W-12, endRow*scs+scs/2);
+  }
+  function loop(){ raf=requestAnimationFrame(loop); draw(); }
+  canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); if(raf) cellAt(e); });
+  startBtn.addEventListener('click',()=>{
+    level=1; moves=0; levelEl.textContent=1; movesEl.textContent=0;
+    msg.textContent='接通水管！'; generate();
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
+  });
+})();
+</script></body></html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>骑士征程</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;}
+#hud{display:flex;gap:16px;font-size:17px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:600px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:600px;}
+</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">⚔️ 骑士征程</div>
+<div id="hud">得分 <span id="score">0</span>　生命 <span id="hp">100</span>　连斩 <span id="combo">0</span></div>
+<canvas id="cv" width="600" height="400"></canvas>
+<button id="start">开始游戏</button>
+<div id="msg">空格 / 点击屏幕 挥剑斩敌，别让敌人靠近！</div>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const scoreEl=document.getElementById('score'),hpEl=document.getElementById('hp'),comboEl=document.getElementById('combo'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const W=600,H=400,ground=330,KX=90;
+let running=false,raf=0,lastT=0,enemies=[],score=0,combo=0,hp=100;
+let slashT=0,slashCD=0,spawnT=0,spawnGap=1.1,gameT=0,flash=0;
+function rnd(a,b){return a+Math.random()*(b-a);}
+function spawn(){
+  const big=Math.random()<0.25;
+  enemies.push({x:W+30,y:ground-(big?70:46),w:big?46:34,h:big?70:46,
+    hp:big?3:1,speed:rnd(70,130)+(big?-20:20),big:big,hit:0});
+}
+function doSlash(){
+  if(!running||slashCD>0)return;
+  slashT=0.18;slashCD=0.28;
+  const reach=110,top=ground-90,bot=ground+10;
+  for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];
+    const ex=e.x-e.w/2,ex2=e.x+e.w/2,ey=e.y,eY2=e.y+e.h;
+    if(ex2>KX-10&&ex<KX+reach&&ey<bot&&eY2>top){
+      e.hp--;e.hit=0.15;
+      if(e.hp<=0){score+=e.big?30:10;combo++;comboEl.textContent=combo;enemies.splice(i,1);}
+    }
+  }
+}
+function loop(now){
+  if(!running)return;
+  if(!lastT)lastT=now;
+  let dt=(now-lastT)/1000;lastT=now;if(!isFinite(dt)||dt>0.05)dt=0.016;
+  gameT+=dt;
+  if(slashT>0)slashT-=dt;if(slashCD>0)slashCD-=dt;if(flash>0)flash-=dt;
+  spawnGap=Math.max(0.45,1.1-gameT*0.012);
+  spawnT-=dt;if(spawnT<=0){spawn();spawnT=spawnGap;}
+  for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];
+    e.x-=e.speed*dt;if(e.hit>0)e.hit-=dt;
+    if(e.x-e.w/2<KX+18){
+      hp-=e.big?25:12;hpEl.textContent=Math.max(0,hp);flash=0.2;
+      enemies.splice(i,1);combo=0;comboEl.textContent=0;
+      if(hp<=0){end();return;}
+    }
+  }
+  draw();
+  raf=requestAnimationFrame(loop);
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // sky
+  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#2b2440');sky.addColorStop(1,'#15151a');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  // distant hills
+  ctx.fillStyle='#241f33';ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=60)ctx.lineTo(x,ground-40-30*Math.sin(x*0.01));ctx.lineTo(W,H);ctx.fill();
+  // ground
+  ctx.fillStyle='#3a2f25';ctx.fillRect(0,ground,W,H-ground);
+  ctx.strokeStyle='#5a4a3a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,ground);ctx.lineTo(W,ground);ctx.stroke();
+  // enemies
+  for(const e of enemies){
+    ctx.fillStyle=e.hit>0?'#fff':(e.big?'#9b4dca':'#6b8e23');
+    ctx.fillRect(e.x-e.w/2,e.y,e.w,e.h);
+    ctx.fillStyle='#1a1a1a';ctx.fillRect(e.x-e.w/2+6,e.y+10,6,6);ctx.fillRect(e.x+e.w/2-12,e.y+10,6,6);
+  }
+  // knight
+  ctx.fillStyle=flash>0?'#ff5d5d':'#5b8cff';
+  ctx.fillRect(KX-14,ground-58,28,58);
+  ctx.fillStyle='#cdd6ff';ctx.beginPath();ctx.arc(KX,ground-66,12,0,Math.PI*2);ctx.fill();
+  // sword / slash arc
+  ctx.save();ctx.translate(KX,ground-40);
+  if(slashT>0){const a=(1-slashT/0.18)*Math.PI*1.1;
+    ctx.strokeStyle='rgba(255,255,255,'+(slashT/0.18)+')';ctx.lineWidth=6;
+    ctx.beginPath();ctx.arc(0,0,70,-0.6+a*0.6,-0.6+a*0.6+1.1);ctx.stroke();}
+  else{ctx.strokeStyle='#cfd6e6';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(14,-10);ctx.lineTo(70,-30);ctx.stroke();}
+  ctx.restore();
+}
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  running=false;cancelAnimationFrame(raf);
+  msg.textContent='骑士倒下了！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+}
+startBtn.addEventListener('click',function(){
+  enemies=[];score=0;combo=0;hp=100;gameT=0;spawnT=0.6;slashCD=0;slashT=0;flash=0;
+  scoreEl.textContent=0;comboEl.textContent=0;hpEl.textContent=100;
+  msg.textContent='挥剑斩敌，连斩越多分越高！';startBtn.textContent='游戏中…';
+  running=true;cancelAnimationFrame(raf);lastT=0;loop(performance.now());
+});
+window.addEventListener('keydown',function(e){if(e.code==='Space'){e.preventDefault();doSlash();}});
+cv.addEventListener('pointerdown',function(e){e.preventDefault();doSlash();});
+})();
+</script></body></html>

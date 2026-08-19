@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>涂格游戏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:min(92vw,330px);}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;border-radius:6px;cursor:pointer;background:#2f6db0;color:#fff;user-select:none;transition:background .08s;}
+.cell.painted{background:#15151a;color:#55555f;}
+.cell.bad{outline:2px solid #ff6b6b;outline-offset:-2px;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:330px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">涂格游戏</div>
+<div id="hud">已涂 <span id="painted">0</span> 格</div>
+<div id="grid"></div>
+<div id="msg">点击格子将其涂黑。规则：每行/列里未涂黑的数字不能重复，且涂黑格与未涂黑格各自连通成一片。</div>
+<button id="start">重新开始</button>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),paintedEl=document.getElementById('painted'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const NUM=[
+  [1,2,3,4,5],
+  [2,2,5,5,1],
+  [3,3,5,1,2],
+  [4,4,1,2,3],
+  [5,1,2,3,4]
+];
+const N=5;
+let painted=[];
+function build(){
+  painted=NUM.map(r=>r.map(()=>false));
+  grid.innerHTML='';
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const d=document.createElement('div');d.className='cell';d.textContent=NUM[r][c];
+    d.addEventListener('pointerdown',()=>{painted[r][c]=!painted[r][c];render();});
+    grid.appendChild(d);
+  }
+  render();
+}
+function render(){
+  let p=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const el=grid.children[r*N+c];
+    el.className='cell'+(painted[r][c]?' painted':'');
+    if(painted[r][c])p++;
+    if(!painted[r][c]&&isDup(r,c))el.classList.add('bad');
+  }
+  paintedEl.textContent=p;
+  if(checkWin()){msg.textContent='🎉 完成！所有规则都满足。点击重新开始再玩一局';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}}
+  else msg.textContent='点击格子将其涂黑。规则：每行/列里未涂黑的数字不能重复，且涂黑格与未涂黑格各自连通成一片。';
+}
+function isDup(r,c){
+  const v=NUM[r][c];if(painted[r][c])return false;
+  for(let i=0;i<N;i++)if(i!==c&&!painted[r][i]&&NUM[r][i]===v)return true;
+  for(let i=0;i<N;i++)if(i!==r&&!painted[i][c]&&NUM[i][c]===v)return true;
+  return false;
+}
+function components(mask){
+  const seen=NUM.map(r=>r.map(()=>false));let comps=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(mask[r][c]&&!seen[r][c]){
+      comps++;const st=[[r,c]];seen[r][c]=true;
+      while(st.length){const[y,x]=st.pop();
+        [[y-1,x],[y+1,x],[y,x-1],[y,x+1]].forEach(([ny,nx])=>{
+          if(ny>=0&&ny<N&&nx>=0&&nx<N&&mask[ny][nx]&&!seen[ny][nx]){seen[ny][nx]=true;st.push([ny,nx]);}});
+      }
+    }
+  }
+  return comps;
+}
+function checkWin(){
+  const anyPainted=painted.some(row=>row.some(v=>v));
+  const anyOpen=painted.some(row=>row.some(v=>!v));
+  if(!anyPainted||!anyOpen)return false;
+  // no duplicate unpainted per row/col
+  for(let r=0;r<N;r++){const seen={};for(let c=0;c<N;c++){if(painted[r][c])continue;const v=NUM[r][c];if(seen[v])return false;seen[v]=true;}}
+  for(let c=0;c<N;c++){const seen={};for(let r=0;r<N;r++){if(painted[r][c])continue;const v=NUM[r][c];if(seen[v])return false;seen[v]=true;}}
+  if(components(painted)!==1)return false;
+  const open=painted.map(row=>row.map(v=>!v));
+  if(components(open)!==1)return false;
+  return true;
+}
+startBtn.addEventListener('click',build);
+build();
+})();
+</script></body></html>

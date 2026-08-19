@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>堆雪人</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#man{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:2px;}
+.part{background:radial-gradient(circle at 38% 32%,#ffffff,#cdd6e0);border-radius:50%;opacity:.18;transition:opacity .2s;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+.part.on{opacity:1;}
+#p_head{width:46px;height:46px;position:relative;}
+#p_mid{width:62px;height:62px;}
+#p_base{width:84px;height:84px;}
+#snow{font-size:14px;color:#9ad;}
+#field{position:relative;width:min(90vw,400px);height:300px;background:linear-gradient(#2a3b54,#43596f);border-radius:10px;overflow:hidden;touch-action:none;}
+.flake{position:absolute;top:-20px;font-size:24px;cursor:pointer;user-select:none;line-height:1;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #667872, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">⛄ 堆雪人</div>
+<div id="hud">时间 <span id="time">45</span>　得分 <span id="score">0</span></div>
+<div id="man"><div id="p_head" class="part"></div><div id="p_mid" class="part"></div><div id="p_base" class="part"></div></div>
+<div id="snow">雪量 0 / 8</div>
+<div id="field"></div>
+<button id="start">开始游戏</button>
+<div id="msg">点击飘落的雪花收集雪，堆出完整雪人得分</div>
+</div>
+<script>
+(function(){
+const field=document.getElementById('field');
+const timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const partsEl=[document.getElementById('p_base'),document.getElementById('p_mid'),document.getElementById('p_head')];
+const snowEl=document.getElementById('snow');
+let running=false,score=0,left=45,clock,raf,last,flakes=[],snow=0,part=0,need=[8,6,4],spawnAcc=0;
+function spawnFlake(){
+  const el=document.createElement('div');el.className='flake';el.textContent='❄️';
+  const x=Math.random()*(field.clientWidth-30);
+  el.style.left=x+'px';
+  field.appendChild(el);
+  const f={el:el,x:x,y:-20,vy:0.6+Math.random()*0.8,dead:false};
+  el.addEventListener('pointerdown',()=>collect(f));
+  flakes.push(f);
+}
+function collect(f){
+  if(!running||f.dead)return;
+  f.dead=true;f.el.remove();
+  const i=flakes.indexOf(f);if(i>=0)flakes.splice(i,1);
+  snow++;
+  if(snow>=need[part]){
+    partsEl[part].classList.add('on');
+    part++;snow=0;
+    if(part>=3){
+      score+=100;scoreEl.textContent=score;part=0;
+      need=[need[0]+2,need[1]+1,need[2]+1];
+      partsEl.forEach(p=>p.classList.remove('on'));
+      snowEl.textContent='雪量 0 / '+need[0];
+      msg.textContent='堆好一个雪人！+100';
+    } else {
+      snowEl.textContent='雪量 0 / '+need[part];
+    }
+  } else {
+    snowEl.textContent='雪量 '+snow+' / '+need[part];
+  }
+}
+function update(t){
+  spawnAcc+=t;
+  if(spawnAcc>=14){ spawnAcc=0; spawnFlake(); }
+  const h=field.clientHeight;
+  for(let i=flakes.length-1;i>=0;i--){
+    const f=flakes[i];f.y+=f.vy*t;f.el.style.top=f.y+'px';
+    if(f.y>h){ f.el.remove(); flakes.splice(i,1); }
+  }
+}
+function loop(ts){
+  if(!running)return;
+  if(!last)last=ts;let dt=ts-last;last=ts;if(dt>50)dt=50;const t=dt/16.7;
+  update(t);raf=requestAnimationFrame(loop);
+}
+function tick(){ left--;timeEl.textContent=left; if(left<=0)end(); }
+function end(){
+  running=false;cancelAnimationFrame(raf);clearInterval(clock);
+  flakes.forEach(f=>f.el.remove());flakes=[];
+  msg.textContent='时间到！得分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;left=45;timeEl.textContent=45;part=0;snow=0;need=[8,6,4];spawnAcc=0;
+  partsEl.forEach(p=>p.classList.remove('on'));snowEl.textContent='雪量 0 / '+need[0];
+  msg.textContent='点击飘落的雪花收集雪，堆出雪人！';startBtn.textContent='游戏中…';
+  flakes.forEach(f=>f.el.remove());flakes=[];
+  running=true;last=0;clearInterval(clock);clock=setInterval(tick,1000);cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+});
+})();
+</script></body></html>

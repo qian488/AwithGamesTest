@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>大富翁</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;width:100%;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:10px;font-size:13px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(6,1fr);gap:3px;width:min(94vw,460px);background:#15151a;border-radius:10px;padding:6px;}
+.cell{position:relative;min-height:54px;border-radius:5px;background:#2a2a32;padding:3px;font-size:10px;line-height:1.15;overflow:hidden;}
+.cell .nm{font-weight:700;}
+.cell.cur{outline:2px solid #ffd24a;}
+.cell .owner{position:absolute;left:0;bottom:0;height:5px;width:100%;}
+.markers{position:absolute;top:2px;right:2px;display:flex;gap:2px;}
+.mk{width:10px;height:10px;border-radius:50%;border:1px solid #000;}
+#log{width:min(94vw,460px);height:92px;overflow-y:auto;background:#15151a;border-radius:8px;padding:6px;font-size:12px;line-height:1.5;}
+#buy{display:none;gap:8px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #776f63, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">大富翁</div>
+<div id="hud">红 <span id="r">1500</span>　绿 <span id="g">1500</span>　蓝 <span id="b">1500</span>　第 <span id="rd">1</span> 轮</div>
+<div id="board"></div>
+<div id="buy"><button id="buyYes">买下</button><button id="buyNo">跳过</button></div>
+<div id="log"></div>
+<div id="msg">点击「掷骰子」开始</div>
+<button id="roll">掷骰子</button>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board');
+const logEl=document.getElementById('log');
+const rollBtn=document.getElementById('roll');
+const msg=document.getElementById('msg');
+const buyBox=document.getElementById('buy');
+const MAXROUNDS=30;
+const CELLS=[
+ {name:'起点',type:'go'},{name:'樱花路',type:'prop',price:60,rent:10},
+ {name:'机会',type:'chance'},{name:'枫叶街',type:'prop',price:80,rent:14},
+ {name:'柠檬巷',type:'prop',price:100,rent:18},{name:'监狱',type:'jail'},
+ {name:'海岸道',type:'prop',price:120,rent:22},{name:'机会',type:'chance'},
+ {name:'松林路',type:'prop',price:140,rent:26},{name:'星光街',type:'prop',price:160,rent:30},
+ {name:'免费停车',type:'park'},{name:'碧湖路',type:'prop',price:180,rent:34},
+ {name:'机会',type:'chance'},{name:'雪山路',type:'prop',price:200,rent:38},
+ {name:'枫桥街',type:'prop',price:220,rent:42},{name:'入狱',type:'gotojail'},
+ {name:'金辉路',type:'prop',price:240,rent:46},{name:'青石街',type:'prop',price:260,rent:50},
+ {name:'机会',type:'chance'},{name:'紫荆路',type:'prop',price:280,rent:54}
+];
+const CHANCE=[
+ {text:'银行利息',delta:150},{text:'交税',delta:-100},{text:'中奖',delta:200},
+ {text:'维修费',delta:-120},{text:'分红',delta:100},{text:'罚款',delta:-80},
+ {text:'彩票',delta:180},{text:'医疗',delta:-90}
+];
+const RC=[[0,0],[0,1],[0,2],[0,3],[0,4],[0,5],[1,5],[2,5],[3,5],[4,5],[5,5],[5,4],[5,3],[5,2],[5,1],[5,0],[4,0],[3,0],[2,0],[1,0]];
+let players,cur,phase,round,log,cellEls,pendingBuy;
+function init(){
+ players=[
+  {name:'红',color:'#ff5a5a',cash:1500,pos:0,out:false,human:true},
+  {name:'绿',color:'#4caf50',cash:1500,pos:0,out:false,human:false},
+  {name:'蓝',color:'#5b8cff',cash:1500,pos:0,out:false,human:false}
+ ];
+ CELLS.forEach(function(c){c.owner=null;});
+ cur=0;phase='idle';round=1;log=[];
+ buildBoard();updateHud();logEl.innerHTML='';addLog('游戏开始，红方先手');
+ rollBtn.disabled=false;buyBox.style.display='none';
+ render();
+}
+function buildBoard(){
+ board.innerHTML='';
+ cellEls=[];
+ for(let i=0;i<20;i++){
+  const d=document.createElement('div');d.className='cell';
+  const t=CELLS[i].type;
+  if(t==='prop')d.style.borderTop='4px solid '+ownerColor(i);
+  d.innerHTML='<div class="nm">'+CELLS[i].name+'</div><div class="owner"></div><div class="markers"></div>';
+  if(t==='go'||t==='jail'||t==='gotojail'||t==='park'||t==='chance'){d.style.background='#33333d';}
+  board.appendChild(d);cellEls.push(d);
+ }
+}
+function ownerColor(i){
+ const o=CELLS[i].owner;
+ return o?'#'+players.find(function(p){return p.name===o;}).color.slice(1):'#2a2a32';
+}
+function addLog(s){log.push(s);if(log.length>40)log.shift();logEl.innerHTML=log.slice(-7).map(function(x){return '<div>· '+x+'</div>';}).join('');logEl.scrollTop=logEl.scrollHeight;}
+function updateHud(){
+ document.getElementById('r').textContent=players[0].out?'-':players[0].cash;
+ document.getElementById('g').textContent=players[1].out?'-':players[1].cash;
+ document.getElementById('b').textContent=players[2].out?'-':players[2].cash;
+ document.getElementById('rd').textContent=round;
+}
+function render(){
+ cellEls.forEach(function(el,idx){
+  const owner=el.querySelector('.owner');
+  if(CELLS[idx].type==='prop'&&CELLS[idx].owner)owner.style.background=CELLS[idx].owner==='红'?'#ff5a5a':CELLS[idx].owner==='绿'?'#4caf50':'#5b8cff';
+  else owner.style.background='transparent';
+  el.classList.toggle('cur',players[cur]&&!players[cur].out&&players[cur].pos===idx);
+  const mk=el.querySelector('.markers');mk.innerHTML='';
+ });
+ players.forEach(function(p){if(p.out)return;const m=cellEls[p.pos].querySelector('.markers');const d=document.createElement('div');d.className='mk';d.style.background=p.color;m.appendChild(d);});
+ updateHud();
+}
+function roll(){
+ if(phase!=='idle')return;
+ const p=players[cur];
+ const d1=1+Math.floor(Math.random()*6),d2=1+Math.floor(Math.random()*6),mv=d1+d2;
+ let np=p.pos+mv;
+ if(np>=20){np-=20;if(np!==0){p.cash+=200;addLog(p.name+' 经过起点 +200');}}
+ p.pos=np;
+ addLog(p.name+' 掷出 '+(d1+d2)+' → '+CELLS[np].name);
+ render();resolveLanding(p);
+}
+function resolveLanding(p){
+ const cell=CELLS[p.pos];
+ if(cell.type==='go'){p.cash+=200;addLog(p.name+' 到达起点 +200');}
+ else if(cell.type==='prop'){
+  if(cell.owner===null){
+   if(p.human){pendingBuy=cell;showBuy(cell,p);return;}
+   else{if(p.cash>=cell.price){p.cash-=cell.price;cell.owner=p.name;addLog(p.name+' 买下 '+cell.name+' -'+cell.price);}else addLog(p.name+' 资金不足，放弃 '+cell.name);}
+  }else if(cell.owner!==p.name){
+   const rent=cell.rent;p.cash-=rent;players.find(function(x){return x.name===cell.owner;}).cash+=rent;addLog(p.name+' 付租金给 '+cell.owner+' -'+rent);
+  }else{addLog(p.name+' 在自己的地皮上');}
+ }else if(cell.type==='chance'){
+  const ev=CHANCE[Math.floor(Math.random()*CHANCE.length)];p.cash+=ev.delta;addLog(p.name+' 机会：'+ev.text+' '+(ev.delta>=0?'+':'')+ev.delta);
+ }else if(cell.type==='jail'){addLog(p.name+' 停在监狱');}
+ else if(cell.type==='gotojail'){p.pos=5;addLog(p.name+' 被送进监狱');}
+ else if(cell.type==='park'){addLog(p.name+' 免费停车');}
+ checkBankrupt(p);render();
+ if(phase==='over')return;
+ endTurn();
+}
+function checkBankrupt(p){
+ if(p.cash<0){p.out=true;addLog(p.name+' 破产出局！');CELLS.forEach(function(c){if(c.owner===p.name)c.owner=null;});}
+}
+function showBuy(cell,p){
+ buyBox.style.display='flex';
+ msg.textContent=p.name+' 是否购买 '+cell.name+'（'+cell.price+'）？';
+ rollBtn.disabled=true;
+ document.getElementById('buyYes').textContent='买下('+cell.price+')';
+}
+function buyYes(){
+ const p=players[cur];p.cash-=pendingBuy.price;pendingBuy.owner=p.name;addLog(p.name+' 买下 '+pendingBuy.name+' -'+pendingBuy.price);
+ buyBox.style.display='none';rollBtn.disabled=false;render();endTurn();
+}
+function buyNo(){addLog(players[cur].name+' 放弃购买 '+pendingBuy.name);buyBox.style.display='none';rollBtn.disabled=false;render();endTurn();}
+function endTurn(){
+ const alive=players.filter(function(x){return !x.out;});
+ if(alive.length===1){phase='over';addLog(alive[0].name+' 获胜！');try{window.parent.postMessage({type:'awith-score',score:players[0].cash},'*');}catch(e){}msg.textContent=alive[0].name+' 获胜！';rollBtn.disabled=true;return;}
+ if(round>MAXROUNDS){finishByWorth();return;}
+ nextTurn();
+}
+function nextTurn(){
+ do{cur=(cur+1)%players.length;}while(players[cur].out);
+ if(cur===0)round++;
+ phase='idle';render();
+ if(players[cur].human){rollBtn.disabled=false;msg.textContent='轮到你了，点击「掷骰子」';}
+ else{rollBtn.disabled=true;msg.textContent='轮到 '+players[cur].name+'…';setTimeout(roll,700);}
+}
+function finishByWorth(){
+ phase='over';
+ let best=players[0],bestW=-1;
+ players.forEach(function(p){let w=p.cash;CELLS.forEach(function(c){if(c.owner===p.name)w+=c.price;});if(w>bestW){bestW=w;best=p;}});
+ addLog('回合上限，'+best.name+' 净资产最高获胜！');msg.textContent=best.name+' 净资产最高获胜！';try{window.parent.postMessage({type:'awith-score',score:players[0].cash},'*');}catch(e){}rollBtn.disabled=true;render();
+}
+document.getElementById('buyYes').addEventListener('click',buyYes);
+document.getElementById('buyNo').addEventListener('click',buyNo);
+rollBtn.addEventListener('click',roll);
+init();
+})();
+</script></body></html>

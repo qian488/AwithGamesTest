@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>回文挑战</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#pool{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:min(90vw,360px);}
+.tile{width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;
+  background:#2b2b34;border-radius:8px;color:#ffd24a;}
+#row{display:flex;gap:8px;width:min(90vw,360px);}
+#inp{flex:1;background:#15151a;border:1px solid #3a3a44;color:#eee;border-radius:6px;padding:9px;font-size:16px;text-transform:uppercase;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+#found{font-size:13px;min-height:18px;max-width:min(90vw,360px);text-align:center;color:#9aa0b5;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div id="title">回文挑战</div>
+<div id="hud">时间 <span id="time">60</span>　得分 <span id="score">0</span>　回文 <span id="cnt">0</span></div>
+<div id="pool"></div>
+<div id="row"><input id="inp" placeholder="拼出回文词" autocomplete="off"><button id="go">提交</button></div>
+<div id="found"></div>
+<div id="msg">用下方字母拼出正读反读都一样的回文词（至少 3 个字母）</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const bases=['LEVEL','RADAR','CIVIC','ROTOR','KAYAK','MADAM','REFER','TENET','SOLOS','MINIM','NUN','POP','TOT','WOW','SEES','REPER','ROTOR','MALAM','DEED','PEED'];
+const poolEl=document.getElementById('pool'),inp=document.getElementById('inp'),goBtn=document.getElementById('go'),foundEl=document.getElementById('found'),msg=document.getElementById('msg'),startBtn=document.getElementById('start'),timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),cntEl=document.getElementById('cnt');
+let pool={},poolArr=[],found=new Set(),score=0,left=60,running=false,clock=null;
+function makePool(){const used=[];const n=3+Math.floor(Math.random()*2);for(let i=0;i<n;i++){const w=bases[Math.floor(Math.random()*bases.length)];for(const ch of w)used.push(ch);}while(used.length<13)used.push('AEIOU'[Math.floor(Math.random()*5)]);
+  poolArr=used.sort(()=>Math.random()-0.5);pool={};for(const ch of poolArr)pool[ch]=(pool[ch]||0)+1;}
+function renderPool(){poolEl.innerHTML='';for(const ch of poolArr){const d=document.createElement('div');d.className='tile';d.textContent=ch;poolEl.appendChild(d);}}
+function canUse(word){const tmp={};for(const ch of word){tmp[ch]=(tmp[ch]||0)+1;if(!pool[ch]||tmp[ch]>pool[ch])return false;}return true;}
+function submit(){if(!running)return;const w=inp.value.trim().toUpperCase();inp.value='';if(!w)return;
+  if(w.length<3){msg.textContent='至少 3 个字母';return;}
+  if(w!==w.split('').reverse().join('')){msg.textContent='「'+w+'」不是回文';return;}
+  if(found.has(w)){msg.textContent='「'+w+'」已经提交过';return;}
+  if(!canUse(w)){msg.textContent='「'+w+'」用到的字母超出字母池';return;}
+  found.add(w);score+=w.length*5;scoreEl.textContent=score;cntEl.textContent=found.size;
+  foundEl.textContent=Array.from(found).join('  ');msg.textContent='回文「'+w+'」 +'+ (w.length*5) +' 分';}
+function tick(){left--;timeEl.textContent=left;if(left<=0)end();}
+function end(){running=false;clearInterval(clock);msg.textContent='时间到！共 '+found.size+' 个回文，得分 '+score+'　点击开始再来一局';startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}
+function start(){score=0;scoreEl.textContent=0;left=60;timeEl.textContent=60;found=new Set();foundEl.textContent='';cntEl.textContent=0;running=true;startBtn.textContent='游戏中…';makePool();renderPool();msg.textContent='开始拼回文！';clearInterval(clock);clock=setInterval(tick,1000);}
+startBtn.addEventListener('click',start);goBtn.addEventListener('click',submit);
+inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+})();
+</script></body></html>

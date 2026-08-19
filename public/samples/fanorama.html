@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>扇形牌</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+h1{font-size:20px;font-weight:700}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700}
+#hud span{color:#ffd24a}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.card{width:64px;height:90px;border-radius:8px;background:#f7f5ef;color:#222;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;box-shadow:0 3px 7px rgba(0,0,0,.4);cursor:pointer;user-select:none;transition:transform .15s;}
+.card.red{color:#d23}
+.card.down{background:repeating-linear-gradient(45deg,#4a4a66,#4a4a66 6px,#34344a 6px,#34344a 12px);color:transparent}
+.card.matched{opacity:.25;cursor:default}
+.card.flip{transform:scale(1.06)}
+#log{font-size:14px;min-height:20px;color:#bbb;text-align:center}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:10px 20px;font-size:15px;cursor:pointer}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<h1>🃏 扇形牌（记忆翻牌）</h1>
+<div id="hud">配对 <span id="pairs">0</span>/8　步数 <span id="moves">0</span>　得分 <span id="score">0</span></div>
+<div id="board"></div>
+<div id="log">翻开两张相同花色的牌即可消除，全部消除即获胜</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const pairsEl=document.getElementById('pairs'),movesEl=document.getElementById('moves'),scoreEl=document.getElementById('score');
+const board=document.getElementById('board'),log=document.getElementById('log'),startBtn=document.getElementById('start');
+const VALUES=['A','K','Q','J','10','9','8','7'];
+let cards=[],flipped=[],matched=0,moves=0,lock=false,running=false;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function start(){
+  let vals=[];VALUES.forEach(v=>{vals.push(v);vals.push(v);});
+  shuffle(vals);
+  cards=vals.map((v,i)=>({v:v,red:(i%5===0),up:false,matched:false,idx:i}));
+  flipped=[];matched=0;moves=0;lock=false;running=true;
+  log.textContent='翻开两张相同的牌！';
+  render();
+}
+function render(){
+  board.innerHTML='';
+  cards.forEach((c)=>{
+    const d=document.createElement('div');
+    const cls='card'+(c.up?'':' down')+(c.matched?' matched':'')+(c.up&&flipped.indexOf(c)>=0?' flip':'');
+    const red=c.red?' red':'';
+    d.className=cls+red;
+    d.textContent=c.up?c.v:'?';
+    if(!c.matched&&running)d.addEventListener('click',()=>flip(c));
+    board.appendChild(d);
+  });
+  pairsEl.textContent=matched;movesEl.textContent=moves;
+  scoreEl.textContent=calcScore();
+}
+function calcScore(){return matched<8?0:Math.max(100,1000-moves*25);}
+function flip(c){
+  if(lock||c.up||c.matched)return;
+  c.up=true;flipped.push(c);render();
+  if(flipped.length===2){
+    moves++;lock=true;
+    const a=flipped[0],b=flipped[1];
+    if(a.v===b.v){
+      a.matched=b.matched=true;matched++;flipped=[];lock=false;render();
+      if(matched===8){win();}
+    }else{
+      setTimeout(()=>{a.up=b.up=false;flipped=[];lock=false;render();},750);
+    }
+  }
+}
+function win(){
+  running=false;
+  const sc=calcScore();
+  log.textContent='全部消除！用 '+moves+' 步，得分 '+sc+'　点击开始再来一局';
+  try{window.parent.postMessage({type:'awith-score',score:sc},'*');}catch(e){}
+}
+startBtn.addEventListener('click',start);
+})();
+</script></body></html>

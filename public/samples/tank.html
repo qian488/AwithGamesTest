@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>坦克大战</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#cv{width:100%;max-width:520px;height:auto;display:block;margin:0 auto;background:#15151a;border-radius:10px;touch-action:none;}
+#pad{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px;}
+#pad .row{display:flex;gap:6px;}
+.ctrl{width:54px;height:46px;font-size:18px;background:#3a3a44;color:#eee;border:0;border-radius:8px;cursor:pointer;user-select:none;}
+.ctrl:active{background:#5b8cff;}
+.ctrl.fire{width:174px;background:#e05a5a;}
+button.start{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+</head>
+<body><div id="wrap">
+<div id="title">坦克大战 🚜</div>
+<div id="hud">生命 <span id="lives">3</span>　敌军 <span id="enemies">10</span></div>
+<canvas id="cv"></canvas>
+<div id="pad">
+  <div class="row"><button class="ctrl" data-k="ArrowUp">▲</button></div>
+  <div class="row"><button class="ctrl" data-k="ArrowLeft">◀</button><button class="ctrl" data-k="ArrowDown">▼</button><button class="ctrl" data-k="ArrowRight">▶</button></div>
+  <div class="row"><button class="ctrl fire" data-k=" ">开火</button></div>
+</div>
+<button class="start" id="start">开始游戏</button>
+<div id="msg">方向键/WASD 移动，空格开火，保护基地 🏠</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const canvas=document.getElementById('cv'),ctx=canvas.getContext('2d');
+const COLS=13,ROWS=13,TILE=40,W=COLS*TILE,H=ROWS*TILE;
+canvas.width=W;canvas.height=H;
+const startBtn=document.getElementById('start'),msg=document.getElementById('msg');
+const livesEl=document.getElementById('lives'),enemiesEl=document.getElementById('enemies');
+const DIRS={up:{x:0,y:-1},right:{x:1,y:0},down:{x:0,y:1},left:{x:-1,y:0}};
+const TOTAL_ENEMIES=10,MAX_ALIVE=4,PLAYER_LIVES=3,SPEED=2,BULLET_SPEED=5;
+let map,player,enemies,bullets,keys,killed,lives,baseAlive,respawnTimer,spawnTimer,running,rafId;
+function buildMap(){
+  const m=Array.from({length:ROWS},()=>Array(COLS).fill(0));
+  m[12][6]=3;
+  [[11,5],[11,6],[11,7],[12,5],[12,7]].forEach(([r,c])=>m[r][c]=1);
+  const bricks=[[1,1],[1,2],[2,1],[2,2],[1,10],[1,11],[2,10],[2,11],
+    [4,4],[4,5],[5,4],[5,5],[4,7],[4,8],[5,7],[5,8],
+    [6,2],[6,3],[6,9],[6,10],[7,4],[7,5],[8,4],[8,5],
+    [7,7],[7,8],[8,7],[8,8],[10,2],[10,3],[10,4],[10,8],[10,9],[10,10]];
+  bricks.forEach(([r,c])=>{if(m[r][c]===0)m[r][c]=1;});
+  m[6][6]=2;
+  return m;
+}
+function makeTank(col,row,color,isPlayer){
+  return {x:col*TILE+5,y:row*TILE+5,size:30,dir:'up',color,isPlayer,alive:true,cooldown:0,inv:0,dirTimer:0,fireTimer:0};
+}
+function rectsOverlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+function allTanksExcept(self){const a=[];if(player&&player.alive&&player!==self)a.push(player);enemies.forEach(e=>{if(e.alive&&e!==self)a.push(e);});return a;}
+function tileBlocked(c,r){if(r<0||c<0||r>=ROWS||c>=COLS)return true;const v=map[r][c];return v===1||v===2||v===3;}
+function tryMove(t,dx,dy){
+  const nx=t.x+dx,ny=t.y+dy;
+  if(nx<0||ny<0||nx+t.size>W||ny+t.size>H)return false;
+  const pts=[[nx,ny],[nx+t.size,ny],[nx,ny+t.size],[nx+t.size,ny+t.size]];
+  for(const [px,py] of pts){if(tileBlocked(Math.floor(px/TILE),Math.floor(py/TILE)))return false;}
+  for(const o of allTanksExcept(t)){if(rectsOverlap({x:nx,y:ny,w:t.size,h:t.size},{x:o.x,y:o.y,w:o.size,h:o.size}))return false;}
+  t.x=nx;t.y=ny;return true;
+}
+function fire(t){
+  if(t.cooldown>0)return;
+  t.cooldown=22;
+  const d=DIRS[t.dir],cx=t.x+t.size/2,cy=t.y+t.size/2;
+  bullets.push({x:cx+d.x*(t.size/2+2)-3,y:cy+d.y*(t.size/2+2)-3,w:6,h:6,vx:d.x*BULLET_SPEED,vy:d.y*BULLET_SPEED,owner:t.isPlayer?'player':'enemy',alive:true});
+}
+function updateBullets(){
+  for(const b of bullets){
+    if(!b.alive)continue;
+    b.x+=b.vx;b.y+=b.vy;
+    if(b.x<0||b.y<0||b.x>W||b.y>H){b.alive=false;continue;}
+    const c=Math.floor((b.x+b.w/2)/TILE),r=Math.floor((b.y+b.h/2)/TILE);
+    if(r>=0&&c>=0&&r<ROWS&&c<COLS){
+      const v=map[r][c];
+      if(v===1){map[r][c]=0;b.alive=false;continue;}
+      if(v===2){b.alive=false;continue;}
+      if(v===3){baseAlive=false;b.alive=false;continue;}
+    }
+    if(b.owner==='player'){
+      for(const e of enemies){if(e.alive&&rectsOverlap(b,e)){e.alive=false;killed++;b.alive=false;break;}}
+    }else{
+      if(player.alive&&player.inv<=0&&rectsOverlap(b,player)){player.alive=false;b.alive=false;lives--;if(lives<=0)lose('坦克全部被击毁');else respawnTimer=90;}
+    }
+  }
+  bullets=bullets.filter(b=>b.alive);
+}
+function updatePlayer(){
+  if(!player.alive)return;
+  if(player.cooldown>0)player.cooldown--;
+  if(player.inv>0)player.inv--;
+  const dn=(...n)=>n.some(k=>keys[k]);
+  let dx=0,dy=0;
+  if(dn('ArrowUp','w','W')){dy=-1;player.dir='up';}
+  else if(dn('ArrowDown','s','S')){dy=1;player.dir='down';}
+  else if(dn('ArrowLeft','a','A')){dx=-1;player.dir='left';}
+  else if(dn('ArrowRight','d','D')){dx=1;player.dir='right';}
+  if(dx||dy)tryMove(player,dx*SPEED,dy*SPEED);
+  if(dn(' '))fire(player);
+}
+function updateEnemy(e){
+  if(e.cooldown>0)e.cooldown--;
+  if(e.inv>0)e.inv--;
+  e.dirTimer--;
+  if(e.dirTimer<=0){
+    e.dir=(Math.random()<0.5)?'down':['up','down','left','right'][Math.floor(Math.random()*4)];
+    e.dirTimer=30+Math.random()*60;
+  }
+  const d=DIRS[e.dir];
+  if(!tryMove(e,d.x*SPEED,d.y*SPEED))e.dirTimer=0;
+  e.fireTimer--;
+  if(e.fireTimer<=0){fire(e);e.fireTimer=60+Math.random()*80;}
+}
+function spawnEnemy(){
+  const cols=[2,6,10],c=cols[Math.floor(Math.random()*cols.length)];
+  const box={x:c*TILE+5,y:5,w:30,h:30};
+  for(const o of allTanksExcept(null)){if(o.alive&&rectsOverlap(box,o))return false;}
+  enemies.push(makeTank(c,0,'#e05a5a',false));
+  return true;
+}
+function respawnPlayer(){player=makeTank(4,11,'#5b8cff',true);player.inv=120;}
+function drawTank(t){
+  ctx.save();ctx.translate(t.x+t.size/2,t.y+t.size/2);
+  ctx.rotate({up:0,right:Math.PI/2,down:Math.PI,left:-Math.PI/2}[t.dir]);
+  if(t.inv>0&&Math.floor(t.inv/6)%2===0)ctx.globalAlpha=0.45;
+  ctx.fillStyle=t.color;ctx.fillRect(-t.size/2,-t.size/2,t.size,t.size);
+  ctx.fillStyle='#222';ctx.fillRect(-t.size/2,-t.size/2,5,t.size);ctx.fillRect(t.size/2-5,-t.size/2,5,t.size);
+  ctx.fillStyle='#2a2a2a';ctx.fillRect(-3,-t.size/2-7,6,9);
+  ctx.restore();ctx.globalAlpha=1;
+}
+function render(){
+  ctx.clearRect(0,0,W,H)
+  AWITH_PAINT(ctx,performance.now(),'#7a2230','#2a0a10','#ff7a7a','stars');;
+  ctx.strokeStyle='#22222a';ctx.lineWidth=1;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const v=map[r][c],x=c*TILE,y=r*TILE;
+    if(v===1){ctx.fillStyle='#9b5a3c';ctx.fillRect(x,y,TILE,TILE);ctx.fillStyle='#7a4530';ctx.fillRect(x+1,y+1,TILE/2-2,TILE/2-2);ctx.fillRect(x+TILE/2+1,y+1,TILE/2-2,TILE/2-2);ctx.fillRect(x+1,y+TILE/2+1,TILE/2-2,TILE/2-2);ctx.fillRect(x+TILE/2+1,y+TILE/2+1,TILE/2-2,TILE/2-2);}
+    else if(v===2){ctx.fillStyle='#9aa0a6';ctx.fillRect(x+2,y+2,TILE-4,TILE-4);ctx.fillStyle='#cfd4d8';ctx.fillRect(x+5,y+5,TILE-10,TILE-10);}
+    else if(v===3){ctx.font='30px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🏠',x+TILE/2,y+TILE/2+1);}
+  }
+  for(const b of bullets){ctx.fillStyle=b.owner==='player'?'#ffd24a':'#ff7a7a';ctx.beginPath();ctx.arc(b.x+b.w/2,b.y+b.h/2,3,0,7);ctx.fill();}
+  if(player.alive)drawTank(player);
+  for(const e of enemies)if(e.alive)drawTank(e);
+}
+function updateHud(){livesEl.textContent=lives;enemiesEl.textContent=(TOTAL_ENEMIES-killed);}
+function update(){
+  if(baseAlive===false){lose('基地被摧毁');return;}
+  if(killed>=TOTAL_ENEMIES){win();return;}
+  updatePlayer();
+  for(const e of enemies)if(e.alive)updateEnemy(e);
+  updateBullets();
+  enemies=enemies.filter(e=>e.alive);
+  if(!player.alive&&lives>0){respawnTimer--;if(respawnTimer<=0)respawnPlayer();}
+  spawnTimer--;
+  if(enemies.length<MAX_ALIVE&&(killed+enemies.length)<TOTAL_ENEMIES&&spawnTimer<=0){
+    if(spawnEnemy())spawnTimer=120;else spawnTimer=20;
+  }
+}
+function loop(){if(!running)return;update();if(!running)return;render();updateHud();rafId=requestAnimationFrame(loop);}
+function lose(reason){running=false;cancelAnimationFrame(rafId);msg.textContent=reason+'！点击开始重来';startBtn.textContent='再玩一次';try{window.parent.postMessage({type:'awith-score',score:killed},'*');}catch(e){}}
+function win(){running=false;cancelAnimationFrame(rafId);msg.textContent='胜利！消灭了所有敌方坦克 🎉';startBtn.textContent='再玩一次';try{window.parent.postMessage({type:'awith-score',score:killed},'*');}catch(e){}}
+startBtn.addEventListener('click',()=>{
+  map=buildMap();player=makeTank(4,11,'#5b8cff',true);player.inv=120;
+  enemies=[];bullets=[];killed=0;lives=PLAYER_LIVES;baseAlive=true;respawnTimer=0;spawnTimer=60;keys={};
+  running=true;msg.textContent='保护基地 🏠，消灭所有敌人！';cancelAnimationFrame(rafId);loop();
+});
+window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' ')e.preventDefault();});
+window.addEventListener('keyup',e=>{keys[e.key]=false;});
+document.querySelectorAll('.ctrl').forEach(btn=>{
+  const k=btn.getAttribute('data-k');
+  const set=v=>{keys[k]=v;};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();set(true);});
+  btn.addEventListener('pointerup',()=>set(false));
+  btn.addEventListener('pointerleave',()=>set(false));
+  btn.addEventListener('pointercancel',()=>set(false));
+});
+})();
+</script></body></html>

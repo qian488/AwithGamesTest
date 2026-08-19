@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>西部枪手</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;max-width:min(94vw,480px);}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#stage{width:100%;height:180px;background:#15151a;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800;letter-spacing:2px;text-align:center;user-select:none;padding:8px;}
+#stage.wait{color:#9aa;}
+#stage.draw{color:#ff5b5b;animation:flash .25s linear 2;}
+#stage.hit{color:#7CFC00;}
+@keyframes flash{0%,100%{opacity:1;}50%{opacity:.4;}}
+#sub{font-size:14px;min-height:18px;text-align:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f655e, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🤠 西部枪手</div>
+<div id="hud">回合 <span id="round">0</span>/5　得分 <span id="score">0</span></div>
+<div id="stage" class="wait">准备决斗</div>
+<button id="fire">开火</button>
+<div id="sub">等屏幕变红喊「开枪！」后立刻点击 — 反应越快得分越高</div>
+</div>
+<script>
+(function(){
+const stage=document.getElementById('stage'),roundEl=document.getElementById('round'),scoreEl=document.getElementById('score'),
+      fireBtn=document.getElementById('fire'),sub=document.getElementById('sub');
+const TOTAL=5;
+let round=0,score=0,running=false,phase='idle',signalT=0,waitTimer=null,drawTimer=null;
+function start(){
+  round=0;score=0;scoreEl.textContent=0;running=true;nextRound();
+}
+function nextRound(){
+  if(round>=TOTAL){finish();return;}
+  round++;roundEl.textContent=round;phase='wait';
+  stage.className='wait';stage.textContent='稳住…';fireBtn.textContent='开火';
+  sub.textContent='不要抢跑！等待红色信号';
+  const wait=1000+Math.random()*2800;
+  waitTimer=setTimeout(signal,wait);
+}
+function signal(){
+  if(!running)return;
+  phase='draw';signalT=performance.now();
+  stage.className='draw';stage.textContent='开枪！';
+  sub.textContent='快开火！';
+  drawTimer=setTimeout(()=>{
+    if(!running||phase!=='draw')return;
+    phase='miss';stage.className='wait';stage.textContent='太慢 0';sub.textContent='错过了机会';
+    setTimeout(nextRound,900);
+  },2000);
+}
+function fire(){
+  if(!running)return;
+  if(phase==='wait'){
+    clearTimeout(waitTimer);score=Math.max(0,score-50);scoreEl.textContent=score;
+    phase='penalty';stage.className='wait';stage.textContent='抢跑 -50';sub.textContent='太早了！下一回合';
+    setTimeout(nextRound,900);return;
+  }
+  if(phase==='draw'){
+    clearTimeout(drawTimer);
+    const rt=Math.round(performance.now()-signalT);
+    let pts=Math.max(0,700-rt);
+    score+=pts;scoreEl.textContent=score;
+    phase='hit';stage.className='hit';stage.textContent='命中 '+rt+'ms +'+pts;sub.textContent='漂亮！';
+    setTimeout(nextRound,900);return;
+  }
+}
+function finish(){
+  running=false;phase='idle';
+  stage.className='hit';stage.textContent='决斗结束';
+  fireBtn.textContent='再来一局';
+  sub.textContent='总得分 '+score+'　点击开始再来一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+fireBtn.addEventListener('click',()=>{ if(running) fire(); else start(); });
+})();
+</script></body></html>

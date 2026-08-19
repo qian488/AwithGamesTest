@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>幽灵猎手</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(86vw,360px);}
+.hole{position:relative;aspect-ratio:1/1;background:radial-gradient(circle at 50% 38%,#2b2b3e,#16161f);border-radius:12px;overflow:hidden;cursor:pointer;box-shadow:inset 0 -8px 12px rgba(0,0,0,.5);}
+.ghost{position:absolute;left:50%;bottom:-80%;transform:translateX(-50%);width:70%;height:80%;font-size:44px;display:flex;align-items:center;justify-content:center;transition:bottom .1s ease-out;}
+.ghost.show{bottom:10%;}
+.ghost.gone{opacity:.2;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #756064, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div style="font-size:20px;font-weight:700">👻 幽灵猎手</div>
+<div id="hud">时间 <span id="time">30</span>　得分 <span id="score">0</span>　生命 <span id="lives">3</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">成对的幽灵 👻 要在消失前双双点掉！别碰骷髅 💀。</div>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let holes=[],ghosts=[],left=30,score=0,lives=3,running=false,clock,pairTimer;
+let pair=[],tapped={},decoy=-1;
+for(let i=0;i<9;i++){
+  const h=document.createElement('div');h.className='hole';
+  const g=document.createElement('div');g.className='ghost';h.appendChild(g);
+  h.addEventListener('pointerdown',()=>hit(i));
+  grid.appendChild(h);holes.push(h);ghosts.push(g);
+}
+function pickFree(n){
+  const used=new Set(pair.concat([decoy]));
+  const avail=[];for(let k=0;k<9;k++)if(!used.has(k))avail.push(k);
+  for(let i=avail.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=avail[i];avail[i]=avail[j];avail[j]=t;}
+  return avail.slice(0,n);
+}
+function showGhost(i,face){const g=ghosts[i];g.textContent=face;g.classList.remove('gone');g.classList.add('show');}
+function hideGhost(i){ghosts[i].classList.remove('show');ghosts[i].classList.remove('gone');}
+function spawnPair(){
+  const pick=pickFree(2);
+  if(pick.length<2)return;
+  const a=pick[0],b=pick[1];
+  pair=[a,b];tapped={};
+  showGhost(a,'👻');showGhost(b,'👻');
+  if(Math.random()<0.5){const d=pickFree(1)[0];if(d!==undefined){decoy=d;showGhost(d,'💀');}}
+  clearTimeout(pairTimer);
+  pairTimer=setTimeout(()=>{
+    if(!running)return;
+    const missed=pair.some(i=>!tapped[i]);
+    pair.forEach(i=>hideGhost(i));pair=[];tapped={};
+    if(missed){lives--;livesEl.textContent=lives;msg.textContent='幽灵逃走了！扣血';if(lives<=0){end();return;}}
+    if(running)spawnPair();
+  },1600);
+}
+function hit(i){
+  if(!running)return;
+  if(i===decoy){score=Math.max(0,score-2);scoreEl.textContent=score;hideGhost(i);decoy=-1;msg.textContent='碰到骷髅 -2';return;}
+  if(pair.indexOf(i)>=0&&!tapped[i]){
+    tapped[i]=true;ghosts[i].classList.add('gone');
+    if(pair.every(k=>tapped[k])){
+      score+=2;scoreEl.textContent=score;msg.textContent='成对净化 +2';
+      pair.forEach(k=>hideGhost(k));pair=[];tapped={};
+      clearTimeout(pairTimer);
+      if(running)setTimeout(spawnPair,300);
+    }
+  }
+}
+function tick(){left--;timeEl.textContent=left;if(left<=0)end();}
+function end(){
+  running=false;clearInterval(clock);clearTimeout(pairTimer);
+  pair=[];decoy=-1;tapped={};
+  holes.forEach((h,i)=>hideGhost(i));
+  msg.textContent='时间到！得分 '+score;
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;lives=3;livesEl.textContent=3;left=30;timeEl.textContent=30;
+  msg.textContent='成对点掉幽灵！';startBtn.textContent='游戏中…';running=true;
+  pair=[];tapped={};decoy=-1;
+  spawnPair();
+  clearInterval(clock);clock=setInterval(tick,1000);
+});
+})();
+</script>
+</body>
+</html>

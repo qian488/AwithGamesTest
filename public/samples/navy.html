@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>海战棋</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;height:100%;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+#hud{display:flex;gap:14px;font-size:15px;font-weight:700;}
+#hud span{color:#ffd24a;}
+.boards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+.board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(44vw,200px);}
+.bcell{aspect-ratio:1/1;border-radius:4px;background:#1c2530;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;cursor:pointer;user-select:none;}
+.bcell.water{background:#16202c;}
+.bcell.ship{background:#3a4a5a;}
+.bcell.miss{background:#26323f;color:#7fb0d0;}
+.bcell.hit{background:#7a2a2a;color:#ffd0d0;}
+.bcell.sunk{background:#a33;color:#fff;}
+.bcell.fog{cursor:pointer;}
+.bcell.fog:hover{outline:2px solid #ffd24a;}
+.btitle{font-size:13px;text-align:center;color:#aaa;margin-bottom:2px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;max-width:420px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #607585, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">海战棋 ⚓</div>
+<div id="hud">敌舰沉没 <span id="sunk">0</span>/3　我舰存活 <span id="alive">3</span>/3　射击 <span id="shots">0</span></div>
+<div class="boards">
+<div><div class="btitle">敌方海域（点击轰炸）</div><div id="enemy" class="board"></div></div>
+<div><div class="btitle">我方舰队</div><div id="player" class="board"></div></div>
+</div>
+<button id="start">开始游戏</button>
+<div id="msg">点击敌方海域格子轰炸，击沉全部 3 艘敌舰即获胜</div>
+</div>
+<script>
+(function(){
+const SIZE=8,LEN=[3,2,2];
+const enemyEl=document.getElementById('enemy'),playerEl=document.getElementById('player');
+const sunkEl=document.getElementById('sunk'),aliveEl=document.getElementById('alive'),shotsEl=document.getElementById('shots');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let state='idle'; // idle, play, over
+let enemyShips,playerShips,enemyOcc,playerOcc,enemyTried,playerTried,enemyHit,playerHit;
+let shipsSunkPlayer,shots;
+function idx(r,c){return r*SIZE+c;}
+function placeFleet(){
+  const occ=new Array(SIZE*SIZE).fill(false);
+  const ships=[];
+  for(const L of LEN){
+    let placed=false,tries=0;
+    while(!placed&&tries<200){
+      tries++;
+      const horiz=Math.random()<0.5;
+      const r=Math.floor(Math.random()*SIZE),c=Math.floor(Math.random()*SIZE);
+      const cells=[];let ok=true;
+      for(let k=0;k<L;k++){ const rr=horiz?r:r+k, cc=horiz?c+k:c;
+        if(rr>=SIZE||cc>=SIZE||occ[idx(rr,cc)]){ok=false;break;}
+        cells.push(idx(rr,cc)); }
+      if(ok){ cells.forEach(i=>occ[i]=true);ships.push(cells);placed=true; }
+    }
+  }
+  return {occ,ships};
+}
+function buildBoard(el,cls){
+  el.innerHTML='';
+  const cells=[];
+  for(let i=0;i<SIZE*SIZE;i++){
+    const d=document.createElement('div');d.className='bcell '+cls;
+    el.appendChild(d);cells.push(d);
+  }
+  return cells;
+}
+let enemyCells,playerCells;
+function start(){
+  enemyCells=buildBoard(enemyEl,'fog');
+  playerCells=buildBoard(playerEl,'water');
+  const e=placeFleet(),p=placeFleet();
+  enemyOcc=e.occ;enemyShips=e.ships;
+  playerOcc=p.occ;playerShips=p.ships;
+  enemyTried=new Array(SIZE*SIZE).fill(false);
+  playerTried=new Array(SIZE*SIZE).fill(false);
+  enemyHit=new Array(SIZE*SIZE).fill(false);
+  playerHit=new Array(SIZE*SIZE).fill(false);
+  shipsSunkPlayer=0;shots=0;
+  // show player ships
+  playerShips.forEach(s=>s.forEach(i=>playerCells[i].classList.add('ship')));
+  state='play';startBtn.textContent='重新开始';startBtn.disabled=false;
+  msg.textContent='点击敌方海域格子轰炸！';
+  updateHud();
+}
+function updateHud(){
+  let sunk=0;enemyShips.forEach(s=>{ if(s.every(i=>enemyHit[i]))sunk++; });
+  let alive=0;playerShips.forEach(s=>{ if(!s.every(i=>playerHit[i]))alive++; });
+  sunkEl.textContent=sunk;aliveEl.textContent=alive;shotsEl.textContent=shots;
+  return {sunk,alive};
+}
+function playerAttack(i){
+  if(state!=='play'||enemyTried[i])return;
+  enemyTried[i]=true;shots++;shotsEl.textContent=shots;
+  if(enemyOcc[i]){ enemyHit[i]=true;enemyCells[i].classList.add('hit');enemyCells[i].textContent='✖';
+    checkSunkPlayer();
+  }else{ enemyCells[i].classList.add('miss');enemyCells[i].textContent='·'; }
+  const s=updateHud();
+  if(s.sunk>=3){ win(); return; }
+  aiAttack();
+  const s2=updateHud();
+  if(s2.alive<=0){ lose(); return; }
+}
+function checkSunkPlayer(){
+  enemyShips.forEach((s,si)=>{
+    if(s.every(i=>enemyHit[i])){
+      s.forEach(i=>{enemyCells[i].classList.remove('hit');enemyCells[i].classList.add('sunk');enemyCells[i].textContent='✖';});
+    }
+  });
+}
+function aiAttack(){
+  const free=[];
+  for(let i=0;i<SIZE*SIZE;i++) if(!playerTried[i]) free.push(i);
+  if(!free.length)return;
+  const i=free[Math.floor(Math.random()*free.length)];
+  playerTried[i]=true;
+  if(playerOcc[i]){ playerHit[i]=true;playerCells[i].classList.add('hit');playerCells[i].textContent='✖';
+    playerShips.forEach(s=>{ if(s.every(j=>playerHit[j])){ s.forEach(j=>{playerCells[j].classList.remove('hit');playerCells[j].classList.add('sunk');}); } });
+  }else{ playerCells[i].classList.add('miss');playerCells[i].textContent='·'; }
+}
+function remainingPlayerHealth(){
+  let h=0;playerShips.forEach(s=>s.forEach(i=>{ if(!playerHit[i])h++; }));
+  return h;
+}
+function win(){
+  state='over';
+  const score=Math.max(0,300+remainingPlayerHealth()*10-shots*2);
+  msg.textContent='全歼敌舰队！射击 '+shots+' 次　得分 '+score;
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+function lose(){
+  state='over';
+  const sc=0;
+  msg.textContent='我方舰队全军覆没…　得分 0';
+  try{window.parent.postMessage({type:'awith-score',score:sc},'*');}catch(e){}
+}
+enemyEl.addEventListener('pointerdown',e=>{
+  const t=e.target;const i=enemyCells.indexOf(t);
+  if(i>=0)playerAttack(i);
+});
+startBtn.addEventListener('click',start);
+// initial empty boards
+enemyCells=buildBoard(enemyEl,'fog');
+playerCells=buildBoard(playerEl,'water');
+})();
+</script></body></html>

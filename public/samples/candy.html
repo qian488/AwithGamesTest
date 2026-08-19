@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>糖果消消</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:min(90vw,350px);background:#15151a;padding:6px;border-radius:10px;}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:26px;background:#22222a;border-radius:7px;cursor:pointer;user-select:none;transition:transform .08s,background .08s;}
+.cell.sel{background:#3a5a8a;transform:scale(1.06);}
+.cell.clear{animation:clr .18s ease;}
+@keyframes clr{0%{transform:scale(1);}50%{transform:scale(1.25);opacity:.2;}100%{transform:scale(.2);opacity:0;}}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #816672, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">🍬 糖果消消</div>
+<div id="hud">得分 <span id="score">0</span>　步数 <span id="moves">20</span></div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">交换相邻糖果，连成三个以上即可消除</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),scoreEl=document.getElementById('score'),movesEl=document.getElementById('moves'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const W=7,H=7,EMJ=['🔴','🟡','🟢','🔵','🟣'];
+let grid=[],cells=[],score=0,moves=20,sel=null,busy=false,running=false;
+for(let i=0;i<W*H;i++){
+  const c=document.createElement('div');c.className='cell';
+  c.addEventListener('pointerdown',()=>pick(i));
+  board.appendChild(c);cells.push(c);
+}
+function idx(r,c){return r*W+c;}
+function build(){
+  grid=[];
+  for(let r=0;r<H;r++){
+    const row=[];
+    for(let c=0;c<W;c++){
+      let t;
+      do{t=Math.floor(Math.random()*EMJ.length);}
+      while((c>=2&&row[c-1]===t&&row[c-2]===t)||(r>=2&&grid[r-1][c]===t&&grid[r-2][c]===t));
+      row.push(t);
+    }
+    grid.push(row);
+  }
+}
+function render(){
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
+    const e=cells[idx(r,c)];e.textContent=EMJ[grid[r][c]];e.classList.remove('sel');
+  }
+}
+function adjacent(a,b){
+  const r1=Math.floor(a/W),c1=a%W,r2=Math.floor(b/W),c2=b%W;
+  return Math.abs(r1-r2)+Math.abs(c1-c2)===1;
+}
+function findMatches(){
+  const mark=new Set();
+  for(let r=0;r<H;r++){
+    let run=1;
+    for(let c=1;c<=W;c++){
+      if(c<W&&grid[r][c]===grid[r][c-1])run++;
+      else{ if(run>=3)for(let k=c-run;k<c;k++)mark.add(idx(r,k)); run=1; }
+    }
+  }
+  for(let c=0;c<W;c++){
+    let run=1;
+    for(let r=1;r<=H;r++){
+      if(r<H&&grid[r][c]===grid[r-1][c])run++;
+      else{ if(run>=3)for(let k=r-run;k<r;k++)mark.add(idx(k,c)); run=1; }
+    }
+  }
+  return mark;
+}
+function clearMarked(mark){
+  mark.forEach(i=>{cells[i].classList.add('clear');});
+  score+=mark.size*10;scoreEl.textContent=score;
+  setTimeout(()=>{
+    mark.forEach(i=>{const r=Math.floor(i/W),c=i%W;grid[r][c]=-1;cells[i].classList.remove('clear');});
+    drop();
+  },190);
+}
+function drop(){
+  for(let c=0;c<W;c++){
+    let ptr=H-1;
+    for(let r=H-1;r>=0;r--){
+      if(grid[r][c]!==-1){grid[ptr][c]=grid[r][c];if(ptr!==r)grid[r][c]=-1;ptr--;}
+    }
+    for(let r=ptr;r>=0;r--)grid[r][c]=Math.floor(Math.random()*EMJ.length);
+  }
+  render();
+  setTimeout(()=>{
+    const m=findMatches();
+    if(m.size>0)clearMarked(m);
+    else{ busy=false; checkEnd(); }
+  },120);
+}
+function pick(i){
+  if(!running||busy)return;
+  if(sel===null){sel=i;cells[i].classList.add('sel');return;}
+  if(sel===i){sel=null;cells[i].classList.remove('sel');return;}
+  if(adjacent(sel,i)){
+    const a=sel,b=i;sel=null;cells[a].classList.remove('sel');
+    const ra=Math.floor(a/W),ca=a%W,rb=Math.floor(b/W),cb=b%W;
+    const tmp=grid[ra][ca];grid[ra][ca]=grid[rb][cb];grid[rb][cb]=tmp;
+    render();
+    const m=findMatches();
+    if(m.size>0){
+      busy=true;moves--;movesEl.textContent=moves;clearMarked(m);
+    }else{
+      const t2=grid[ra][ca];grid[ra][ca]=grid[rb][cb];grid[rb][cb]=t2;render();
+    }
+  }else{
+    sel=null;cells.forEach(e=>e.classList.remove('sel'));cells[i].classList.add('sel');sel=i;
+  }
+}
+function checkEnd(){
+  if(moves<=0&&!busy){
+    running=false;
+    msg.textContent='步数用完！得分 '+score+'　点击开始再来一局';
+    startBtn.textContent='再玩一次';
+    try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  }
+}
+startBtn.addEventListener('click',()=>{
+  score=0;moves=20;sel=null;busy=false;running=true;
+  scoreEl.textContent=0;movesEl.textContent=20;
+  build();render();
+  msg.textContent='交换相邻糖果，连成三消！';startBtn.textContent='游戏中…';
+});
+})();
+</script></body></html>

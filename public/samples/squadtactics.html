@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>小队战术</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:14px;font-size:15px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;width:min(92vw,420px);}
+.cell{aspect-ratio:1/1;background:#23232b;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;user-select:none;position:relative;}
+.cell.zone{background:#1c2630;}
+.cell.play{cursor:pointer;}
+.cell.play:hover{background:#2a3542;}
+.unit{width:78%;height:78%;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.unit.p{background:#3a7bd5;}
+.unit.e{background:#d5483a;}
+.hp{position:absolute;bottom:2px;font-size:9px;color:#fff;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:not-allowed;}
+#row{display:flex;gap:10px;}
+#msg{font-size:14px;min-height:20px;text-align:center;max-width:94vw;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #756064, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">小队战术</div>
+<div id="hud">我方 <span id="mine">3</span>　敌方 <span id="foe">3</span>　回合 <span id="round">0</span></div>
+<div id="grid"></div>
+<div id="row"><button id="start">开始布阵</button><button id="fight" disabled>开战</button></div>
+<div id="msg">在下方蓝色区域点击布置 3 个战斗单位</div>
+</div>
+<script>
+(function(){
+  const COLS=9, ROWS=7, MAXU=3, HP=12, ATK=4;
+  const gridEl=document.getElementById('grid');
+  const mineEl=document.getElementById('mine'),foeEl=document.getElementById('foe'),roundEl=document.getElementById('round');
+  const msg=document.getElementById('msg'),startBtn=document.getElementById('start'),fightBtn=document.getElementById('fight');
+  let cells=[],units=[],phase='idle',sim=null,rounds=0,kills=0;
+
+  function build(){
+    cells=[];gridEl.innerHTML='';
+    for(let y=0;y<ROWS;y++){
+      for(let x=0;x<COLS;x++){
+        const d=document.createElement('div');
+        d.className='cell'+(y>=4?' zone play':(y<=2?' zone':''));
+        gridEl.appendChild(d);cells.push(d);
+      }
+    }
+  }
+  function idx(x,y){return y*COLS+x;}
+  function render(){
+    for(let i=0;i<cells.length;i++)cells[i].innerHTML='';
+    units.forEach(function(u){
+      if(!u.alive)return;
+      const c=cells[idx(u.x,u.y)];
+      const d=document.createElement('div');d.className='unit '+(u.side===1?'p':'e');
+      d.textContent=u.side===1?'🪖':'👹';
+      const hp=document.createElement('div');hp.className='hp';hp.textContent=u.hp;
+      c.appendChild(d);c.appendChild(hp);
+    });
+    const p=units.filter(u=>u.alive&&u.side===1).length;
+    const e=units.filter(u=>u.alive&&u.side===2).length;
+    mineEl.textContent=p;foeEl.textContent=e;roundEl.textContent=rounds;
+  }
+  function place(x,y){
+    if(phase!=='place')return;
+    if(y<4)return;
+    const exist=units.find(u=>u.x===x&&u.y===y);
+    if(exist){units=units.filter(u=>u!==exist);}
+    else if(units.filter(u=>u.side===1).length<MAXU){
+      units.push({side:1,x:x,y:y,hp:HP,alive:true});
+    }
+    render();
+    fightBtn.disabled=units.filter(u=>u.side===1).length<MAXU;
+    msg.textContent='已布置 '+units.filter(u=>u.side===1).length+' / '+MAXU+' 个单位';
+  }
+  function aiPlace(){
+    units=units.filter(u=>u.side===1);
+    let placed=0,tries=0;
+    while(placed<MAXU && tries<200){
+      tries++;
+      const x=Math.floor(Math.random()*COLS), y=Math.floor(Math.random()*3);
+      if(!units.some(u=>u.x===x&&u.y===y)){units.push({side:2,x:x,y:y,hp:HP,alive:true});placed++;}
+    }
+  }
+  function tryMove(u,dx,dy){
+    const nx=u.x+dx, ny=u.y+dy;
+    if(nx<0||nx>=COLS||ny<0||ny>=ROWS)return false;
+    if(units.some(o=>o.alive&&o.x===nx&&o.y===ny))return false;
+    u.x=nx;u.y=ny;return true;
+  }
+  function round(){
+    rounds++;
+    const order=units.filter(u=>u.alive);
+    for(const u of order){
+      if(!u.alive)continue;
+      const enemies=units.filter(e=>e.alive&&e.side!==u.side);
+      if(!enemies.length)break;
+      let tgt=enemies[0],best=1e9;
+      enemies.forEach(function(e){const d=Math.abs(e.x-u.x)+Math.abs(e.y-u.y);if(d<best){best=d;tgt=e;}});
+      if(best===1){tgt.hp-=ATK;if(tgt.hp<=0){tgt.alive=false;if(tgt.side===2)kills++;}}
+      else{
+        const dx=Math.sign(tgt.x-u.x), dy=Math.sign(tgt.y-u.y);
+        let moved=false;
+        if(Math.abs(tgt.x-u.x)>=Math.abs(tgt.y-u.y)&&dx!==0)moved=tryMove(u,dx,0);
+        if(!moved&&dy!==0)moved=tryMove(u,0,dy);
+        if(!moved&&dx!==0)moved=tryMove(u,dx,0);
+        if(!moved&&dy!==0)moved=tryMove(u,0,dy);
+      }
+    }
+    render();
+    const p=units.filter(u=>u.alive&&u.side===1).length;
+    const e=units.filter(u=>u.alive&&u.side===2).length;
+    if(p===0||e===0||rounds>=40){finish(p,e);}
+  }
+  function finish(p,e){
+    if(sim){clearInterval(sim);sim=null;}
+    phase='done';
+    let won = p>0 && e===0;
+    msg.textContent=(won?'胜利！歼灭全部敌军，击杀 '+kills+' 个':'战败或平局，击杀 '+kills+' 个')+'　点击开始布阵再来一局';
+    startBtn.textContent='重新开始';
+    try{window.parent.postMessage({type:'awith-score',score:kills},'*');}catch(err){}
+  }
+  function start(){
+    if(sim){clearInterval(sim);sim=null;}
+    build();
+    units=[];rounds=0;kills=0;phase='place';
+    for(let i=0;i<cells.length;i++){
+      const x=i%COLS, y=Math.floor(i/COLS);
+      if(y>=4)cells[i].addEventListener('pointerdown',(function(x,y){return function(){place(x,y);};})(x,y));
+    }
+    render();
+    fightBtn.disabled=true;
+    msg.textContent='在下方蓝色区域点击布置 3 个战斗单位';
+    startBtn.textContent='重置';
+  }
+  function fight(){
+    if(phase!=='place')return;
+    if(units.filter(u=>u.side===1).length<MAXU)return;
+    aiPlace();render();
+    phase='battle';fightBtn.disabled=true;
+    msg.textContent='战斗进行中…';
+    sim=setInterval(round,500);
+  }
+  startBtn.addEventListener('click',start);
+  fightBtn.addEventListener('click',fight);
+  build();render();
+})();
+</script></body></html>

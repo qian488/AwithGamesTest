@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>猜词游戏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;max-width:min(94vw,460px);margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{font-size:15px;font-weight:700;}#hud span{color:#ffd24a;}
+#gallows{width:150px;height:auto;}
+.part{display:none;}
+#word{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;min-height:38px;}
+#word .box{width:24px;height:34px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;border-bottom:3px solid #888;}
+#keys{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;width:100%;}
+.key{aspect-ratio:1/1.1;font-size:15px;font-weight:700;background:#3a3a44;color:#eee;border:0;border-radius:6px;cursor:pointer;}
+.key:disabled{opacity:.35;cursor:default;}
+.key.used{opacity:.45;}
+button.act{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">猜词游戏 💀</div>
+<div id="hud">错误 <span id="wrong">0</span>/6</div>
+<svg id="gallows" viewBox="0 0 200 250">
+  <line x1="20" y1="225" x2="130" y2="225" stroke="#888" stroke-width="6"/>
+  <line x1="45" y1="225" x2="45" y2="20" stroke="#888" stroke-width="6"/>
+  <line x1="45" y1="20" x2="145" y2="20" stroke="#888" stroke-width="6"/>
+  <line x1="145" y1="20" x2="145" y2="45" stroke="#888" stroke-width="3"/>
+  <g id="p0" class="part"><circle cx="145" cy="58" r="13" fill="none" stroke="#e05a5a" stroke-width="4"/></g>
+  <g id="p1" class="part"><line x1="145" y1="71" x2="145" y2="125" stroke="#e05a5a" stroke-width="4"/></g>
+  <g id="p2" class="part"><line x1="145" y1="85" x2="120" y2="108" stroke="#e05a5a" stroke-width="4"/></g>
+  <g id="p3" class="part"><line x1="145" y1="85" x2="170" y2="108" stroke="#e05a5a" stroke-width="4"/></g>
+  <g id="p4" class="part"><line x1="145" y1="125" x2="123" y2="155" stroke="#e05a5a" stroke-width="4"/></g>
+  <g id="p5" class="part"><line x1="145" y1="125" x2="167" y2="155" stroke="#e05a5a" stroke-width="4"/></g>
+</svg>
+<div id="word"></div>
+<div id="keys"></div>
+<button class="act" id="start">开始游戏</button>
+<div id="msg">点击字母或敲击键盘猜词，6 次错误即失败</div>
+</div>
+<script>
+(function(){
+const WORDS=['APPLE','BANANA','PLANET','GUITAR','DRAGON','COFFEE','ROCKET','FOREST','CASTLE','SHADOW','CRYSTAL','WINDOW','BRIDGE','PENCIL','TURTLE','ISLAND','MIRROR','RABBIT','ORANGE','PURPLE','GARDEN','WINTER','SUMMER','THUNDER','RAINBOW','DIAMOND','PANDA','TIGER','EAGLE','OCEAN','MOUNTAIN','RIVER','VALLEY','CANDLE','MIDDLE'];
+const wrongEl=document.getElementById('wrong'),wordEl=document.getElementById('word'),keysEl=document.getElementById('keys'),startBtn=document.getElementById('start'),msg=document.getElementById('msg');
+let word,revealed,guessed,wrong,over;
+function drawGallows(n){for(let i=0;i<6;i++)document.getElementById('p'+i).style.display=i<n?'block':'none';}
+function buildKeys(){
+  keysEl.innerHTML='';
+  for(let i=0;i<26;i++){
+    const ch=String.fromCharCode(65+i);
+    const b=document.createElement('button');b.className='key';b.textContent=ch;b.dataset.ch=ch;
+    b.addEventListener('click',()=>guess(ch));
+    keysEl.appendChild(b);
+  }
+}
+function renderWord(){
+  wordEl.innerHTML='';
+  for(let i=0;i<word.length;i++){
+    const s=document.createElement('div');s.className='box';
+    s.textContent=revealed[i]?word[i]:'';
+    wordEl.appendChild(s);
+  }
+}
+function updateKeys(){
+  keysEl.querySelectorAll('.key').forEach(b=>{
+    const ch=b.dataset.ch;
+    b.disabled=over||guessed.has(ch);
+    b.classList.toggle('used',guessed.has(ch));
+  });
+}
+function guess(ch){
+  if(over||guessed.has(ch))return;
+  guessed.add(ch);
+  if(word.includes(ch)){
+    for(let i=0;i<word.length;i++)if(word[i]===ch)revealed[i]=true;
+    if(revealed.every(Boolean)){over=true;msg.textContent='猜对啦！单词是 '+word+' 🎉';try{window.parent.postMessage({type:'awith-score',score:1},'*');}catch(e){}}
+    else msg.textContent='不错，“'+ch+'” 在单词里';
+  }else{
+    wrong++;drawGallows(wrong);
+    if(wrong>=6){over=true;msg.textContent='失败，正确答案是 '+word;revealAll();try{window.parent.postMessage({type:'awith-score',score:0},'*');}catch(e){}}
+    else msg.textContent='“'+ch+'” 不在单词里，还剩 '+(6-wrong)+' 次';
+  }
+  renderWord();updateKeys();
+}
+function revealAll(){for(let i=0;i<word.length;i++)revealed[i]=true;renderWord();}
+function newGame(){
+  word=WORDS[Math.floor(Math.random()*WORDS.length)];
+  revealed=Array(word.length).fill(false);
+  guessed=new Set();wrong=0;over=false;
+  drawGallows(0);renderWord();updateKeys();
+  msg.textContent='点击字母或敲击键盘猜词';startBtn.textContent='重新开始';
+}
+startBtn.addEventListener('click',newGame);
+window.addEventListener('keydown',e=>{
+  const ch=e.key.toUpperCase();
+  if(ch.length===1&&ch>='A'&&ch<='Z')guess(ch);
+});
+buildKeys();newGame();
+})();
+</script></body></html>

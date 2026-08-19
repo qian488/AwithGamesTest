@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>点灯游戏</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;gap:8px;width:min(86vw,360px);}
+.cell{aspect-ratio:1/1;border-radius:9px;border:0;cursor:pointer;transition:background .12s,box-shadow .12s;outline:none;}
+.cell.on{background:#ffd24a;box-shadow:0 0 14px rgba(255,210,74,.7);}
+.cell.off{background:#33333d;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;max-width:360px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">点灯游戏</div>
+<div id="hud">时间 <span id="time">60</span>　关卡 <span id="lvl">1</span>　得分 <span id="score">0</span></div>
+<div id="board"></div>
+<button id="start">开始游戏</button>
+<div id="msg">60 秒内点亮消除所有灯，灯全灭即过关，越往后越密</div>
+</div>
+<script>
+(function(){
+const board=document.getElementById('board'),timeEl=document.getElementById('time'),lvlEl=document.getElementById('lvl'),scoreEl=document.getElementById('score'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+const N=5;
+let cells=[],state=[],running=false,left=60,level=1,score=0,clock=null;
+function buildBoard(){
+  board.innerHTML='';cells=[];state=[];
+  board.style.gridTemplateColumns='repeat('+N+',1fr)';
+  for(let i=0;i<N*N;i++){
+    const b=document.createElement('button');b.className='cell off';
+    b.addEventListener('pointerdown',(function(idx){return function(){toggle(idx);};})(i));
+    board.appendChild(b);cells.push(b);state.push(false);
+  }
+}
+function paint(){
+  for(let i=0;i<state.length;i++){cells[i].className='cell '+(state[i]?'on':'off');}
+}
+function flip(r,c){
+  if(r<0||c<0||r>=N||c>=N)return;
+  const i=r*N+c;state[i]=!state[i];
+}
+function toggle(i){
+  if(!running)return;
+  const r=Math.floor(i/N),c=i%N;
+  flip(r,c);flip(r-1,c);flip(r+1,c);flip(r,c-1);flip(r,c+1);
+  paint();
+  if(state.every(function(s){return !s;})){
+    score+=100+Math.max(0,left);scoreEl.textContent=score;
+    level++;lvlEl.textContent=level;newLevel();
+    msg.textContent='本关清除！进入第 '+level+' 关';
+  }
+}
+function newLevel(){
+  for(let k=0;k<level+4;k++){
+    const i=Math.floor(Math.random()*N*N);
+    const r=Math.floor(i/N),c=i%N;
+    flip(r,c);flip(r-1,c);flip(r+1,c);flip(r,c-1);flip(r,c+1);
+  }
+  if(state.every(function(s){return !s;})) flip(Math.floor(Math.random()*N),Math.floor(Math.random()*N));
+  paint();
+}
+function tick(){
+  left--;timeEl.textContent=left;
+  if(left<=0)end();
+}
+function end(){
+  running=false;clearInterval(clock);
+  msg.textContent='时间到！总分 '+score+'　点击开始再来一局';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',function(){
+  score=0;level=1;left=60;scoreEl.textContent=0;lvlEl.textContent=1;timeEl.textContent=60;
+  buildBoard();newLevel();
+  running=true;startBtn.textContent='游戏中…';msg.textContent='点灯，全部熄灭即过关';
+  clearInterval(clock);clock=setInterval(tick,1000);
+});
+buildBoard();paint();
+})();
+</script></body></html>

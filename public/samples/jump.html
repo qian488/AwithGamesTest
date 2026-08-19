@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>跳一跳</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;overflow:hidden;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+#hud{font-size:15px;}#hud b{color:#ffd24a;}
+#stage{background:#bfe3f2;border-radius:10px;touch-action:none;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:7px 16px;font-size:14px;cursor:pointer;font-weight:700;}
+#msg{font-size:14px;color:#666;min-height:18px;text-align:center;max-width:92vw;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700;color:#222">跳一跳</div>
+<div id="hud">得分 <b id="score">0</b></div>
+<canvas id="stage"></canvas>
+<button id="restart">重新开始</button>
+<div id="msg">按住蓄力，松手起跳，落在新平台上得分</div>
+</div>
+<script>
+function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
+  var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,top); g.addColorStop(1,bottom);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.save();
+  if(kind==='bubbles'){
+    ctx.fillStyle='rgba(200,240,255,0.16)';
+    for(i=0;i<10;i++){ x=(i*53+(t*16)%53)%W; y=H-((t*30+i*83)%(H+40)); ctx.beginPath(); ctx.arc(x,y,1.4+(i%3),0,6.2832); ctx.fill(); }
+  } else if(kind==='embers'){
+    for(i=0;i<14;i++){ x=(i*61+(t*10)%61)%W; y=H-((t*42+i*53)%(H+30)); a=0.22+0.22*Math.sin(t*3+i); ctx.fillStyle='rgba(255,'+(140+((i*37)%80))+',60,'+a.toFixed(2)+')'; ctx.beginPath(); ctx.arc(x,y,1.2+(i%2),0,6.2832); ctx.fill(); }
+  } else if(kind==='stars'){
+    for(i=0;i<26;i++){ x=(i*97)%W; y=(i*53)%H; a=0.35+0.4*Math.sin(t*2+i*1.3); ctx.fillStyle='rgba(220,230,255,'+a.toFixed(2)+')'; ctx.fillRect(x,y,1.6,1.6); }
+    ctx.fillStyle='rgba(180,190,255,0.16)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.25,Math.min(W,H)*0.10,0,6.2832); ctx.fill();
+  } else if(kind==='leaves'){
+    for(i=0;i<10;i++){ x=(i*71+(t*12)%71)%W; y=((t*22+i*61)%(H+30)); ctx.save(); ctx.translate(x,y); ctx.rotate(t*0.6+i); ctx.globalAlpha=0.30; ctx.fillStyle=accent; ctx.beginPath(); ctx.ellipse(0,0,5,2.4,0,0,6.2832); ctx.fill(); ctx.restore(); }
+  } else if(kind==='dots'){
+    for(i=0;i<12;i++){ x=(i*57+(t*14)%57)%W; y=H-((t*26+i*47)%(H+30)); ctx.globalAlpha=0.35; ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(x,y,2+(i%3),0,6.2832); ctx.fill(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='field'){
+    ctx.fillStyle='rgba(255,255,255,0.05)';
+    for(i=0;i<5;i++){ y=H*0.55 + i*(H*0.45/5) + ((t*30)%(H*0.45/5)); ctx.fillRect(0,y,W,2); }
+    ctx.fillStyle='rgba(255,240,180,0.10)'; ctx.beginPath(); ctx.arc(W*0.85,H*0.18,Math.min(W,H)*0.07,0,6.2832); ctx.fill();
+  } else if(kind==='notes'){
+    var notes=['♪','♫','♩','♬']; ctx.fillStyle=accent; ctx.globalAlpha=0.5; ctx.font='20px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*73+(t*10)%73)%W; y=H-((t*24+i*91)%(H+30)); ctx.fillText(notes[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='suits'){
+    var suits=['♠','♥','♦','♣']; ctx.globalAlpha=0.5; ctx.font='18px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<8;i++){ x=(i*83+(t*8)%83)%W; y=(i*97+t*18)%(H+20); ctx.fillStyle=accent; ctx.fillText(suits[i%4],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='letters'){
+    var L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; ctx.globalAlpha=0.10; ctx.font='bold 40px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<6;i++){ x=(i*113+W/2)%W; y=(i*151+t*10)%(H+40)-20; ctx.fillStyle=accent; ctx.fillText(L[(i+Math.floor(t))%26],x,y); }
+    ctx.globalAlpha=1;
+  } else if(kind==='blocks'){
+    ctx.globalAlpha=0.22; ctx.fillStyle=accent;
+    for(i=0;i<14;i++){ x=(i*53+(t*6)%53)%W; y=(i*61+(t*9)%61)%(H+20); var s=8+(i%3)*4; ctx.fillRect(x,y,s,s); }
+    ctx.globalAlpha=1;
+  } else if(kind==='slashes'){
+    ctx.strokeStyle=accent; ctx.globalAlpha=0.18; ctx.lineWidth=3;
+    for(i=0;i<7;i++){ var off=((t*60)+i*90)%(W+H); ctx.beginPath(); ctx.moveTo(off-W,H-off+W); ctx.lineTo(off,H-off); ctx.stroke(); }
+    ctx.globalAlpha=1;
+  } else if(kind==='sparkles'){
+    for(i=0;i<12;i++){ x=(i*89+(t*12)%89)%W; y=(i*67+(t*16)%67)%H; a=0.5+0.4*Math.sin(t*4+i); ctx.fillStyle=accent; ctx.globalAlpha=a; var r=4+(i%3); ctx.fillRect(x-r,y-0.8,2*r,1.6); ctx.fillRect(x-0.8,y-r,1.6,2*r); }
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+</script>
+<script>
+(function(){
+const cv=document.getElementById('stage'),ctx=cv.getContext('2d');
+const scoreEl=document.getElementById('score'),msg=document.getElementById('msg');
+let W,H,platforms,cur,camX,state,power,chargeRAF,player,jumping,anim;
+const PW=70,GAP_MIN=40,GAP_MAX=120;
+function setup(){W=Math.min(innerWidth*0.92,380);H=Math.min(innerHeight*0.6,540);cv.width=W;cv.height=H;}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function newPlat(x){return {x:x,w:rnd(56,96),top:H-70-Math.random()*40,color:`hsl(${Math.floor(rnd(0,360))},55%,60%)`};}
+function reset(){
+  platforms=[newPlat(60)];
+  while(platforms[platforms.length-1].x<W+200)addPlat();
+  cur=0;camX=platforms[0].x+platforms[0].w/2-W*0.28;state='idle';power=0;
+  const p=platforms[0];player={x:p.x+p.w/2,y:p.top-14};scoreEl.textContent='0';msg.textContent='按住蓄力，松手起跳，落在新平台上得分';
+}
+function addPlat(){const last=platforms[platforms.length-1];platforms.push(newPlat(last.x+last.w+rnd(GAP_MIN,GAP_MAX)));}
+function down(){if(state==='idle'){state='charging';power=0;charge();}}
+function charge(){if(state!=='charging')return;power=Math.min(100,power+1.6);chargeRAF=requestAnimationFrame(charge);}
+function up(){if(state!=='charging')return;cancelAnimationFrame(chargeRAF);state='jumping';launch();}
+function launch(){
+  const p=platforms[cur];const dist=power/100*(W*0.78);
+  jumping={fromX:p.x+p.w/2,targetX:p.x+p.w/2+dist,fromY:p.top-14,t:0,dur:0.5+power/200,apex:90+power*0.6};
+  anim=requestAnimationFrame(tick);
+}
+function tick(){
+  jumping.t+=0.022;
+  const u=Math.min(1,jumping.t/jumping.dur);
+  player.x=jumping.fromX+(jumping.targetX-jumping.fromX)*u;
+  player.y=jumping.fromY-jumping.apex*Math.sin(Math.PI*u);
+  camX=player.x-W*0.28;
+  draw();
+  if(u<1){anim=requestAnimationFrame(tick);}
+  else finishJump();
+}
+function finishJump(){
+  const landX=player.x;
+  let hit=-1;
+  for(let i=0;i<platforms.length;i++){const p=platforms[i];if(landX>=p.x&&landX<=p.x+p.w){hit=i;break;}}
+  if(hit===cur+1){
+    cur=hit;player.y=platforms[cur].top-14;scoreEl.textContent=parseInt(scoreEl.textContent)+1;
+    while(platforms[platforms.length-1].x<camX+W+200)addPlat();
+    camX=platforms[cur].x+platforms[cur].w/2-W*0.28;state='idle';draw();
+  }else{
+    state='over';
+    try{window.parent.postMessage({type:'awith-score',score:parseInt(scoreEl.textContent)},'*');}catch(e){}
+    if(hit<0){player.y=H+40;}
+    draw();ctx.fillStyle='rgba(0,0,0,.5)';AWITH_PAINT(ctx,performance.now(),'#2f7d3a','#0f2e14','#b6f06a','field');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='24px system-ui';ctx.fillText('游戏结束',W/2,H/2-8);ctx.font='14px system-ui';ctx.fillText('得分 '+scoreEl.textContent+'　点“重新开始”',W/2,H/2+20);ctx.textAlign='left';
+  }
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#cdeaf7';ctx.fillRect(0,0,W,H);
+  for(const p of platforms){
+    const sx=p.x-camX;
+    if(sx>W||sx+p.w<0)continue;
+    ctx.fillStyle=p.color;ctx.fillRect(sx,p.top,p.w,H-p.top);
+    ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(sx,p.top,p.w,5);
+  }
+  if(platforms[cur]){
+    const cp=platforms[cur],csx=cp.x-camX;
+    ctx.strokeStyle='#ffd24a';ctx.lineWidth=2;ctx.strokeRect(csx,cp.top-2,cp.w,3);
+  }
+  ctx.fillStyle='#ff5b6e';ctx.fillRect(player.x-12-camX,player.y,24,24);
+  ctx.fillStyle='#fff';ctx.fillRect(player.x-12-camX,player.y,24,4);
+  if(state==='charging'){ctx.fillStyle='#ffd24a';ctx.fillRect(player.x-camX-3,player.y-8-power/2,6,power/2);}
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();down();});
+cv.addEventListener('pointerup',e=>{e.preventDefault();up();});
+document.getElementById('restart').onclick=()=>{reset();draw();};
+setup();reset();draw();
+window.addEventListener('resize',()=>{setup();reset();draw();});
+})();
+</script></body></html>

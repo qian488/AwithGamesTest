@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>纸牌接龙</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{position:relative;width:400px;max-width:94vw;height:260px;margin:0 auto;background:#15151a;border-radius:10px;}
+.card{position:absolute;width:46px;height:64px;border-radius:6px;background:#fafafa;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;cursor:default;box-shadow:0 1px 3px rgba(0,0,0,.55);user-select:none;}
+.card .rk{font-size:15px;line-height:1;}
+.card .su{font-size:22px;line-height:1.1;}
+.card.red{color:#c0392b;}
+.card.dim{filter:brightness(.6);}
+.card.free{cursor:pointer;}
+.card.free:hover{outline:2px solid #ffd24a;}
+.card.play{outline:2px solid #5b8cff;box-shadow:0 0 10px #5b8cff;}
+#tray{display:flex;gap:24px;justify-content:center;align-items:flex-end;height:90px;margin-top:2px;}
+#stock{width:56px;height:78px;border-radius:8px;border:2px dashed #666;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#aaa;font-size:13px;text-align:center;}
+#stock.empty{border-color:#333;color:#444;cursor:default;}
+#stock:not(.empty):hover{border-color:#ffd24a;}
+#waste{width:56px;height:78px;border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.controls{display:flex;gap:10px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🃏 纸牌接龙（TriPeaks）</div>
+<div id="hud">得分 <span id="score">0</span>　剩余 <span id="left">28</span>　牌堆 <span id="stockc">23</span></div>
+<div id="board"></div>
+<div id="tray"><div id="stock">发牌</div><div id="waste"></div></div>
+<div class="controls"><button id="drawBtn">发牌</button><button id="restart">重新开始</button></div>
+<div id="msg">点击与弃牌堆顶相差 ±1 的明牌（A↔K 循环）</div>
+</div>
+<script>
+(function(){
+  const board=document.getElementById('board');
+  const wasteEl=document.getElementById('waste');
+  const stockEl=document.getElementById('stock');
+  const scoreEl=document.getElementById('score');
+  const leftEl=document.getElementById('left');
+  const stockcEl=document.getElementById('stockc');
+  const msg=document.getElementById('msg');
+  const drawBtn=document.getElementById('drawBtn');
+  const restartBtn=document.getElementById('restart');
+
+  const SUITS=[['♠','b'],['♥','r'],['♦','r'],['♣','b']];
+  const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+  // layout per index: {row, col, group}
+  const layout={};
+  function set(i,row,col,group){layout[i]={row:row,col:col,group:group};}
+  // group 0 (peak A)
+  set(0,0,0,0); set(3,1,-1,0); set(4,1,1,0);
+  set(9,2,-2,0); set(10,2,0,0); set(11,2,2,0);
+  set(18,3,-3,0); set(19,3,-1,0); set(20,3,1,0); set(21,3,3,0);
+  // group 1 (peak B)
+  set(1,0,0,1); set(5,1,-1,1); set(6,1,1,1);
+  set(12,2,-2,1); set(13,2,0,1); set(14,2,2,1);
+  set(22,3,-3,1); set(23,3,-1,1); set(24,3,1,1); set(25,3,3,1);
+  // group 2 (peak C)
+  set(2,0,0,2); set(7,1,-1,2); set(8,1,1,2);
+  set(15,2,-2,2); set(16,2,0,2); set(17,2,2,2);
+  set(26,3,-1,2); set(27,3,1,2);
+
+  const GC=[80,200,320];
+  const UNIT=16, ROWY=[40,92,144,196], CW=46, CH=64;
+
+  // coverage: child covered by parent one row up whose col differs by 1
+  const byPos={};
+  for(let i=0;i<28;i++){const L=layout[i];byPos[L.row+':'+L.col]=i;}
+  const covers=[];
+  for(let i=0;i<28;i++){
+    covers[i]=[];
+    const L=layout[i], pr=L.row-1;
+    const a=byPos[pr+':'+(L.col-1)], b=byPos[pr+':'+(L.col+1)];
+    if(a!==undefined)covers[i].push(a);
+    if(b!==undefined)covers[i].push(b);
+  }
+
+  let tableau=[], stock=[], waste=[], score=0, playing=false, cardEls=[];
+
+  function rankVal(r){return r+1;}
+  function adjacent(a,b){const d=Math.abs(a-b);return d===1||d===12;}
+
+  function buildDeck(){
+    const d=[];
+    for(let s=0;s<4;s++)for(let r=0;r<13;r++)d.push({r:r,s:s});
+    for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=d[i];d[i]=d[j];d[j]=t;}
+    return d;
+  }
+
+  function cardFace(c,cls){
+    const suit=SUITS[c.s][0], red=SUITS[c.s][1]==='r';
+    const rank=RANKS[c.r];
+    return '<span class="rk">'+rank+'</span><span class="su"'+(red?' style="color:#c0392b"':'')+'>'+suit+'</span>';
+  }
+
+  function newGame(){
+    const deck=buildDeck();
+    tableau=deck.slice(0,28);
+    stock=deck.slice(28,51);
+    waste=[deck[51]];
+    score=0; playing=true;
+    msg.textContent='点击与弃牌堆顶相差 ±1 的明牌（A↔K 循环）';
+    drawBtn.textContent='发牌';
+    buildBoard();
+    refresh();
+  }
+
+  function buildBoard(){
+    board.innerHTML='';
+    cardEls=[];
+    for(let i=0;i<28;i++){
+      const L=layout[i];
+      const el=document.createElement('div');
+      el.className='card';
+      const x=GC[L.group]+L.col*UNIT-CW/2;
+      const y=ROWY[L.row];
+      el.style.left=x+'px';
+      el.style.top=y+'px';
+      el.addEventListener('pointerdown',()=>tryPlay(i));
+      board.appendChild(el);
+      cardEls.push(el);
+    }
+  }
+
+  function isFree(i){
+    return tableau[i] && covers[i].every(c=>tableau[c]===null);
+  }
+  function isPlayable(i){
+    if(!isFree(i))return false;
+    if(waste.length===0)return false;
+    return adjacent(rankVal(tableau[i].r), rankVal(waste[waste.length-1].r));
+  }
+
+  function tryPlay(i){
+    if(!playing||!isPlayable(i))return;
+    waste.push(tableau[i]);
+    tableau[i]=null;
+    score+=5;
+    refresh();
+    checkEnd();
+  }
+
+  function draw(){
+    if(!playing)return;
+    if(stock.length===0){msg.textContent='牌堆已空，无法发牌';return;}
+    waste.push(stock.pop());
+    refresh();
+    checkEnd();
+  }
+
+  function refresh(){
+    for(let i=0;i<28;i++){
+      const el=cardEls[i];
+      if(tableau[i]===null){el.style.display='none';continue;}
+      el.style.display='flex';
+      el.className='card'+(SUITS[tableau[i].s][1]==='r'?' red':'');
+      el.innerHTML=cardFace(tableau[i]);
+      const free=isFree(i);
+      if(!free)el.className+=' dim';
+      else if(isPlayable(i)){el.className+=' free play';}
+      else el.className+=' free';
+    }
+    if(waste.length===0){wasteEl.innerHTML='';}
+    else{
+      const c=waste[waste.length-1];
+      wasteEl.innerHTML='<div class="card'+(SUITS[c.s][1]==='r'?' red':'')+'">'+cardFace(c)+'</div>';
+    }
+    scoreEl.textContent=score;
+    leftEl.textContent=tableau.filter(t=>t!==null).length;
+    stockcEl.textContent=stock.length;
+    stockEl.className = stock.length?'':'empty';
+    stockEl.textContent = stock.length?('发牌\n'+stock.length):'空';
+  }
+
+  function checkEnd(){
+    if(tableau.every(t=>t===null)){
+      playing=false;
+      score+=stock.length*2+20;
+      scoreEl.textContent=score;
+      msg.textContent='🎉 全部消除！最终得分 '+score;
+      drawBtn.textContent='已通关';
+      return;
+    }
+    const anyMove=tableau.some((_,i)=>isPlayable(i));
+    if(!anyMove && stock.length===0){
+      playing=false;
+      msg.textContent='💀 无牌可走，游戏结束。得分 '+score;
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+      drawBtn.textContent='已结束';
+    }
+  }
+
+  drawBtn.addEventListener('click',draw);
+  restartBtn.addEventListener('click',newGame);
+  stockEl.addEventListener('pointerdown',draw);
+  newGame();
+})();
+</script></body></html>

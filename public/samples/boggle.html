@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>字母骰子</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(86vw,320px);}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;
+  background:#2b2b34;border-radius:8px;color:#ffd24a;user-select:none;}
+#row{display:flex;gap:8px;width:min(86vw,320px);}
+#inp{flex:1;background:#15151a;border:1px solid #3a3a44;color:#eee;border-radius:6px;padding:9px;font-size:16px;text-transform:uppercase;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+#found{font-size:13px;min-height:18px;max-width:min(86vw,320px);text-align:center;color:#9aa0b5;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64687f, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div id="title">字母骰子</div>
+<div id="hud">时间 <span id="time">60</span>　得分 <span id="score">0</span>　找到 <span id="cnt">0</span></div>
+<div id="grid"></div>
+<div id="row"><input id="inp" placeholder="输入单词" autocomplete="off"><button id="go">提交</button></div>
+<div id="found"></div>
+<div id="msg">在 4x4 网格中找出单词（相邻字母连成，至少 3 个字母）</div>
+<button id="start">开始游戏</button>
+</div>
+<script>
+(function(){
+const wordList=['CAT','DOG','SUN','RUN','RED','BOX','TOP','MAP','CUP','PEN','KEY','OWL','FOX','BEE','ANT','ARM','EAT','OAR','SEA','TIE','RAT','BAT','CAR','CATS','RATS','STAR','TARS','ARTS','CART','CAST','CATS','DART','PART','TRAP','PORT','RATE','TEAR','NEAR','EARN','READ','DEAR','DARE','CARE','RACE','CARS','SCAR','RAIN','RAIN','PAIN','MAIN','GAIN','TWIN','WING','SING','RING','KING','TIME','MINE','FINE','LINE','NINE','DINE','WINE','TONE','NOTE','BONE','STONE','TONE','LATE','PLATE','PETAL','LEAP','PEAL','PEAR','REAP','PEARL','LEARN','NEAR','EARTH','HEART','RHEA','HEAR','HARE','SHARE','HEARS','SHEAR'];
+const WORDS=new Set(wordList.map(w=>w.toUpperCase()));
+const gridEl=document.getElementById('grid'),inp=document.getElementById('inp'),goBtn=document.getElementById('go'),foundEl=document.getElementById('found'),msg=document.getElementById('msg'),startBtn=document.getElementById('start'),timeEl=document.getElementById('time'),scoreEl=document.getElementById('score'),cntEl=document.getElementById('cnt');
+const VOWELS='AEIOU';const CONS='BCDFGHJKLMNPQRSTVWXYZ';
+let grid=[],found=new Set(),score=0,left=60,running=false,clock=null;
+function randLetter(){if(Math.random()<0.42)return VOWELS[Math.floor(Math.random()*5)];return CONS[Math.floor(Math.random()*CONS.length)];}
+function buildGrid(){gridEl.innerHTML='';grid=[];for(let r=0;r<4;r++){const row=[];for(let c=0;c<4;c++){const ch=randLetter();row.push(ch);const d=document.createElement('div');d.className='cell';d.textContent=ch;gridEl.appendChild(d);}grid.push(row);}}
+function formable(word){const L=word.length;if(L<3)return false;
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){if(grid[r][c]===word[0]){if(dfs(r,c,word,1,new Set([r+','+c])))return true;}}return false;}
+function dfs(r,c,word,i,used){if(i===word.length)return true;
+  const dirs=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  for(const [dr,dc] of dirs){const nr=r+dr,nc=c+dc;if(nr<0||nr>3||nc<0||nc>3)continue;const k=nr+','+nc;
+    if(used.has(k))continue;if(grid[nr][nc]!==word[i])continue;used.add(k);if(dfs(nr,nc,word,i+1,used))return true;used.delete(k);}return false;}
+function submit(){if(!running)return;const w=inp.value.trim().toUpperCase();inp.value='';if(!w)return;
+  if(found.has(w)){msg.textContent='「'+w+'」已经找到过啦';return;}
+  if(!WORDS.has(w)){msg.textContent='「'+w+'」不在词库里';return;}
+  if(!formable(w)){msg.textContent='「'+w+'」无法从网格走出';return;}
+  found.add(w);let pts=0;for(const ch of w)pts+= (ch==='A'||ch==='E'||ch==='I'||ch==='O'||ch==='U'||ch==='N'||ch==='R'||ch==='T'||ch==='L'||ch==='S')?1:(ch==='D'||ch==='G')?2:(ch==='B'||ch==='C'||ch==='M'||ch==='P')?3:(ch==='F'||ch==='H'||ch==='V'||ch==='W'||ch==='Y')?4:(ch==='K')?5:3;
+  score+=pts;scoreEl.textContent=score;cntEl.textContent=found.size;
+  foundEl.textContent=Array.from(found).join('  ');msg.textContent='找到「'+w+'」 +'+pts+' 分';}
+function tick(){left--;timeEl.textContent=left;if(left<=0)end();}
+function end(){running=false;clearInterval(clock);msg.textContent='时间到！共找到 '+found.size+' 个词，得分 '+score+'　点击开始再来一局';startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}}
+function start(){score=0;scoreEl.textContent=0;left=60;timeEl.textContent=60;found=new Set();foundEl.textContent='';cntEl.textContent=0;running=true;startBtn.textContent='游戏中…';buildGrid();msg.textContent='开始找词！';clearInterval(clock);clock=setInterval(tick,1000);}
+startBtn.addEventListener('click',start);goBtn.addEventListener('click',submit);
+inp.addEventListener('keydown',e=>{if(e.key==='Enter')submit();});
+})();
+</script></body></html>

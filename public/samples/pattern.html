@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>图形规律</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#seq{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+.box{width:62px;height:62px;border-radius:10px;background:#33333d;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;}
+.box.q{background:#5b8cff;color:#fff;font-size:34px;}
+#opts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;width:min(86vw,300px);}
+.obtn{height:60px;border-radius:10px;background:#2b2b35;border:2px solid #444;color:#eee;font-size:26px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.obtn:active{transform:scale(.96);}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;max-width:340px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">图形规律</div>
+<div id="hud">命 <span id="lives">3</span>　得分 <span id="score">0</span></div>
+<div id="seq"></div>
+<div id="opts"></div>
+<button id="start">开始游戏</button>
+<div id="msg">观察序列规律，选出问号处应该出现的那一项</div>
+</div>
+<script>
+(function(){
+const seqEl=document.getElementById('seq'),optsEl=document.getElementById('opts'),livesEl=document.getElementById('lives'),scoreEl=document.getElementById('score'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let running=false,score=0,lives=3,answer='',locked=false;
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function makeQuestion(){
+  const types=['arith','geo','fib','sq','rot'];
+  const t=types[Math.floor(Math.random()*types.length)];
+  let items=[],ans='';
+  if(t==='arith'){const a=rnd(1,20),d=rnd(1,12);items=[a,a+d,a+2*d,a+3*d];ans=String(a+4*d);}
+  else if(t==='geo'){const a=rnd(1,6),r=rnd(2,3);items=[a,a*r,a*r*r,a*r*r*r];ans=String(a*r*r*r*r);}
+  else if(t==='fib'){const a=rnd(1,5),b=rnd(1,5);items=[a,b,a+b,a+2*b];ans=String(2*a+3*b);}
+  else if(t==='sq'){const b=rnd(1,5);items=[b*b,(b+1)*(b+1),(b+2)*(b+2),(b+3)*(b+3)];ans=String((b+4)*(b+4));}
+  else{const ARR=['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'];const si=rnd(0,7),st=rnd(1,3);items=[];for(let k=0;k<4;k++)items.push(ARR[(si+k*st)%8]);ans=ARR[(si+4*st)%8];}
+  const pool=[ans];let guard=0;
+  while(pool.length<4&&guard<200){
+    let d;
+    if(t==='rot'){const ARR=['⬆️','↗️','➡️','↘️','⬇️','↙️','⬅️','↖️'];d=ARR[rnd(0,7)];}
+    else{const base=parseInt(ans,10);const off=rnd(-Math.max(6,Math.floor(base/2)),Math.max(6,Math.floor(base/2)));if(base+off<=0){guard++;continue;}d=String(base+off);}
+    if(pool.indexOf(d)<0)pool.push(d);
+    guard++;
+  }
+  return {items:items,answer:ans,options:shuffle(pool.slice())};
+}
+function renderSeq(items){
+  seqEl.innerHTML='';
+  items.forEach(function(v){const d=document.createElement('div');d.className='box';d.textContent=v;seqEl.appendChild(d);});
+  const q=document.createElement('div');q.className='box q';q.textContent='?';seqEl.appendChild(q);
+}
+function renderOpts(options){
+  optsEl.innerHTML='';locked=false;
+  options.forEach(function(v){
+    const b=document.createElement('button');b.className='obtn';b.textContent=v;
+    b.addEventListener('pointerdown',function(){choose(v);});
+    optsEl.appendChild(b);
+  });
+}
+function choose(v){
+  if(!running||locked)return;
+  if(v===answer){
+    locked=true;score+=100;scoreEl.textContent=score;
+    try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+    msg.textContent='答对啦！+100';
+    setTimeout(newQuestion,450);
+  }else{
+    locked=true;lives--;livesEl.textContent=lives;
+    msg.textContent='答错了，正确答案：'+answer;
+    if(lives<=0){
+      running=false;
+      msg.textContent='游戏结束！总分 '+score+'　点击开始再来一局';
+      startBtn.textContent='再玩一次';
+      try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+    }else{
+      setTimeout(newQuestion,700);
+    }
+  }
+}
+function newQuestion(){
+  if(!running)return;
+  const q=makeQuestion();answer=q.answer;
+  renderSeq(q.items);renderOpts(q.options);
+}
+startBtn.addEventListener('click',function(){
+  score=0;lives=3;scoreEl.textContent=0;livesEl.textContent=3;
+  running=true;startBtn.textContent='游戏中…';msg.textContent='找出规律，选下一项';
+  newQuestion();
+});
+})();
+</script></body></html>

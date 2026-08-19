@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>熊猫乐园</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(86vw,360px);}
+.pad{position:relative;aspect-ratio:1/1;background:radial-gradient(circle at 50% 38%,#3a5a3a,#1f331f);border-radius:12px;overflow:hidden;cursor:pointer;box-shadow:inset 0 -8px 12px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:34px;transition:background .12s,box-shadow .12s;}
+.pad.lit{background:radial-gradient(circle at 50% 40%,#ffe27a,#c79a2a);box-shadow:0 0 16px #ffd24a;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:14px;min-height:18px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #64786d, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div style="font-size:20px;font-weight:700">🐼 熊猫乐园</div>
+<div id="hud">回合 <span id="round">0</span>　得分 <span id="score">0</span>　生命 <span id="lives">3</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">记住熊猫点亮的顺序，再照着点出来！</div>
+</div>
+<script>
+(function(){
+const grid=document.getElementById('grid'),roundEl=document.getElementById('round'),scoreEl=document.getElementById('score'),livesEl=document.getElementById('lives'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let pads=[],pattern=[],inputIdx=0,playing=false,accept=false,running=false,round=0,lives=3,score=0,timers=[];
+for(let i=0;i<9;i++){
+  const p=document.createElement('div');p.className='pad';p.textContent='🐼';
+  p.addEventListener('pointerdown',()=>hit(i));
+  grid.appendChild(p);pads.push(p);
+}
+function light(i,ms){pads[i].classList.add('lit');setTimeout(()=>pads[i].classList.remove('lit'),ms);}
+function clearTimers(){timers.forEach(t=>clearTimeout(t));timers=[];}
+function playPattern(){
+  playing=true;accept=false;
+  let t=400;
+  pattern.forEach((idx)=>{timers.push(setTimeout(()=>light(idx,300),t));t+=420;});
+  timers.push(setTimeout(()=>{playing=false;accept=true;inputIdx=0;msg.textContent='该你了！';},t));
+}
+function nextRound(){round++;roundEl.textContent=round;pattern.push(Math.floor(Math.random()*9));playPattern();}
+function hit(i){
+  if(!running||playing||!accept)return;
+  if(i===pattern[inputIdx]){
+    light(i,200);inputIdx++;
+    if(inputIdx>=pattern.length){score+=pattern.length;scoreEl.textContent=score;msg.textContent='答对啦！+'+pattern.length;accept=false;setTimeout(nextRound,600);}
+  }else{
+    lives--;livesEl.textContent=lives;accept=false;msg.textContent='记错了！看一遍';
+    if(lives<=0){end();return;}
+    setTimeout(playPattern,600);
+  }
+}
+function end(){
+  running=false;clearTimers();
+  pads.forEach(p=>p.classList.remove('lit'));
+  msg.textContent='游戏结束！得分 '+score+'（坚持了 '+round+' 回合）';
+  startBtn.textContent='再玩一次';
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+}
+startBtn.addEventListener('click',()=>{
+  score=0;scoreEl.textContent=0;lives=3;livesEl.textContent=3;round=0;roundEl.textContent=0;
+  pattern=[];inputIdx=0;playing=false;accept=false;running=true;
+  msg.textContent='看好顺序…';startBtn.textContent='游戏中…';
+  nextRound();
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>黑白棋</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;align-items:center;}
+#hud .b{color:#111;background:#fff;border-radius:50%;width:18px;height:18px;display:inline-block;vertical-align:-4px;}
+#hud .w{background:#fff;border:2px solid #888;border-radius:50%;width:18px;height:18px;display:inline-block;vertical-align:-4px;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;width:min(92vw,360px);background:#0c5a35;padding:6px;border-radius:10px;}
+.cell{aspect-ratio:1/1;background:#0e7a47;border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:default;position:relative;}
+.cell.play{cursor:pointer;}
+.cell .disc{width:78%;height:78%;border-radius:50%;}
+.disc.black{background:radial-gradient(circle at 35% 35%,#555,#000);}
+.disc.white{background:radial-gradient(circle at 35% 35%,#fff,#cfcfcf);border:1px solid #999;}
+.hint::after{content:'';position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(255,210,74,.55);}
+.cell.last{outline:2px solid #ffd24a;}
+.controls{display:flex;gap:10px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">⚫ 黑白棋（Reversi）</div>
+<div id="hud"><span class="b"></span> 黑 <span id="bs">2</span>　<span class="w"></span> 白 <span id="ws">2</span>　<span id="turn">轮到：黑（你）</span></div>
+<div id="board"></div>
+<div class="controls"><button id="restart">重新开始</button></div>
+<div id="msg">点击高亮的格子落子，夹住的白子会被翻转</div>
+</div>
+<script>
+(function(){
+  const board=document.getElementById('board');
+  const bsEl=document.getElementById('bs'), wsEl=document.getElementById('ws');
+  const turnEl=document.getElementById('turn'), msg=document.getElementById('msg');
+  const restartBtn=document.getElementById('restart');
+
+  const N=8, BLACK=1, WHITE=2;
+  const DIRS=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+  let grid=[], current=BLACK, over=false, busy=false, cells=[];
+
+  function inB(x,y){return x>=0&&x<N&&y>=0&&y<N;}
+  function opp(c){return c===BLACK?WHITE:BLACK;}
+
+  function flipsAt(x,y,color){
+    if(grid[y][x]!==0)return [];
+    const o=opp(color), res=[];
+    for(const d of DIRS){
+      const line=[]; let cx=x+d[0], cy=y+d[1];
+      while(inB(cx,cy)&&grid[cy][cx]===o){ line.push([cx,cy]); cx+=d[0]; cy+=d[1]; }
+      if(line.length&&inB(cx,cy)&&grid[cy][cx]===color) res.push(...line);
+    }
+    return res;
+  }
+  function legalMoves(color){
+    const m=[];
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      if(grid[y][x]!==0)continue;
+      const f=flipsAt(x,y,color);
+      if(f.length)m.push({x:x,y:y,f:f});
+    }
+    return m;
+  }
+
+  function build(){
+    grid=[];
+    for(let y=0;y<N;y++){const r=[];for(let x=0;x<N;x++)r.push(0);grid.push(r);}
+    grid[3][3]=WHITE; grid[4][4]=WHITE; grid[3][4]=BLACK; grid[4][3]=BLACK;
+    board.innerHTML=''; cells=[];
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      const c=document.createElement('div'); c.className='cell';
+      c.addEventListener('pointerdown',()=>click(x,y));
+      board.appendChild(c); cells.push(c);
+    }
+  }
+
+  function render(){
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      const c=cells[y*N+x], v=grid[y][x];
+      c.className='cell'; c.innerHTML='';
+      if(v){ const d=document.createElement('div'); d.className='disc '+(v===BLACK?'black':'white'); c.appendChild(d); }
+    }
+    const hints=current===BLACK&&!over?legalMoves(BLACK):[];
+    for(const h of hints) cells[h.y*N+h.x].classList.add('play','hint');
+    let b=0,w=0; for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(grid[y][x]===BLACK)b++;else if(grid[y][x]===WHITE)w++;}
+    bsEl.textContent=b; wsEl.textContent=w;
+    if(!over)turnEl.textContent='轮到：'+(current===BLACK?'黑（你）':'白（电脑）');
+  }
+
+  function click(x,y){
+    if(over||busy||current!==BLACK)return;
+    const f=flipsAt(x,y,BLACK);
+    if(!f.length)return;
+    grid[y][x]=BLACK; for(const p of f)grid[p[1]][p[0]]=BLACK;
+    current=WHITE; msg.textContent='电脑思考中…';
+    render(); advance();
+  }
+
+  function advance(){
+    if(over)return;
+    const me=legalMoves(current);
+    if(me.length){
+      if(current===WHITE){ busy=true; setTimeout(aiMove,420); }
+      else { busy=false; msg.textContent='轮到你了'; }
+      render();
+    }else{
+      const other=opp(current);
+      if(legalMoves(other).length){ msg.textContent=(current===BLACK?'黑':'白')+'无子可下，跳过'; current=other; advance(); }
+      else endGame();
+    }
+  }
+
+  function aiMove(){
+    const moves=legalMoves(WHITE);
+    if(!moves.length){ busy=false; current=BLACK; advance(); return; }
+    let best=moves[0], bestS=-1e9;
+    for(const m of moves){
+      let s=m.f.length;
+      const corner=(m.x===0||m.x===7)&&(m.y===0||m.y===7);
+      const edge=m.x===0||m.x===7||m.y===0||m.y===7;
+      if(corner)s+=100; else if(edge)s-=10;
+      if(s>bestS){bestS=s;best=m;}
+    }
+    grid[best.y][best.x]=WHITE; for(const p of best.f)grid[p[1]][p[0]]=WHITE;
+    current=BLACK; busy=false;
+    render(); advance();
+  }
+
+  function endGame(){
+  try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}
+    over=true;
+    let b=0,w=0; for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(grid[y][x]===BLACK)b++;else if(grid[y][x]===WHITE)w++;}
+    let t= b>w?'🎉 你赢了！':(w>b?'💻 电脑赢了':'🤝 平局');
+    msg.textContent=t+'　黑 '+b+' : '+w+' 白';
+    turnEl.textContent='游戏结束';
+  }
+
+  function newGame(){ over=false; busy=false; current=BLACK; build(); render(); msg.textContent='点击高亮的格子落子，夹住的白子会被翻转'; }
+  restartBtn.addEventListener('click',newGame);
+  newGame();
+})();
+</script></body></html>

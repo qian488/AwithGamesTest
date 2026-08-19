@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>二值逻辑</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:min(92vw,330px);}
+.cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;border-radius:6px;background:#2a2a33;border:2px solid #3a3a44;cursor:pointer;user-select:none;}
+.cell.clue{background:#3a3a4a;border-color:#5b8cff;color:#fff;}
+.cell.zero{color:#7fd1ff;}
+.cell.one{color:#ffb36b;}
+#msg{font-size:15px;min-height:20px;text-align:center;max-width:330px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #63777f, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">二值逻辑</div>
+<div id="hud">时间 <span id="time">0</span>　错误 <span id="mist">0</span>　剩余 <span id="left">0</span></div>
+<div id="grid"></div>
+<button id="start">开始游戏</button>
+<div id="msg">点击空格填入 0 / 1：每行每列各 3 个 0、3 个 1，且任意方向连续不超过两个相同</div>
+</div>
+<script>
+(function(){
+  const N=6;
+  const gridEl=document.getElementById('grid'),
+        timeEl=document.getElementById('time'),
+        mistEl=document.getElementById('mist'),
+        leftEl=document.getElementById('left'),
+        msg=document.getElementById('msg'),
+        startBtn=document.getElementById('start');
+  let full=[],puzzle=[],cur=[],cells=[],running=false,startT=0,mistakes=0,wrongSet=new Set(),rafId=0;
+
+  function randInt(n){return Math.floor(Math.random()*n);}
+  function shuffle(a){for(let i=a.length-1;i>0;i--){const j=randInt(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+  function incOk(g,pos){
+    const r=Math.floor(pos/N),c=pos%N,v=g[pos];
+    let cnt=0; for(let i=0;i<N;i++) if(g[r*N+i]===v) cnt++; if(cnt>N/2) return false;
+    cnt=0; for(let i=0;i<N;i++) if(g[i*N+c]===v) cnt++; if(cnt>N/2) return false;
+    for(let s=-2;s<=0;s++){const a=c+s,b=c+s+1,d=c+s+2; if(a<0||d>=N)continue; if(g[r*N+a]===v&&g[r*N+b]===v&&g[r*N+d]===v)return false;}
+    for(let s=-2;s<=0;s++){const a=r+s,b=r+s+1,d=r+s+2; if(a<0||d>=N)continue; if(g[a*N+c]===v&&g[b*N+c]===v&&g[d*N+c]===v)return false;}
+    return true;
+  }
+  function distOk(g){
+    for(let i=0;i<N;i++){const row=g.slice(i*N,(i+1)*N);for(let j=i+1;j<N;j++){const row2=g.slice(j*N,(j+1)*N);if(row.every((x,k)=>x===row2[k]))return false;}}
+    for(let c1=0;c1<N;c1++)for(let c2=c1+1;c2<N;c2++){let same=true;for(let r=0;r<N;r++){if(g[r*N+c1]!==g[r*N+c2]){same=false;break;}}if(same)return false;}
+    return true;
+  }
+  function genFull(){
+    const g=new Array(N*N).fill(-1);
+    function rec(pos){
+      if(pos===N*N) return distOk(g);
+      const opts=Math.random()<0.5?[0,1]:[1,0];
+      for(const v of opts){g[pos]=v;if(incOk(g,pos)&&rec(pos+1))return true;g[pos]=-1;}
+      return false;
+    }
+    for(let t=0;t<400;t++){ if(rec(0)) return g.slice(); }
+    return null;
+  }
+  function solveCount(g,limit){
+    let count=0; const grid=g.slice();
+    function rec(pos){
+      if(count>=limit)return;
+      if(pos===N*N){if(distOk(grid))count++;return;}
+      if(grid[pos]!==-1){rec(pos+1);return;}
+      for(const v of [0,1]){grid[pos]=v;if(incOk(grid,pos))rec(pos+1);grid[pos]=-1;}
+    }
+    rec(0); return count;
+  }
+  function makePuzzle(f){
+    const p=f.slice(); const idx=shuffle([...Array(N*N).keys()]);
+    for(const i of idx){const bak=p[i];p[i]=-1;if(solveCount(p,2)!==1)p[i]=bak;}
+    return p;
+  }
+  function constraintsOk(g){
+    for(let i=0;i<N;i++){
+      let z=0,o=0; for(let j=0;j<N;j++){const v=g[i*N+j];if(v===0)z++;else if(v===1)o++;else return false; if(z>N/2||o>N/2)return false;}
+      z=0;o=0; for(let j=0;j<N;j++){const v=g[j*N+i];if(v===0)z++;else if(v===1)o++;else return false; if(z>N/2||o>N/2)return false;}
+    }
+    for(let p=0;p<N*N;p++){ if(g[p]===-1) return false; }
+    return distOk(g);
+  }
+  function build(){
+    gridEl.innerHTML='';cells=[];
+    for(let i=0;i<N*N;i++){
+      const d=document.createElement('div');d.className='cell';
+      if(puzzle[i]!==-1) d.classList.add('clue');
+      d.addEventListener('pointerdown',()=>click(i));
+      gridEl.appendChild(d);cells.push(d);
+    }
+    render();
+  }
+  function render(){
+    let left=0;
+    for(let i=0;i<N*N;i++){
+      const d=cells[i];d.classList.remove('zero','one');
+      if(cur[i]===-1){d.textContent='';left++;} 
+      else {d.textContent=cur[i]; if(puzzle[i]===-1) d.classList.add(cur[i]===0?'zero':'one');}
+    }
+    leftEl.textContent=left;
+  }
+  function click(i){
+    if(!running)return;
+    if(puzzle[i]!==-1)return;
+    cur[i]= cur[i]===-1?0:(cur[i]===0?1:-1);
+    if(cur[i]!==-1){
+      if(cur[i]!==full[i] && !wrongSet.has(i)){wrongSet.add(i);mistakes++;mistEl.textContent=mistakes;}
+      else if(cur[i]===full[i]){wrongSet.delete(i);}
+    } else { wrongSet.delete(i); }
+    render();
+    checkWin();
+  }
+  function checkWin(){
+    if(cur.includes(-1))return;
+    if(constraintsOk(cur)) win();
+  }
+  function win(){
+    running=false;cancelAnimationFrame(rafId);
+    const t=Math.floor((performance.now()-startT)/1000);
+    const score=Math.max(0,1000 - t*4 - mistakes*20);
+    msg.textContent='完成！用时 '+t+' 秒，失误 '+mistakes+'，得分 '+score+'　点击开始再来一局';
+    startBtn.textContent='再玩一次';
+    try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  }
+  function loop(){
+    if(!running)return;
+    const t=Math.floor((performance.now()-startT)/1000);
+    timeEl.textContent=t;
+    rafId=requestAnimationFrame(loop);
+  }
+  function start(){
+    full=genFull();
+    if(!full){msg.textContent='生成失败，请重试';return;}
+    puzzle=makePuzzle(full);
+    cur=puzzle.slice();
+    mistakes=0;wrongSet.clear();mistEl.textContent=0;timeEl.textContent=0;
+    build();
+    running=true;startT=performance.now();
+    msg.textContent='填入 0 / 1 完成逻辑网格';
+    startBtn.textContent='重新开始';
+    cancelAnimationFrame(rafId);loop();
+  }
+  startBtn.addEventListener('click',start);
+})();
+</script></body></html>

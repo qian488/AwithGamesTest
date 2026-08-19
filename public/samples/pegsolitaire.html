@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>孔明棋</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;}
+#hud{display:flex;gap:18px;font-size:18px;font-weight:700;}
+#hud span{color:#ffd24a;}
+#board{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:min(92vw,420px);}
+.cell{aspect-ratio:1/1;border-radius:50%;background:#15151a;box-shadow:inset 0 2px 4px rgba(0,0,0,.6);}
+.cell.hole{background:radial-gradient(circle at 50% 35%,#3a3a44,#23232b);}
+.cell.peg{background:radial-gradient(circle at 50% 35%,#9aa0b5,#4a4d5e);cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 2px 3px rgba(255,255,255,.25);}
+.cell.sel{outline:3px solid #ffd24a;outline-offset:-2px;}
+.cell.movable{box-shadow:0 0 0 2px #5b8cff inset;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;}
+#msg{font-size:15px;min-height:20px;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">孔明棋</div>
+<div id="hud">剩余 <span id="left">32</span>　步数 <span id="moves">0</span></div>
+<div id="board"></div>
+<button id="start">重新开始</button>
+<div id="msg">点击棋子，再点高亮的空位跳吃</div>
+</div>
+<script>
+(function(){
+const boardEl=document.getElementById('board'),leftEl=document.getElementById('left'),movesEl=document.getElementById('moves'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+let cells=[],state=[],sel=-1,moves=0;
+function hasHole(r,c){if(r<0||r>6||c<0||c>6)return false;if((r<2||r>4)&&(c<2||c>4))return false;return true;}
+function build(){
+  boardEl.innerHTML='';cells=[];state=[];sel=-1;moves=0;
+  for(let r=0;r<7;r++){const row=[];
+    for(let c=0;c<7;c++){
+      const d=document.createElement('div');
+      if(hasHole(r,c)){
+        d.className='cell hole';
+        const peg=!(r===3&&c===3);
+        row.push(peg);
+        d.addEventListener('pointerdown',()=>onCell(r*7+c));
+      }else{d.className='cell';row.push(null);d.style.visibility='hidden';}
+      boardEl.appendChild(d);cells.push(d);
+    }
+    state.push(row);
+  }
+  render();
+}
+function pegCount(){let n=0;for(const row of state)for(const v of row)if(v===true)n++;return n;}
+function legalMoves(){
+  const res=[];
+  const dirs=[[0,1],[0,-1],[1,0],[-1,0]];
+  for(let r=0;r<7;r++)for(let c=0;c<7;c++){
+    if(state[r][c]!==true)continue;
+    for(const[dr,dc]of dirs){
+      const mr=r+dr,mc=c+dc,tr=r+2*dr,tc=c+2*dc;
+      if(hasHole(mr,mc)&&hasHole(tr,tc)&&state[mr][mc]===true&&state[tr][tc]===false)
+        res.push([r*7+c,tr*7+tc]);
+    }
+  }
+  return res;
+}
+function render(){
+  for(let r=0;r<7;r++)for(let c=0;c<7;c++){
+    const v=state[r][c];if(v===null)continue;
+    const el=cells[r*7+c];
+    el.className='cell hole'+(v?' peg':'')+(r*7+c===sel?' sel':'');
+  }
+  if(sel>=0){
+    const moves=legalFrom(sel);
+    for(const[,d]of moves)cells[d].className+=' movable';
+  }
+  leftEl.textContent=pegCount();movesEl.textContent=moves;
+}
+function legalFrom(i){
+  const r=(i/7)|0,c=i%7,res=[];
+  const dirs=[[0,1],[0,-1],[1,0],[-1,0]];
+  for(const[dr,dc]of dirs){
+    const mr=r+dr,mc=c+dc,tr=r+2*dr,tc=c+2*dc;
+    if(hasHole(mr,mc)&&hasHole(tr,tc)&&state[mr][mc]===true&&state[tr][tc]===false)
+      res.push([i,tr*7+tc]);
+  }
+  return res;
+}
+function onCell(i){
+  if(state[(i/7)|0][i%7]===null)return;
+  if(sel<0){
+    if(state[(i/7)|0][i%7]===true){sel=i;render();}
+    return;
+  }
+  if(i===sel){sel=-1;render();return;}
+  if(state[(i/7)|0][i%7]===true){sel=i;render();return;}
+  const mv=legalFrom(sel).find(m=>m[1]===i);
+  if(mv){doMove(sel,i);sel=-1;}
+  else{sel=-1;render();}
+}
+function doMove(from,to){
+  const fr=(from/7)|0,fc=from%7,tr=(to/7)|0,tc=to%7;
+  const mr=fr+(tr-fr)/2,mc=fc+(tc-fc)/2;
+  state[fr][fc]=false;state[mr][mc]=false;state[tr][tc]=true;
+  moves++;render();checkEnd();
+}
+function checkEnd(){
+  const movesLeft=legalMoves().length,n=pegCount();
+  if(n===1){msg.textContent='太棒了！只剩 1 颗棋子，你赢了！';try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}}
+  else if(movesLeft===0){msg.textContent='无棋可走，剩余 '+n+' 颗。点击重新开始再试。';}
+  else msg.textContent='继续跳吃，目标剩 1 颗';
+}
+startBtn.addEventListener('click',()=>{build();msg.textContent='点击棋子，再点高亮的空位跳吃';});
+build();
+})();
+</script></body></html>

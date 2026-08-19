@@ -1,0 +1,16 @@
+[
+  "blockpuzzle.html :: bodyHtml-not-at-end",
+  "bouncy.html :: bodyHtml-not-at-end",
+  "clicker.html :: bodyHtml-not-at-end",
+  "connect4.html :: bodyHtml-not-at-end",
+  "flow.html :: bodyHtml-not-at-end",
+  "ghosthunt.html :: bodyHtml-not-at-end",
+  "goblin.html :: bodyHtml-not-at-end",
+  "nonogram.html :: bodyHtml-not-at-end",
+  "panda.html :: bodyHtml-not-at-end",
+  "sokoban.html :: multi-bodyHtml(2)",
+  "tavern.html :: bodyHtml-not-at-end",
+  "unblock.html :: bodyHtml-not-at-end",
+  "wackabot.html :: bodyHtml-not-at-end",
+  "whack.html :: bodyHtml-not-at-end"
+]

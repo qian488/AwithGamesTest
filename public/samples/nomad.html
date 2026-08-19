@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>游牧部落</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px;max-width:480px;margin:0 auto;}
+#title{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:14px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud span{color:#ffd24a;}
+#bars{width:min(92vw,360px);}
+.bar{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px;}
+.bar .lab{width:36px;}
+.bar .track{flex:1;height:14px;background:#2a2a31;border-radius:7px;overflow:hidden;}
+.bar .fill{height:100%;border-radius:7px;}
+.bfood{background:#6abf69;}.bwater{background:#5b9cff;}.bpop{background:#ffb45b;}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(92vw,360px);}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:10px;font-size:14px;cursor:pointer;}
+button:disabled{opacity:.45;cursor:default;}
+button.start{background:#3fae6f;}
+#msg{font-size:14px;min-height:36px;text-align:center;max-width:360px;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #636d7c, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div id="title">🐪 游牧部落</div>
+<div id="hud">天数 <span id="day">0</span>　食物 <span id="food">10</span>　水 <span id="water">10</span>　人口 <span id="pop">5</span></div>
+<div id="bars">
+  <div class="bar"><span class="lab">食物</span><div class="track"><div class="fill bfood" id="ffood" style="width:50%"></div></div></div>
+  <div class="bar"><span class="lab">水</span><div class="track"><div class="fill bwater" id="fwater" style="width:50%"></div></div></div>
+  <div class="bar"><span class="lab">人口</span><div class="track"><div class="fill bpop" id="fpop" style="width:40%"></div></div></div>
+</div>
+<div class="actions">
+  <button id="a1">🏹 狩猎 (+食物)</button>
+  <button id="a2">💧 寻水 (+水)</button>
+  <button id="a3">🐪 迁徙 (+食+水)</button>
+  <button id="a4">🔥 休整 (+人口)</button>
+</div>
+<button id="start" class="start">开始游戏</button>
+<div id="msg">管理部落资源，存活尽可能多的天数。每天按人口消耗食物和水，归零即失败。</div>
+</div>
+<script>
+(function(){
+  const dayEl=document.getElementById('day'),foodEl=document.getElementById('food'),waterEl=document.getElementById('water'),popEl=document.getElementById('pop');
+  const ffood=document.getElementById('ffood'),fwater=document.getElementById('fwater'),fpop=document.getElementById('fpop');
+  const msg=document.getElementById('msg'),startBtn=document.getElementById('start');
+  const acts=[document.getElementById('a1'),document.getElementById('a2'),document.getElementById('a3'),document.getElementById('a4')];
+  let day,food,water,pop,running,over;
+  const MAXFOOD=30,MAXWATER=30,MAXPOP=12;
+  function render(){
+    dayEl.textContent=day;foodEl.textContent=food;waterEl.textContent=water;popEl.textContent=pop;
+    ffood.style.width=Math.max(0,Math.min(100,food/MAXFOOD*100))+'%';
+    fwater.style.width=Math.max(0,Math.min(100,water/MAXWATER*100))+'%';
+    fpop.style.width=Math.max(0,Math.min(100,pop/MAXPOP*100))+'%';
+    acts.forEach(function(b){b.disabled=!running||over;});
+  }
+  function rnd(n){return Math.floor(Math.random()*n);}
+  function act(type){
+    if(!running||over)return;
+    let note='';
+    if(type===1){food+=6;if(rnd(10)<3){pop=Math.max(1,pop-1);note=' 但有人受伤(-1人口)';}}
+    else if(type===2){water+=6;if(rnd(10)<2){water-=2;note=' 但水源干涸';}}
+    else if(type===3){food+=3;water+=3;if(rnd(10)<5){pop=Math.min(MAXPOP,pop+1);note=' 结识新同伴(+1人口)';}}
+    else if(type===4){pop=Math.min(MAXPOP,pop+1);food-=2;note=' 休整恢复';}
+    food=Math.min(MAXFOOD,food);water=Math.min(MAXWATER,water);
+    food-=pop;water-=pop;
+    day++;
+    const ev=rnd(12);
+    if(ev===0){water-=4;note+=' 沙尘暴(-4水)';}
+    else if(ev===1){food+=4;note+=' 发现绿洲(+4食物)';}
+    food=Math.min(MAXFOOD,food);water=Math.min(MAXWATER,water);
+    if(food<0||water<0){lose();return;}
+    food=Math.max(0,food);water=Math.max(0,water);
+    msg.textContent='第 '+day+' 天：'+note.trim();
+    render();
+  }
+  function lose(){
+    over=true;running=false;render();
+    const score=day*10+pop*5;
+    msg.textContent='第 '+day+' 天部落瓦解… 存活 '+day+' 天　得分 '+score;
+    startBtn.textContent='再玩一次';
+    try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  }
+  function start(){
+    day=0;food=10;water=10;pop=5;over=false;running=true;
+    startBtn.textContent='重新开始';
+    msg.textContent='选择每日行动以维持生存';
+    render();
+  }
+  acts[0].addEventListener('click',function(){act(1);});
+  acts[1].addEventListener('click',function(){act(2);});
+  acts[2].addEventListener('click',function(){act(3);});
+  acts[3].addEventListener('click',function(){act(4);});
+  startBtn.addEventListener('click',start);
+  render();
+})();
+</script></body></html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>德州扑克</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui,sans-serif;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:10px;}
+h1{font-size:20px;font-weight:700;}
+#hud{display:flex;gap:14px;font-size:15px;font-weight:700;flex-wrap:wrap;justify-content:center;}
+#hud b{color:#ffd24a;}
+#table{position:relative;width:min(94vw,560px);background:linear-gradient(#2a4d3a,#173022);border:3px solid #14432c;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;}
+.seat{display:flex;align-items:center;gap:8px;}
+.seat .name{font-size:13px;min-width:46px;font-weight:700;}
+.seat .chips{font-size:12px;color:#ffd24a;}
+.seat .hand{display:flex;gap:4px;flex-wrap:wrap;}
+.seat.me{flex-direction:column;align-items:center;gap:4px;}
+.center{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+#pot{font-size:15px;color:#ffd24a;font-weight:700;text-align:center;}
+.card{position:relative;width:42px;height:60px;background:#f6f4ec;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.5);flex:0 0 auto;user-select:none;}
+.card .r{position:absolute;top:3px;left:5px;font-size:14px;font-weight:700;}
+.card .s{position:absolute;bottom:3px;right:5px;font-size:18px;}
+.card.down{background:repeating-linear-gradient(45deg,#3a3a55,#3a3a55 6px,#2c2c44 6px,#2c2c44 12px);}
+.card.sel{outline:3px solid #5b8cff;transform:translateY(-8px);}
+.card.play{cursor:pointer;}
+#controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:15px;cursor:pointer;}
+button:disabled{opacity:.4;cursor:default;}
+button.alt{background:#444;}
+#msg{font-size:14px;min-height:20px;text-align:center;color:#cdd;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #7f6363, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<h1>德州扑克 · 5张抽牌</h1>
+<div id="hud">筹码 <b id="chips">100</b>　第 <b id="round">0</b> 局　目标 <b>250</b></div>
+<div id="table">
+  <div class="seat" id="seat1"><span class="name">AI-1</span><span class="chips" id="c1"></span><span class="hand" id="h1"></span></div>
+  <div class="center">
+    <div class="seat" id="seat2"><span class="name">AI-2</span><span class="chips" id="c2"></span><span class="hand" id="h2"></span></div>
+    <div id="pot">底池 0</div>
+    <div class="seat" id="seat3"><span class="name">AI-3</span><span class="chips" id="c3"></span><span class="hand" id="h3"></span></div>
+  </div>
+  <div class="seat me"><span class="name">你</span><span class="chips" id="c0"></span><span class="hand" id="h0"></span></div>
+</div>
+<div id="controls">
+  <button id="start">开始游戏</button>
+  <button id="draw" disabled>换牌</button>
+  <button id="next" disabled style="display:none">下一局</button>
+</div>
+<div id="msg">点击开始，发牌后选牌再换牌</div>
+</div>
+<script>
+(function(){
+const SUITS=[{s:'♠',c:'#222'},{s:'♥',c:'#d23'},{s:'♦',c:'#d23'},{s:'♣',c:'#222'}];
+const RANK={1:'A',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K'};
+const HANDNAME=['高牌','一对','两对','三条','顺子','同花','葫芦','四条','同花顺'];
+const chipsEl=document.getElementById('chips'),roundEl=document.getElementById('round'),potEl=document.getElementById('pot');
+const msg=document.getElementById('msg'),startBtn=document.getElementById('start'),drawBtn=document.getElementById('draw'),nextBtn=document.getElementById('next');
+const seatEls=[document.getElementById('h0'),document.getElementById('h1'),document.getElementById('h2'),document.getElementById('h3')];
+const chipEls=[document.getElementById('c0'),document.getElementById('c1'),document.getElementById('c2'),document.getElementById('c3')];
+let players=[],deck=[],selected=new Set(),phase='idle',pot=0,round=0,running=false,rafId=0,timer=0;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function newDeck(){const d=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)d.push({r:r,s:s});return shuffle(d);}
+function drawN(n){const out=[];for(let i=0;i<n;i++)out.push(deck.pop());return out;}
+
+function cardEl(card,opts){opts=opts||{};const d=document.createElement('div');d.className='card'+(opts.down?' down':'')+(opts.sel?' sel':'');
+  if(opts.down){d.innerHTML='<span class="s" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aab;font-size:18px">★</span>';}
+  else{const suit=SUITS[card.s];d.style.color=suit.c;d.innerHTML='<span class="r">'+RANK[card.r]+'</span><span class="s">'+suit.s+'</span>';}
+  if(opts.click)d.addEventListener('pointerdown',opts.click);return d;}
+
+function renderSeat(i,down,reveal){
+  const el=seatEls[i];el.innerHTML='';
+  players[i].hand.forEach((c,idx)=>{
+    const show=!down||reveal;
+    const isMe=(i===0);
+    const el2=cardEl(c,{down:!show,sel:isMe&&selected.has(idx),click:isMe&&phase==='draw'?()=>toggle(idx):null});
+    el.appendChild(el2);
+  });
+}
+function renderAll(down,reveal){for(let i=0;i<4;i++)renderSeat(i,down,reveal);updateChips();}
+function updateChips(){for(let i=0;i<4;i++)chipEls[i].textContent=players[i].chips+'♥';}
+function toggle(i){if(phase!=='draw')return;if(selected.has(i))selected.delete(i);else selected.add(i);renderSeat(0,false,false);}
+
+function eval5(cards){
+  const ranks=cards.map(c=>c.r).sort((a,b)=>a-b);
+  const suits=cards.map(c=>c.s);
+  const isFlush=suits.every(s=>s===suits[0]);
+  const cnt={};ranks.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  const counts=Object.values(cnt).sort((a,b)=>b-a);
+  const uniq=[...new Set(ranks)];
+  let isStraight=false,hi=0;
+  if(uniq.length===5){
+    if(uniq[4]-uniq[0]===4){isStraight=true;hi=uniq[4];}
+    else if(uniq[0]===1&&uniq[1]===2&&uniq[2]===3&&uniq[3]===4&&uniq[4]===5){isStraight=true;hi=5;}
+  }
+  if(isStraight&&isFlush)return{r:8,t:[hi]};
+  if(counts[0]===4){const q=ranks.filter(r=>cnt[r]===4)[0];const k=ranks.filter(r=>cnt[r]===1)[0];return{r:7,t:[q,k]};}
+  if(counts[0]===3&&counts[1]===2){const tr=ranks.filter(r=>cnt[r]===3)[0];const pr=ranks.filter(r=>cnt[r]===2)[0];return{r:6,t:[tr,pr]};}
+  if(isFlush)return{r:5,t:ranks.slice().reverse()};
+  if(isStraight)return{r:4,t:[hi]};
+  if(counts[0]===3){const tr=ranks.filter(r=>cnt[r]===3)[0];const ks=ranks.filter(r=>cnt[r]===1).sort((a,b)=>b-a);return{r:3,t:[tr,ks[0],ks[1]]};}
+  if(counts[0]===2&&counts[1]===2){const ps=ranks.filter(r=>cnt[r]===2).sort((a,b)=>b-a);const k=ranks.filter(r=>cnt[r]===1)[0];return{r:2,t:[ps[0],ps[1],k]};}
+  if(counts[0]===2){const pr=ranks.filter(r=>cnt[r]===2)[0];const ks=ranks.filter(r=>cnt[r]===1).sort((a,b)=>b-a);return{r:1,t:[pr,ks[0],ks[1],ks[2]]};}
+  return{r:0,t:ranks.slice().reverse()};
+}
+function cmp(a,b){if(a.r!==b.r)return a.r-b.r;for(let i=0;i<a.t.length;i++){if(a.t[i]!==b.t[i])return a.t[i]-b.t[i];}return 0;}
+
+function aiDiscard(hand){
+  const cnt={};hand.forEach(c=>cnt[c.r]=(cnt[c.r]||0)+1);
+  const keep=new Set();
+  hand.forEach(c=>{if(cnt[c.r]>=2||c.r>=11||c.r===1)keep.add(c);});
+  let disc=hand.filter(c=>!keep.has(c));
+  if(disc.length===0){const sor=[...hand].sort((a,b)=>a.r-b.r);const lone=sor.find(c=>cnt[c.r]===1);disc=[lone||sor[0]];}
+  return disc;
+}
+
+function start(){
+  cancelAnimationFrame(rafId);clearTimeout(timer);
+  if(!players.length||players[0].chips<=0||players[0].chips>=250){
+    players=[{chips:100,hand:[]},{chips:100,hand:[]},{chips:100,hand:[]},{chips:100,hand:[]}];
+    round=0;
+  }
+  if(players[0].chips<=0){gameOver(false);return;}
+  round++;roundEl.textContent=round;
+  deck=newDeck();pot=0;selected.clear();phase='draw';
+  for(let i=0;i<4;i++){const a=Math.min(5,players[i].chips);players[i].chips-=a;pot+=a;players[i].hand=drawN(5);}
+  potEl.textContent='底池 '+pot;
+  drawBtn.disabled=false;nextBtn.style.display='none';nextBtn.disabled=true;startBtn.disabled=true;
+  msg.textContent='选择要丢弃的牌（点击），然后点换牌';
+  renderAll(true,false);
+  running=true;rafId=requestAnimationFrame(loop);
+}
+function loop(){if(!running)return;rafId=requestAnimationFrame(loop);}
+
+function doDraw(){
+  if(phase!=='draw')return;
+  const myHand=players[0].hand;
+  const idxs=[...selected].sort((a,b)=>b-a);
+  idxs.forEach(i=>{myHand.splice(i,1);});
+  const need=idxs.length;
+  const redraw=drawN(need);
+  myHand.push(...redraw);
+  selected.clear();
+  // AI discard+draw
+  for(let i=1;i<4;i++){
+    const d=aiDiscard(players[i].hand);
+    const di=d.map(c=>players[i].hand.indexOf(c)).sort((a,b)=>b-a);
+    di.forEach(k=>players[i].hand.splice(k,1));
+    players[i].hand.push(...drawN(d.length));
+  }
+  phase='showdown';drawBtn.disabled=true;
+  renderAll(true,false);
+  msg.textContent='开牌！';
+  timer=setTimeout(reveal,750);
+}
+function reveal(){
+  renderAll(false,true);
+  const evals=players.map(p=>eval5(p.hand));
+  let best=0;for(let i=0;i<4;i++)if(cmp(evals[i],evals[best])>0)best=i;
+  const winners=[];for(let i=0;i<4;i++)if(cmp(evals[i],evals[best])===0)winners.push(i);
+  const share=Math.floor(pot/winners.length);
+  winners.forEach((w,wi)=>{players[w].chips+=share+(wi===0?(pot-share*winners.length):0);});
+  let txt='底池 '+pot+' → ';
+  winners.forEach((w,i)=>{txt+=(w===0?'你':('AI-'+(w)))+(i<winners.length-1?'、':'');});
+  txt+=' 赢得 ( '+HANDNAME[evals[best].r]+' )';
+  msg.textContent=txt;
+  potEl.textContent='底池 0';
+  updateChips();
+  phase='idle';running=false;cancelAnimationFrame(rafId);
+  if(players[0].chips<=0){gameOver(false);return;}
+  if(players[0].chips>=250){gameOver(true);return;}
+  nextBtn.style.display='inline-block';nextBtn.disabled=false;startBtn.disabled=false;startBtn.textContent='重开(筹码归零)';
+}
+function gameOver(win){
+  running=false;cancelAnimationFrame(rafId);clearTimeout(timer);
+  try{window.parent.postMessage({type:'awith-score',score:players[0].chips},'*');}catch(e){}
+  drawBtn.disabled=true;nextBtn.style.display='none';startBtn.disabled=false;startBtn.textContent='再来一局';
+  msg.textContent=win?'🎉 你达到了 250 筹码，胜利！':'💀 筹码归零，游戏结束';
+}
+startBtn.addEventListener('click',start);
+drawBtn.addEventListener('click',doDraw);
+nextBtn.addEventListener('click',start);
+})();
+</script></body></html>

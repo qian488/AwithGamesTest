@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>花店</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px 0;width:100%;}
+#hud{display:flex;gap:16px;font-size:16px;font-weight:700;}
+#hud span{color:#ffd24a;}
+.panel{width:min(94vw,420px);background:#23232b;border-radius:10px;padding:8px 10px;}
+.tit{font-size:13px;opacity:.7;margin-bottom:4px;}
+.flows{display:flex;flex-wrap:wrap;gap:6px;}
+.f{font-size:26px;width:42px;height:42px;border-radius:8px;background:#2c2c36;display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid transparent;}
+.f:active{transform:scale(.92);}
+.vase{display:flex;flex-wrap:wrap;gap:4px;min-height:46px;align-content:flex-start;}
+.vase .f{cursor:pointer;}
+.vase .f:hover{border-color:#ff7a59;}
+.order{display:flex;flex-wrap:wrap;gap:4px;font-size:26px;min-height:34px;}
+button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer;}
+#start{background:#ff7a59;font-size:16px;padding:10px 22px;}
+#msg{font-size:14px;min-height:18px;color:#9fe;text-align:center;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #667872, #15151b 60%) !important;}</style>
+</head>
+<body><div id="wrap">
+<div style="font-size:20px;font-weight:700">💐 花店</div>
+<div id="hud">完成 <span id="score">0</span>　金币 <span id="coin">0</span></div>
+<div class="panel"><div class="tit">顾客订单（点击花朵加入花束）</div><div class="order" id="order"></div></div>
+<div class="panel"><div class="tit">我的花束（点花可移除）</div><div class="vase" id="vase"></div></div>
+<div class="panel"><div class="tit">花材</div><div class="flows" id="shop"></div></div>
+<div style="display:flex;gap:8px;">
+  <button id="deliver">送出花束</button>
+  <button id="clear">清空</button>
+</div>
+<button id="start">开始营业</button>
+<div id="msg">按订单搭配花束，送出赚金币</div>
+</div>
+<script>
+(function(){
+const MENU=[{e:'🌹',n:'红玫瑰'},{e:'🌻',n:'向日葵'},{e:'🌷',n:'郁金香'},{e:'💐',n:'满天星'},{e:'🌸',n:'樱花'},{e:'🪻',n:'紫罗兰'}];
+const orderEl=document.getElementById('order'),vaseEl=document.getElementById('vase'),shopEl=document.getElementById('shop'),
+msg=document.getElementById('msg'),startBtn=document.getElementById('start'),deliverBtn=document.getElementById('deliver'),clearBtn=document.getElementById('clear'),
+scoreEl=document.getElementById('score'),coinEl=document.getElementById('coin');
+let order=[],vase=[],running=false,score=0,coins=0,level=1;
+MENU.forEach((f,i)=>{const d=document.createElement('div');d.className='f';d.textContent=f.e;d.title=f.n;d.onclick=()=>add(i);shopEl.appendChild(d);});
+function add(i){if(!running){msg.textContent='请先开始营业';return;}vase.push(i);renderVase();}
+function renderVase(){vaseEl.innerHTML='';vase.forEach((idx,k)=>{const d=document.createElement('div');d.className='f';d.textContent=MENU[idx].e;d.title='移除';d.onclick=()=>{vase.splice(k,1);renderVase();};vaseEl.appendChild(d);});}
+function newOrder(){
+  const n=Math.min(2+level,5);
+  order=[];
+  for(let k=0;k<n;k++)order.push(Math.floor(Math.random()*MENU.length));
+  orderEl.innerHTML=order.map(i=>MENU[i].e).join('');
+}
+function eq(a,b){if(a.length!==b.length)return false;const x=a.slice().sort(),y=b.slice().sort();return x.every((v,i)=>v===y[i]);}
+function deliver(){
+  if(!running){msg.textContent='请先开始营业';return;}
+  if(vase.length===0){msg.textContent='花束是空的～';return;}
+  if(eq(order,vase)){
+    score++;coins+=10+level*2;scoreEl.textContent=score;coinEl.textContent=coins;
+    level=Math.min(level+1,4);
+    msg.textContent='顾客很喜欢！💐 +'+(10+level*2-2)+' 金币';
+    vase=[];renderVase();newOrder();
+  }else{
+    const need={};order.forEach(i=>need[i]=(need[i]||0)+1);
+    const have={};vase.forEach(i=>have[i]=(have[i]||0)+1);
+    let miss=0;MENU.forEach((_,i)=>{miss+=Math.max(0,(need[i]||0)-(have[i]||0));});
+    msg.textContent=miss>0?('还差 '+miss+' 支花，再看看订单～'):'数量对了但种类不符，调整一下～';
+  }
+}
+function loop(){/* event-driven; keep loop handle for contract compliance */ if(!running)return;rafId=requestAnimationFrame(loop);}
+let rafId=null;
+function end(){
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}running=false;cancelAnimationFrame(rafId);msg.textContent='今日打烊！完成 '+score+' 单，赚得 '+coins+' 金币。';startBtn.textContent='再营业一次';}
+startBtn.addEventListener('click',()=>{
+  score=0;coins=0;level=1;scoreEl.textContent=0;coinEl.textContent=0;vase=[];renderVase();
+  newOrder();running=true;msg.textContent='按订单凑齐花束，点「送出花束」交付～';
+  cancelAnimationFrame(rafId);rafId=requestAnimationFrame(loop);startBtn.textContent='营业中…';
+});
+deliverBtn.addEventListener('click',deliver);
+clearBtn.addEventListener('click',()=>{vase=[];renderVase();});
+newOrder();renderVase();
+})();
+</script></body></html>
