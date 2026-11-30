@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Cratepush · 箱推移谜</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0e1320;color:#e6ecff;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  canvas{background:#10182b;border:1px solid #25324d;border-radius:10px;touch-action:none;max-width:94vw}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#22304d;color:#9fb3e0;margin-left:6px}
+  .hint{color:#7e8aa6;font-size:12px;margin-top:8px;text-align:center;max-width:520px}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#16203a;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#3aa0ff;color:#06101f;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>箱推移谜 <span class="tag">Cratepush</span></h1>
+<div class="sub">回合制空间解谜：把所有箱子推到目标格。没有时间、没有敌人，只有"推一步算一步"的逻辑</div>
+<canvas id="cv" width="520" height="360"></canvas>
+<div class="hint">方向键 / WASD 移动角色推箱；把每个箱子推到发光的目标格即过关。点格子也能朝那个方向走一步。</div>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">通关</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 关卡（# 墙  . 目标  $ 箱  * 箱在目标  @ 玩家  + 玩家在目标） =====================
+const LEVELS = [
+  [ "#######",
+    "#     #",
+    "# @$ .#",
+    "#     #",
+    "#######" ],
+  [ "#######",
+    "#.   .#",
+    "# $@$ #",
+    "#     #",
+    "#######" ],
+  [ "########",
+    "#  .   #",
+    "#  $   #",
+    "# @ $  #",
+    "#  .   #",
+    "########" ],
+  [ "########",
+    "#. $  .#",
+    "#  @   #",
+    "# $  $ #",
+    "#.   . #",
+    "########" ],
+];
+
+const DIRS = { up:{x:0,y:-1}, down:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0} };
+const DIR_KEYS = ['up','down','left','right'];
+const CELL = 44, GAP = 4;
+
+// ===================== 状态 =====================
+let cv, ctx;
+let state = null;
+const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+function key(x,y){ return x+','+y; }
+function parseLevel(rows){
+  const walls=new Set(), targets=new Set(), boxes=new Set();
+  let player=null, W=0, H=rows.length;
+  for(let y=0;y<rows.length;y++){ W=Math.max(W,rows[y].length);
+    for(let x=0;x<rows[y].length;x++){ const c=rows[y][x];
+      if(c==='#') walls.add(key(x,y));
+      else if(c==='.'||c==='*'||c==='+') targets.add(key(x,y));
+      if(c==='$'||c==='*') boxes.add(key(x,y));
+      if(c==='@'||c==='+') player={x,y};
+    } }
+  return { W, H, walls, targets, boxes, player };
+}
+function newState(){ return { level:0, W:0,H:0, walls:new Set(), targets:new Set(), boxes:new Set(), player:null,
+  phase:'player', moves:0, levelMoves:0, reason:'', trace:[], solution:null, solIdx:0, score:0 }; }
+
+function startLevel(i){
+  const L = parseLevel(LEVELS[i]);
+  state.level = i; state.W=L.W; state.H=L.H; state.walls=L.walls; state.targets=L.targets;
+  state.boxes = new Set(L.boxes); state.player = { x:L.player.x, y:L.player.y };
+  state.phase='player'; state.levelMoves=0; state.solution=null; state.solIdx=0;
+}
+function init(){ state=newState(); startLevel(0); computeSolution(); if(ctx) draw(); }
+
+// ===================== 移动 =====================
+function tryMove(dirName){
+  const d=DIRS[dirName]; if(!d) return false;
+  const nx=state.player.x+d.x, ny=state.player.y+d.y;
+  if(state.walls.has(key(nx,ny))) return false;
+  const bk=key(nx,ny);
+  if(state.boxes.has(bk)){
+    const bx=nx+d.x, by=ny+d.y;
+    if(state.walls.has(key(bx,by)) || state.boxes.has(key(bx,by))) return false; // 推不动
+    state.boxes.delete(bk); state.boxes.add(key(bx,by));
+  }
+  state.player={x:nx,y:ny};
+  state.moves++; state.levelMoves++;
+  return true;
+}
+function levelSolved(){ for(const b of state.boxes) if(!state.targets.has(b)) return false; return state.boxes.size>0; }
+function afterMove(){
+  if(levelSolved()){
+    state.score += 100 + Math.max(0, 60 - state.levelMoves)*2;
+    if(state.level < LEVELS.length-1){ startLevel(state.level+1); computeSolution(); }
+    else { state.phase='win'; state.reason='cleared'; }
+  }
+}
+function applyAction(a){
+  if(state.phase!=='player' || !a || a.kind!=='move') return false;
+  const ok = tryMove(a.dir);
+  if(ok) afterMove();
+  return ok;
+}
+
+// ===================== Bot：pro = BFS 求解器 =====================
+function bfsSolve(){
+  // 状态：玩家位置 + 箱子集合。返回方向序列。
+  const start = { px:state.player.x, py:state.player.y, boxes:[...state.boxes].sort().join('|') };
+  const goal = (boxes) => { for(const b of boxes.split('|')) if(!state.targets.has(b)) return false; return boxes.length>0; };
+  const enc = s => s.px+','+s.py+';'+s.boxes;
+  const seen = new Set([enc(start)]);
+  let queue=[{ s:start, path:[] }];
+  let expanded=0;
+  while(queue.length){
+    const cur=queue.shift();
+    if(goal(cur.s.boxes)) return cur.path;
+    if(++expanded>300000) return null; // 安全阀
+    const boxSet=new Set(cur.s.boxes? cur.s.boxes.split('|'):[]);
+    for(const dn of DIR_KEYS){
+      const d=DIRS[dn];
+      const nx=cur.s.px+d.x, ny=cur.s.py+d.y;
+      if(state.walls.has(key(nx,ny))) continue;
+      const bk=key(nx,ny);
+      let nboxes=cur.s.boxes;
+      if(boxSet.has(bk)){
+        const bx=nx+d.x, by=ny+d.y;
+        if(state.walls.has(key(bx,by)) || boxSet.has(key(bx,by))) continue;
+        const arr=cur.s.boxes.split('|').filter(x=>x!==bk); arr.push(key(bx,by)); arr.sort();
+        nboxes=arr.join('|');
+      }
+      const ns={ px:nx, py:ny, boxes:nboxes };
+      const ek=enc(ns);
+      if(seen.has(ek)) continue; seen.add(ek);
+      queue.push({ s:ns, path:cur.path.concat(dn) });
+    }
+  }
+  return null;
+}
+function computeSolution(){ try{ state.solution = bfsSolve(); }catch(e){ state.solution=null; } state.solIdx=0; }
+
+function botPlan(strategy){
+  if(state.phase!=='player') return null;
+  if(strategy==='pro'){
+    if(state.solution && state.solIdx < state.solution.length) return { kind:'move', dir: state.solution[state.solIdx++] };
+    return null;
+  }
+  // naive：贪婪把"最近的未就位箱子"朝最近目标推；推不动就随机走；卡住/超步数判负
+  if(state.levelMoves > 140){ state.phase='lose'; state.reason='timeout'; return null; }
+  const boxes=[...state.boxes];
+  // 打乱一点顺序，避免每局完全一样
+  for(let i=boxes.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [boxes[i],boxes[j]]=[boxes[j],boxes[i]]; }
+  for(const b of boxes){
+    if(state.targets.has(b)) continue;
+    const [bx,by]=b.split(',').map(Number);
+    const t=nearestTarget(bx,by); if(!t) continue;
+    // 需要把箱子朝 (tx-bx, ty-by) 的方向推
+    const ddx=t.x-bx, ddy=t.y-by;
+    const cand=[];
+    if(ddx>0) cand.push('right'); if(ddx<0) cand.push('left');
+    if(ddy>0) cand.push('down'); if(ddy<0) cand.push('up');
+    for(const dn of cand){
+      const d=DIRS[dn];
+      // 玩家需站到箱子反方向，才能把它往 dn 推
+      const stand={ x:bx-d.x, y:by-d.y };
+      const stepDir=stepToward(state.player, stand);
+      if(stepDir) return { kind:'move', dir:stepDir };
+    }
+  }
+  // 没有可推的：随机走一步
+  const v=validMoves();
+  if(v.length) return { kind:'move', dir: v[Math.floor(Math.random()*v.length)] };
+  return null;
+}
+function nearestTarget(bx,by){
+  let best=null, bd=1e9;
+  for(const t of state.targets){ const [tx,ty]=t.split(',').map(Number); const dd=Math.abs(tx-bx)+Math.abs(ty-by); if(dd<bd){ bd=dd; best={x:tx,y:ty}; } }
+  return best;
+}
+function stepToward(from, to){
+  // 贪心一步缩短曼哈顿距离且可走
+  const opts=[];
+  if(to.x>from.x) opts.push('right'); if(to.x<from.x) opts.push('left');
+  if(to.y>from.y) opts.push('down'); if(to.y<from.y) opts.push('up');
+  for(const dn of opts){ const d=DIRS[dn]; const nx=from.x+d.x, ny=from.y+d.y;
+    if(!state.walls.has(key(nx,ny)) && !state.boxes.has(key(nx,ny))) return dn; }
+  // 退而求其次：任意可走
+  const v=validMoves(); return v.length? v[Math.floor(Math.random()*v.length)] : null;
+}
+function validMoves(){ const r=[]; for(const dn of DIR_KEYS){ const d=DIRS[dn]; const nx=state.player.x+d.x, ny=state.player.y+d.y;
+  if(state.walls.has(key(nx,ny))) continue; const bk=key(nx,ny); if(state.boxes.has(bk)){ const bx=nx+d.x,by=ny+d.y; if(state.walls.has(key(bx,by))||state.boxes.has(key(bx,by))) continue; } r.push(dn); } return r; }
+
+// ===================== 自动试玩（无头台调用） =====================
+function autoPlay(strategy, maxFrames){
+  init();
+  let frames=0, crash=null;
+  try{
+    while(state.phase!=='win' && state.phase!=='lose' && frames<(maxFrames||200000)){
+      if(state.phase!=='player'){ step(1/60); frames++; continue; }
+      const act = botPlan(strategy);
+      if(!act){ if(state.phase==='player'){ state.phase='lose'; state.reason = state.reason||'stuck'; } break; }
+      if(!applyAction(act)){ state.phase='lose'; state.reason='badmove'; break; }
+      frames++;
+    }
+  }catch(e){ crash = e.message + '\n' + (e.stack||''); }
+  return { win: state.phase==='win', crash, score: state.score, stages: state.level, reason: state.reason,
+           trace: state.trace.slice(), detail: { moves: state.moves, level: state.level } };
+}
+function step(dt){ /* 解谜无连续模拟，逻辑全在 applyAction；保留接口 */ }
+
+// ===================== 渲染（浏览器；无头 no-op） =====================
+function draw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,520,360);
+  const ox=20, oy=20;
+  for(let y=0;y<state.H;y++) for(let x=0;x<state.W;x++){
+    const X=ox+x*(CELL+GAP), Y=oy+y*(CELL+GAP);
+    if(state.walls.has(key(x,y))){ ctx.fillStyle='#2a3550'; ctx.fillRect(X,Y,CELL,CELL); continue; }
+    ctx.fillStyle='#16203a'; ctx.fillRect(X,Y,CELL,CELL);
+    if(state.targets.has(key(x,y))){ ctx.strokeStyle='#ffd24a'; ctx.lineWidth=2; ctx.strokeRect(X+6,Y+6,CELL-12,CELL-12); }
+  }
+  for(const b of state.boxes){ const [bx,by]=b.split(',').map(Number); const X=ox+bx*(CELL+GAP), Y=oy+by*(CELL+GAP);
+    ctx.fillStyle = state.targets.has(b)?'#46e08a':'#c98a3a'; ctx.fillRect(X+5,Y+5,CELL-10,CELL-10); }
+  const PX=ox+state.player.x*(CELL+GAP), PY=oy+state.player.y*(CELL+GAP);
+  ctx.fillStyle='#5be0ff'; ctx.beginPath(); ctx.arc(PX+CELL/2,PY+CELL/2,CELL/2-8,0,Math.PI*2); ctx.fill();
+}
+function frame(){
+  if(!ctx) return;
+  if(state.phase==='win'||state.phase==='lose'){
+    const ov=$('ov'); if(ov) ov.classList.add('show');
+    const t=$('ovt'); if(t) t.textContent = state.phase==='win'?'全部通关！':'卡住了';
+    const d=$('ovd'); if(d) d.textContent = `到达第 ${state.level+1} 关 · 总步数 ${state.moves} · 得分 ${state.score}`;
+  }
+  draw();
+  if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(frame);
+}
+// ===================== 浏览器交互 =====================
+function moveByKey(e){
+  if(state.phase!=='player') return;
+  let dn=null;
+  if(e.key==='ArrowUp'||e.key==='w'||e.key==='W') dn='up';
+  else if(e.key==='ArrowDown'||e.key==='s'||e.key==='S') dn='down';
+  else if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A') dn='left';
+  else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') dn='right';
+  if(dn){ e.preventDefault(); applyAction({kind:'move',dir:dn}); afterMove(); draw(); }
+}
+function bindUi(){
+  cv=$('cv'); if(cv){ ctx=cv.getContext('2d');
+    cv.addEventListener('click', ev=>{ if(state.phase!=='player') return;
+      const r=cv.getBoundingClientRect(); const gx=Math.floor((ev.clientX-r.left-20)/(CELL+GAP)); const gy=Math.floor((ev.clientY-r.top-20)/(CELL+GAP));
+      const s=stepToward(state.player,{x:gx,y:gy}); if(s){ applyAction({kind:'move',dir:s}); afterMove(); draw(); } });
+    window.addEventListener('keydown', moveByKey);
+  }
+  const again=$('again'); if(again) again.onclick=()=>{ const ov=$('ov'); if(ov) ov.classList.remove('show'); init(); };
+}
+function boot(){ bindUi(); init(); if(ctx) frame(); }
+if(typeof window!=='undefined'){
+  window.addEventListener('load', boot);
+  window.Game = {
+    meta:{ slug:'cratepush', title:'箱推移谜 Cratepush', category:'回合制/解谜', mechanic:'空间推箱+目标归位（Sokoban）' },
+    init, state:()=>state, step, applyAction, botPlan, autoPlay,
+    renderText:()=>JSON.stringify({ level:state.level, boxes:[...state.boxes], player:state.player, phase:state.phase }),
+  };
+}
+</script>
+</body>
+</html>

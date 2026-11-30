@@ -1,0 +1,132 @@
+{
+  "game": "memorymaze",
+  "meta": {
+    "slug": "memorymaze",
+    "title": "记忆迷宫（原型）",
+    "category": "益智",
+    "mechanic": "空间记忆 / 路径规划（先看全图再迷雾，有限步数抵达出口）"
+  },
+  "strategies": {
+    "pro": {
+      "aggregate": {
+        "runs": 60,
+        "winRate": 1,
+        "crashes": 0,
+        "avgScore": 22,
+        "perStage": [
+          47
+        ],
+        "deaths": []
+      },
+      "sample": {
+        "win": true,
+        "crash": null,
+        "score": 34,
+        "stages": 72,
+        "reason": "reachedExit",
+        "trace": [
+          {
+            "stage": 1,
+            "plot": 72
+          }
+        ],
+        "detail": {
+          "shortest": 72,
+          "budget": 106,
+          "steps": 72
+        }
+      }
+    },
+    "naive": {
+      "aggregate": {
+        "runs": 60,
+        "winRate": 0,
+        "crashes": 0,
+        "avgScore": -66,
+        "perStage": [
+          66
+        ],
+        "deaths": [
+          "stage83(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage83(budgetExhausted)",
+          "stage88(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage48(budgetExhausted)",
+          "stage112(budgetExhausted)",
+          "stage117(budgetExhausted)",
+          "stage36(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage77(budgetExhausted)",
+          "stage71(budgetExhausted)",
+          "stage65(budgetExhausted)",
+          "stage83(budgetExhausted)",
+          "stage100(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage48(budgetExhausted)",
+          "stage83(budgetExhausted)",
+          "stage71(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage100(budgetExhausted)",
+          "stage65(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage48(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage77(budgetExhausted)",
+          "stage88(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage48(budgetExhausted)",
+          "stage94(budgetExhausted)",
+          "stage77(budgetExhausted)",
+          "stage71(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage65(budgetExhausted)",
+          "stage36(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage94(budgetExhausted)",
+          "stage77(budgetExhausted)",
+          "stage88(budgetExhausted)",
+          "stage100(budgetExhausted)",
+          "stage48(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage71(budgetExhausted)",
+          "stage59(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage54(budgetExhausted)",
+          "stage100(budgetExhausted)",
+          "stage42(budgetExhausted)",
+          "stage71(budgetExhausted)",
+          "stage106(budgetExhausted)"
+        ]
+      },
+      "sample": {
+        "win": false,
+        "crash": null,
+        "score": -83,
+        "stages": 83,
+        "reason": "budgetExhausted",
+        "trace": [
+          {
+            "stage": 1,
+            "plot": 83
+          }
+        ],
+        "detail": {
+          "shortest": 56,
+          "budget": 83,
+          "steps": 83
+        }
+      }
+    }
+  }
+}

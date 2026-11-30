@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Cardforge · 牌组锻造</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0e1320;color:#e6ecff;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  canvas{background:#10182b;border:1px solid #25324d;border-radius:10px;touch-action:none;max-width:94vw}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#22304d;color:#9fb3e0;margin-left:6px}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#16203a;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#3aa0ff;color:#06101f;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>牌组锻造 <span class="tag">Cardforge</span></h1>
+<div class="sub">回合制牌组构筑：用能量打出手牌，读敌人意图，撑过三场战斗</div>
+<canvas id="cv" width="820" height="460"></canvas>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">通关</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 常量与卡牌 =====================
+const W = 820, H = 460;
+const HAND = 5, ENEMY_DELAY = 0.35;
+const CARDS = {
+  strike: { key:'strike', name:'打击', cost:1, type:'attack', dmg:6,  desc:'造成 6 点伤害' },
+  defend: { key:'defend', name:'防御', cost:1, type:'block', block:5, desc:'获得 5 点护甲' },
+  bash:   { key:'bash',   name:'重击', cost:2, type:'attack', dmg:9, vuln:2, desc:'造成 9 点伤害，并施加 2 层易伤' },
+  heal:   { key:'heal',   name:'治疗', cost:1, type:'heal', heal:7, desc:'回复 7 点生命' },
+};
+const START_DECK = ['strike','strike','strike','strike','strike','defend','defend','defend','defend','bash','bash','heal'];
+// 三场战斗：史莱姆 → 石卫 → 熔岩魔（血量/攻击递增，意图模式不同）
+const ENC = [
+  { name:'史莱姆', hp:34, atk:8,  pattern:['attack','attack','defend'] },
+  { name:'石卫',   hp:60, atk:11, pattern:['defend','attack','buff'] },
+  { name:'熔岩魔', hp:88, atk:15, pattern:['attack','buff','attack'] },
+];
+
+// ===================== 状态 =====================
+let cv, ctx;
+let state = null;
+let handRects = [];
+let UID = 1;
+const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function mkCard(key){ return Object.assign({ id: UID++ }, CARDS[key]); }
+
+function newState(){
+  return {
+    player:{ hp:72, maxHp:72, block:0, energy:3, maxEnergy:3 },
+    deck:[], hand:[], discard:[],
+    enemy:null, encounter:0, turn:0,
+    phase:'player', enemyTimer:0,
+    score:0, kills:0, reason:'', trace:[],
+  };
+}
+function startRun(){
+  state = newState();
+  state.deck = shuffle(START_DECK.map(mkCard));
+  startEncounter(0);
+}
+function startEncounter(i){
+  const e = ENC[i];
+  state.enemy = { name:e.name, hp:e.hp, maxHp:e.hp, atk:e.atk, block:0, vuln:0, pattern:e.pattern, intent:null };
+  state.turn = 0;
+  startPlayerTurn();
+}
+function init(){ startRun(); if(ctx) draw(); }
+
+// ===================== 抽牌 / 回合 =====================
+function drawHand(){
+  // 弃掉手牌
+  while(state.hand.length) state.discard.push(state.hand.pop());
+  for(let n=0;n<HAND;n++){
+    if(!state.deck.length){ if(state.discard.length) state.deck = shuffle(state.discard.splice(0)); else break; }
+    if(!state.deck.length) break;
+    state.hand.push(state.deck.pop());
+  }
+}
+function startPlayerTurn(){
+  state.player.block = 0;
+  state.player.energy = state.player.maxEnergy;
+  drawHand();
+  setIntent();
+  state.phase = 'player';
+  state.trace.push({ stage: state.turn, plot: state.enemy.hp, php: state.player.hp });
+}
+function setIntent(){
+  const pat = state.enemy.pattern;
+  const kind = pat[state.turn % pat.length];
+  if(kind==='attack') state.enemy.intent = { type:'attack', value: state.enemy.atk };
+  else if(kind==='defend') state.enemy.intent = { type:'defend', value:8 };
+  else state.enemy.intent = { type:'buff', value:3 };
+}
+function endPlayerTurn(){ if(state.phase==='player'){ state.phase='enemy'; state.enemyTimer = ENEMY_DELAY; } }
+
+// ===================== 伤害结算 =====================
+function dealEnemy(d){
+  const e = state.enemy;
+  if(e.block>0){ const ab=Math.min(e.block,d); e.block-=ab; d-=ab; }
+  e.hp -= d;
+  if(e.hp<=0){ e.hp=0; onEnemyDead(); }
+}
+function dealPlayer(d){
+  const p = state.player;
+  if(p.block>0){ const ab=Math.min(p.block,d); p.block-=ab; d-=ab; }
+  p.hp -= d;
+  if(p.hp<=0){ p.hp=0; state.phase='lose'; state.reason='dead'; }
+}
+function onEnemyDead(){
+  state.kills++; state.score += 100;
+  state.encounter++;
+  if(state.encounter >= ENC.length){ state.phase='win'; state.reason='cleared'; state.score += state.player.hp*2; }
+  else startEncounter(state.encounter);
+}
+
+// ===================== 出牌 =====================
+function applyCardEffect(c){
+  const e = state.enemy, p = state.player;
+  if(c.type==='attack'){
+    let d = c.dmg;
+    if(e.vuln>0) d = Math.round(d*1.5);
+    dealEnemy(d);
+    if(c.vuln) e.vuln += c.vuln;
+  } else if(c.type==='block'){ p.block += c.block; }
+  else if(c.type==='heal'){ p.hp = Math.min(p.maxHp, p.hp + c.heal); }
+}
+function applyAction(a){
+  if(state.phase!=='player' || !a) return false;
+  if(a.kind==='end'){ endPlayerTurn(); return true; }
+  if(a.kind==='play'){
+    const idx = state.hand.findIndex(c=>c.id===a.id);
+    if(idx<0) return false;
+    const c = state.hand[idx];
+    if(c.cost > state.player.energy) return false;
+    state.player.energy -= c.cost;
+    applyCardEffect(c);
+    state.hand.splice(idx,1);
+    state.discard.push(c);
+    return true;
+  }
+  return false;
+}
+
+// ===================== 敌人回合（step 推进） =====================
+function step(dt){
+  if(state.phase!=='enemy') return;
+  state.enemyTimer -= dt;
+  if(state.enemyTimer<=0) executeEnemy();
+}
+function executeEnemy(){
+  const e = state.enemy;
+  if(e.vuln>0) e.vuln--;
+  const it = e.intent;
+  if(it.type==='attack') dealPlayer(it.value);
+  else if(it.type==='defend') e.block += it.value;
+  else if(it.type==='buff') e.atk += it.value;
+  if(state.phase==='lose') return;
+  state.turn++;
+  startPlayerTurn();
+}
+
+// ===================== Bot =====================
+function botPlan(strategy){
+  if(state.phase!=='player') return null;
+  if(state.player.energy<=0) return { kind:'end' };
+  if(!state.hand.length) return { kind:'end' };
+  const e = state.enemy;
+  if(strategy==='naive'){
+    // 蠢打法：优先打攻击牌，绝不防御（吃满伤害），没有攻击牌就乱打/结束
+    const order = state.hand.slice().sort((a,b)=>a.id-b.id);
+    const atk = order.find(c=>c.type==='attack' && c.cost<=state.player.energy);
+    if(atk) return { kind:'play', id:atk.id };
+    const any = order.find(c=>c.cost<=state.player.energy && c.type!=='block');
+    return any ? { kind:'play', id:any.id } : { kind:'end' };
+  }
+  // pro：读意图 + 致命判定 + 必要时防御
+  const incoming = (e.intent && e.intent.type==='attack') ? e.intent.value : 0;
+  const net = Math.max(0, incoming - state.player.block);
+  if(net>0 && state.player.hp - net <= 12){
+    const def = state.hand.find(c=>c.type==='block' && c.cost<=state.player.energy);
+    if(def) return { kind:'play', id:def.id };
+  }
+  const dmgCards = state.hand.filter(c=>c.type==='attack' && c.cost<=state.player.energy);
+  if(dmgCards.length){
+    const best = dmgCards.slice().sort((a,b)=>b.dmg-a.dmg)[0];
+    if(best.dmg * (e.vuln>0?1.5:1) >= e.hp) return { kind:'play', id:best.id };
+    return { kind:'play', id:best.id };
+  }
+  const def = state.hand.find(c=>c.type==='block' && c.cost<=state.player.energy);
+  if(def) return { kind:'play', id:def.id };
+  const hl = state.hand.find(c=>c.type==='heal' && c.cost<=state.player.energy && state.player.hp < state.player.maxHp-6);
+  if(hl) return { kind:'play', id:hl.id };
+  return { kind:'end' };
+}
+
+// ===================== 自动试玩（无头台调用） =====================
+function autoPlay(strategy, maxFrames){
+  init();
+  let frames=0, crash=null;
+  try{
+    while(state.phase!=='win' && state.phase!=='lose' && frames<(maxFrames||200000)){
+      if(state.phase==='player'){
+        const act = botPlan(strategy);
+        if(!act || act.kind==='end') applyAction({ kind:'end' });
+        else if(!applyAction(act)) applyAction({ kind:'end' });
+      } else if(state.phase==='enemy'){ step(1/60); frames++; }
+      else break;
+    }
+  }catch(e){ crash = e.message + '\n' + (e.stack||''); }
+  return { win: state.phase==='win', crash, score: state.score, stages: state.encounter, reason: state.reason,
+           trace: state.trace.slice(), detail: { php: state.player.hp, kills: state.kills, turn: state.turn } };
+}
+
+// ===================== 渲染（浏览器；无头 no-op） =====================
+function bar(x,y,w,h,frac,col){
+  ctx.fillStyle='#26324d'; ctx.fillRect(x,y,w,h);
+  ctx.fillStyle=col; ctx.fillRect(x,y,w*Math.max(0,Math.min(1,frac)),h);
+  ctx.strokeStyle='#3a4a6a'; ctx.strokeRect(x,y,w,h);
+}
+function draw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,W,H);
+  const p=state.player, e=state.enemy;
+  // 敌人（右）
+  ctx.fillStyle='#ff8a5b'; ctx.font='15px system-ui'; ctx.textAlign='left';
+  ctx.fillText(e.name + (e.vuln>0?(' ·易伤'+e.vuln):''), W-300, 40);
+  bar(W-300,50,260,16, e.hp/e.maxHp, '#ff5b6e');
+  ctx.fillStyle='#cdd8f5'; ctx.font='12px system-ui';
+  ctx.fillText('HP '+e.hp+'/'+e.maxHp + (e.block>0?('  护甲'+e.block):''), W-300, 80);
+  // 意图
+  let itxt='意图: ';
+  if(e.intent){ if(e.intent.type==='attack') itxt+='攻击 '+e.intent.value; else if(e.intent.type==='defend') itxt+='防御'; else itxt+='强化 +'+e.intent.value; }
+  ctx.fillStyle='#ffd24a'; ctx.fillText(itxt, W-300, 104);
+  // 玩家（左）
+  ctx.fillStyle='#5be0ff'; ctx.font='15px system-ui';
+  ctx.fillText('你', 40, 40);
+  bar(40,50,260,16, p.hp/p.maxHp, '#5be0ff');
+  ctx.fillStyle='#cdd8f5'; ctx.font='12px system-ui';
+  ctx.fillText('HP '+p.hp+'/'+p.maxHp + (p.block>0?('  护甲'+p.block):''), 40, 80);
+  ctx.fillStyle='#ffd24a'; ctx.fillText('能量 '+p.energy+'/'+p.maxEnergy+'   战斗 '+(state.encounter+1)+'/'+ENC.length, 40, 104);
+  // 手牌
+  handRects = [];
+  const cw=110, ch=84, gap=10, total=state.hand.length*cw+(state.hand.length-1)*gap;
+  let x0 = (W-total)/2, y0 = H-ch-16;
+  for(let i=0;i<state.hand.length;i++){
+    const c=state.hand[i], x=x0+i*(cw+gap);
+    handRects.push({x,y:y0,w:cw,h:ch,id:c.id});
+    ctx.fillStyle = c.cost<=p.energy ? '#1d2c4d' : '#2a2336';
+    ctx.fillRect(x,y,cw,ch); ctx.strokeStyle='#3a4a6a'; ctx.strokeRect(x,y,cw,ch);
+    ctx.fillStyle='#ffd24a'; ctx.beginPath(); ctx.arc(x+14,y+14,11,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#06101f'; ctx.font='bold 13px system-ui'; ctx.textAlign='center'; ctx.fillText(c.cost, x+14, y+19);
+    ctx.fillStyle='#e6ecff'; ctx.font='bold 14px system-ui'; ctx.fillText(c.name, x+cw/2, y+38);
+    ctx.fillStyle='#9fb3e0'; ctx.font='10px system-ui';
+    wrapText(c.desc, x+8, y+56, cw-16, 12);
+    ctx.textAlign='left';
+  }
+}
+function wrapText(t,x,y,maxw,lh){
+  const words=t.split(''); let line='', yy=y;
+  for(const ch of words){ if(ctx.measureText(line+ch).width>maxw){ ctx.fillText(line,x,yy); line=ch; yy+=lh; } else line+=ch; }
+  ctx.fillText(line,x,yy);
+}
+function frame(){
+  if(!ctx) return;
+  if(state.phase==='enemy') step(1/60);
+  if(state.phase==='win'||state.phase==='lose'){
+    const ov=$('ov'); if(ov) ov.classList.add('show');
+    const t=$('ovt'); if(t) t.textContent = state.phase==='win'?'通关！':'阵亡';
+    const d=$('ovd'); if(d) d.textContent = `得分 ${state.score} · 击杀 ${state.kills} · 剩余生命 ${state.player.hp}`;
+  }
+  draw();
+  if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(frame);
+}
+// ===================== 浏览器交互 =====================
+function bindUi(){
+  cv = $('cv');
+  if(cv){
+    ctx = cv.getContext('2d');
+    cv.addEventListener('click', ev=>{
+      if(state.phase!=='player') return;
+      const r = cv.getBoundingClientRect();
+      const mx = (ev.clientX-r.left)*(W/r.width), my=(ev.clientY-r.top)*(H/r.height);
+      for(const h of handRects){ if(mx>=h.x&&mx<=h.x+h.w&&my>=h.y&&my<=h.y+h.h){ applyAction({kind:'play',id:h.id}); draw(); break; } }
+    });
+  }
+  const again=$('again'); if(again) again.onclick=()=>{ const ov=$('ov'); if(ov) ov.classList.remove('show'); init(); };
+}
+
+// ===================== 启动 =====================
+function boot(){ bindUi(); init(); if(ctx){ frame(); } }
+if(typeof window!=='undefined'){
+  window.addEventListener('load', boot);
+  // 无头试玩钩子（标准接口）
+  window.Game = {
+    meta: { slug:'cardforge', title:'牌组锻造 Cardforge', category:'回合制/牌组构筑', mechanic:'能量出牌+敌人意图+多战斗roguelite' },
+    init, state:()=>state, step, applyAction, botPlan, autoPlay,
+    getCombat:()=>state? { phase:state.phase, enemy:state.enemy?state.enemy.hp:0, php:state.player.hp, encounter:state.encounter }:null,
+    renderText:()=>JSON.stringify(state),
+  };
+}
+</script>
+</body>
+</html>

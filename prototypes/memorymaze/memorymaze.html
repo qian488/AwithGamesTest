@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>记忆迷宫 / Memory Maze（原型）</title>
+<style>
+  :root { --bg:#0e1116; --ink:#dfe9f3; --dim:#6f8aa6; --accent:#4db6e0; --warn:#e0533a; --good:#34c77b; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif; overflow:hidden; }
+  #wrap { position:relative; width:100vw; height:100vh; display:flex; align-items:center; justify-content:center; }
+  canvas { background:#05080d; touch-action:none; max-width:100vw; max-height:100vh; display:block; }
+  #hud { position:absolute; top:10px; left:12px; font-size:13px; line-height:1.6; pointer-events:none; text-shadow:0 0 6px #000; }
+  #hud b { color:#fff; }
+  .k { display:inline-block; padding:1px 6px; border:1px solid var(--dim); border-radius:5px; color:var(--ink); font-size:11px; }
+  #overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(5,8,13,.82); text-align:center; padding:24px; }
+  #overlay h1 { margin:0 0 8px; font-size:22px; font-weight:600; }
+  #overlay p { margin:6px 0; color:var(--dim); font-size:13px; max-width:340px; }
+  #overlay .big { color:#fff; font-size:15px; }
+  #overlay button { margin-top:14px; padding:10px 22px; border:0; border-radius:8px; background:var(--accent);
+    color:#04222e; font-size:14px; font-weight:600; cursor:pointer; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv" width="520" height="520"></canvas>
+  <div id="hud">
+    <div>记忆迷宫 / <b>Memory Maze</b></div>
+    <div>步数 <b id="steps">0</b> / <span id="budget">0</span> · 最短 <b id="best">0</b></div>
+    <div><span class="k">↑↓←→ / WASD</span> 移动 · <span class="k">R</span> 重开</div>
+  </div>
+  <div id="overlay">
+    <h1>记忆迷宫</h1>
+    <p class="big">开局有 2 秒看清全图，然后地图陷入迷雾。</p>
+    <p>抵达右下角<b>出口</b>即胜；但你只有有限的步数预算。记住路线，别迷路。</p>
+    <p style="color:#8ab">机制原型：空间记忆 × 路径规划（与回声测绘的"实时感知"不同，这里考的是"记不记得住"）</p>
+    <button id="startBtn">开始</button>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- 常量 ----------
+  var CELLS = 7;                 // 单元格数（迷宫格），实际网格 = (2*CELLS+1)
+  var GW = CELLS * 2 + 1, GH = CELLS * 2 + 1;
+  var TILE = 520 / GW;           // 画布 520，自适应格子
+  var PREVIEW_FRAMES = 120;      // 前 120 帧（约 2s @60fps）展示全图，之后进入迷雾
+
+  // ---------- 独立 bot 随机流（避免每局相同） ----------
+  var _botSeed = 123456789, _autoRuns = 0;
+  function botRnd() { _botSeed = (_botSeed * 1103515245 + 12345) & 0x7fffffff; return _botSeed / 0x7fffffff; }
+  function rndInt(n) { return Math.floor(botRnd() * n); }
+
+  function key(x, y) { return y * GW + x; }
+  function opposite(d) { return { up:'down', down:'up', left:'right', right:'left' }[d]; }
+  function dirBetween(a, b) {
+    if (b[0] > a[0]) return 'right';
+    if (b[0] < a[0]) return 'left';
+    if (b[1] > a[1]) return 'down';
+    return 'up';
+  }
+  function inb(x, y) { return x >= 0 && y >= 0 && x < GW && y < GH; }
+
+  // ---------- 迷宫生成（随机 DFS，完美迷宫，保证唯一解） ----------
+  function genMaze() {
+    var g = [];
+    for (var y = 0; y < GH; y++) { g[y] = []; for (var x = 0; x < GW; x++) g[y][x] = 1; }
+    function carve(x, y) {
+      g[y][x] = 0;
+      var dirs = [[2,0],[-2,0],[0,2],[0,-2]];
+      for (var i = dirs.length - 1; i > 0; i--) { var j = rndInt(i + 1); var t = dirs[i]; dirs[i] = dirs[j]; dirs[j] = t; }
+      for (var k = 0; k < dirs.length; k++) {
+        var dx = dirs[k][0], dy = dirs[k][1];
+        var nx = x + dx, ny = y + dy;
+        if (inb(nx, ny) && g[ny][nx] === 1) { g[y + dy / 2][x + dx / 2] = 0; carve(nx, ny); }
+      }
+    }
+    carve(1, 1);
+    return g;
+  }
+
+  // BFS 最短路径（基于真实网格），返回 { dist, path }
+  function bfsPath(g, sx, sy, gx, gy) {
+    var dist = [], prev = [];
+    for (var y = 0; y < GH; y++) { dist[y] = []; prev[y] = []; for (var x = 0; x < GW; x++) { dist[y][x] = -1; prev[y][x] = null; } }
+    var q = [[sx, sy]]; dist[sy][sx] = 0;
+    var dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    while (q.length) {
+      var c = q.shift(), x = c[0], y = c[1];
+      if (x === gx && y === gy) break;
+      for (var i = 0; i < 4; i++) {
+        var nx = x + dirs[i][0], ny = y + dirs[i][1];
+        if (inb(nx, ny) && g[ny][nx] === 0 && dist[ny][nx] < 0) { dist[ny][nx] = dist[y][x] + 1; prev[ny][nx] = [x, y]; q.push([nx, ny]); }
+      }
+    }
+    if (dist[gy][gx] < 0) return null;
+    var path = [], cur = [gx, gy];
+    while (cur) { path.push(cur); cur = prev[cur[1]][cur[0]]; }
+    path.reverse();
+    return { dist: dist[gy][gx], path: path };
+  }
+
+  // ---------- 游戏状态 ----------
+  var S = null;
+  function init() {
+    var grid = genMaze();
+    var start = [1, 1], exit = [GW - 2, GH - 2];
+    var sol = bfsPath(grid, start[0], start[1], exit[0], exit[1]);
+    var shortest = sol.dist;
+    var budget = shortest + Math.max(4, Math.ceil(shortest * 0.45)) + 1;
+    S = {
+      grid: grid, start: start, exit: exit,
+      px: start[0], py: start[1],
+      shortest: shortest, budget: budget,
+      steps: 0, done: false, win: false,
+      solPath: sol.path, proIdx: 0,
+      visited: new Set([key(start[0], start[1])]),
+      lastDir: null, frame: 0,
+      trace: []
+    };
+    return S;
+  }
+
+  // ---------- 逻辑推进 ----------
+  function botPlan(strategy) {
+    if (S.done) return null;
+    if (strategy === 'pro') {
+      // 已沿着记忆中的最短路径行进
+      if (S.proIdx >= S.solPath.length - 1) return null;
+      var cur = S.solPath[S.proIdx], nxt = S.solPath[S.proIdx + 1];
+      S.proIdx++;
+      return { dir: dirBetween(cur, nxt) };
+    }
+    // naive：在合法方向里随机走，尽量不立刻回头（但仍会撞进死胡同浪费步数）
+    var dirs = [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]];
+    var opts = [];
+    for (var i = 0; i < 
+4; i++) {
+      var d = dirs[i][0], dx = dirs[i][1], dy = dirs[i][2];
+      var nx = S.px + dx, ny = S.py + dy;
+      if (inb(nx, ny) && S.grid[ny][nx] === 0) {
+        if (d !== opposite(S.lastDir) || opts.length === 0) opts.push(dirs[i]);
+      }
+    }
+    if (opts.length === 0) return { dir: opposite(S.lastDir) };
+    var pick = opts[rndInt(opts.length)];
+    S.lastDir = pick[0];
+    return { dir: pick[0] };
+  }
+
+  function applyAction(a) {
+    if (S.done || !a) return;
+    var dirs = { up:[0,-1], down:[0,1], left:[-1,0], right:[1,0] };
+    var dd = dirs[a.dir]; if (!dd) return;
+    var nx = S.px + dd[0], ny = S.py + dd[1];
+    if (inb(nx, ny) && S.grid[ny][nx] === 0) {
+      S.px = nx; S.py = ny;
+      S.visited.add(key(nx, ny));
+      S.steps++;
+      S.lastDir = a.dir;
+    }
+    if (S.px === S.exit[0] && S.py === S.exit[1]) { S.done = true; S.win = true; }
+    else if (S.steps >= S.budget) { S.done = true; S.win = false; }
+  }
+
+  function step(dt) {
+    if (!S) return;
+    if (S.done) return;
+    S.frame += (dt || 1);
+  }
+
+  // ---------- 渲染（真实 canvas，迷雾仅在玩家周围与已访问区可见） ----------
+  var cv = document.getElementById('cv');
+  var ctx = cv ? cv.getContext('2d') : null;
+  function manhattan(x1, y1, x2, y2) { return Math.abs(x1 - x2) + Math.abs(y1 - y2); }
+
+  function render() {
+    if (!ctx) return;
+    ctx.fillStyle = '#05080d';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    if (!S) return;
+    var reveal = S.frame < PREVIEW_FRAMES; // 记忆阶段：全图可见
+    for (var y = 0; y < GH; y++) {
+      for (var x = 0; x < GW; x++) {
+        var px = x * TILE, py = y * TILE;
+        var known = reveal || S.visited.has(key(x, y)) || manhattan(x, y, S.px, S.py) <= 2;
+        var isWall = S.grid[y][  x] === 1;
+        if (known) {
+          ctx.fillStyle = isWall ? '#2c3a4d' : '#16222f';
+          ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        } else {
+          ctx.fillStyle = '#0c1219';
+          ctx.fillRect(px + 1, py + 1, TILE - 2, TILE - 2);
+        }
+      }
+    }
+    // 出口（已知才显示）
+    var exKnown = reveal || S.visited.has(key(S.exit[0], S.exit[1])) || manhattan(S.exit[0], S.exit[1], S.px, S.py) <= 2;
+    if (exKnown) {
+      ctx.fillStyle = '#e0533a';
+      ctx.fillRect(S.exit[0] * TILE + TILE * 0.25, S.exit[1] * TILE + TILE * 0.25, TILE * 0.5, TILE * 0.5);
+    }
+    // 玩家
+    ctx.fillStyle = '#4db6e0';
+    ctx.fillRect(S.px * TILE + TILE * 0.25, S.py * TILE + TILE * 0.25, TILE * 0.5, TILE * 0.5);
+    // HUD
+    var stepsEl = document.getElementById('steps'), budgetEl = document.getElementById('budget'), bestEl = document.getElementById('best');
+    if (stepsEl) stepsEl.textContent = S.steps;
+    if (budgetEl) budgetEl.textContent = S.budget;
+    if (bestEl) bestEl.textContent = S.shortest;
+  }
+
+  // ---------- 输入 ----------
+  var keys = {};
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', function (ev) {
+      var k = ev.key.toLowerCase();
+      if (k === 'r') { init(); return; }
+      var map = { arrowup:'up', arrowdown:'down', arrowleft:'left', arrowright:'right', w:'up', s:'down', a:'left', d:'right' };
+      if (map[k]) { ev.preventDefault(); keys[map[k]] = true; }
+    });
+    window.addEventListener('keyup', function (ev) { keys[ev.key.toLowerCase()] = false; });
+  }
+  function pollKeyboard() {
+    var dx = 0, dy = 0;
+    if (keys['a']) dx -= 1; if (keys['d']) dx += 1; if (keys['w']) dy -= 1; if (keys['s']) dy += 1;
+    if (dx || dy) {
+      var dir = dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+      applyAction({ dir: dir });
+    }
+  }
+
+  // ---------- 主循环 ----------
+  var raf = 0, running = false;
+  function loop() {
+    if (!running) return;
+    pollKeyboard();
+    step(1);
+    render();
+    if (S.done) { showOverlay(); running = false; }
+    raf = (typeof requestAnimationFrame !== 'undefined') ? requestAnimationFrame(loop) : 0;
+  }
+  function showOverlay() {
+    var ov = document.getElementById('overlay');
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    ov.querySelector('h1').textContent = S.win ? '抵达出口！' : '步数耗尽';
+    ov.querySelector('.big').textContent = S.win ? ('最短 ' + S.shortest + ' 步，你用了 ' + S.steps + ' 步。') : '迷宫比你想的大——记住路线再走。';
+    ov.querySelector('button').textContent = '再来一局';
+  }
+  function startGame() {
+    init(); render();
+    var ov = document.getElementById('overlay'); if (ov) ov.classList.add('hidden');
+    running = true; if (typeof requestAnimationFrame !== 'undefined') raf = requestAnimationFrame(loop);
+  }
+  if (typeof document !== 'undefined') {
+    var sb = document.getElementById('startBtn');
+    if (sb) sb.addEventListener('click', startGame);
+  }
+
+  // ============================================================
+  // 无头钩子（供 generic.js 试玩台跑机器人，无需浏览器）
+  // ============================================================
+  function autoPlay(strategy, maxFrames) {
+    init();
+    _botSeed = (0x9e3779b1 ^ ((++_autoRuns) * 2654435761)) >>> 0;
+    var mf = maxFrames || 100000, guard = 0;
+    try {
+      while (!S.done && guard < mf) {
+        var a = botPlan(strategy);
+        if (a) applyAction(a);
+        guard++;
+      }
+    } catch (e) {
+      return { win: false, crash: String(e && e.message || e), score: 0, stages: 0, reason: 'exception', trace: [], detail: {} };
+    }
+    return {
+      win: !!S.win,
+      crash: null,
+      score: S.win ? (S.budget - S.steps) : -S.steps,
+      stages: S.steps,
+      reason: S.win ? 'reachedExit' : 'budgetExhausted',
+      trace: [{ stage: 1, plot: S.steps }],
+      detail: { shortest: S.shortest, budget: S.budget, steps: S.steps }
+    };
+  }
+  function state() { return S; }
+  function renderText() {
+    if (!S) return 'not initialized';
+    return 'steps=' + S.steps + ' budget=' + S.budget + ' shortest=' + S.shortest +
+      ' done=' + (S.done ? '1' : '0') + ' win=' + (S.win ? '1' : '0') + ' reason=' + (S.reason || '');
+  }
+
+  if (  typeof window !== 'undefined') {
+    window.Game = {
+      meta: { slug: 'memorymaze', title: '记忆迷宫（原型）', category: '益智',
+        mechanic: '空间记忆 / 路径规划（先看全图再迷雾，有限步数抵达出口）' },
+      init: init, state: state, step: step,
+      botPlan: botPlan, applyAction: applyAction, autoPlay: autoPlay, renderText: renderText
+    };
+  }
+})();
+</script>
+</body>
+</html>

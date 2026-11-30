@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>深海探险</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:#0a0e17;color:#e6edf3;font-family:system-ui;overflow:hidden;user-select:none;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;padding:10px;gap:6px;}
+#title{font-size:20px;font-weight:700;color:#ffd24a;}
+#stats{display:flex;gap:12px;font-size:13px;flex-wrap:wrap;justify-content:center;}
+#stats span{background:rgba(255,255,255,.08);padding:3px 8px;border-radius:12px;}
+#stats b{color:#ffd24a;}
+#scene{flex:1;width:100%;max-width:400px;position:relative;overflow:hidden;border-radius:10px;background:#0d1b2a;}
+#scene-inner{position:absolute;top:0;left:0;right:0;bottom:0;padding:12px;display:flex;flex-direction:column;}
+#scene-art{height:120px;display:flex;align-items:center;justify-content:center;font-size:60px;margin-bottom:8px;position:relative;}
+#scene-text{flex:1;font-size:13px;line-height:1.6;overflow-y:auto;padding:4px 0;}
+#scene-text::-webkit-scrollbar{width:3px;}
+#scene-text::-webkit-scrollbar-thumb{background:#333;border-radius:2px;}
+.log-line{margin-bottom:4px;opacity:0;animation:fadeIn .3s forwards;}
+@keyframes fadeIn{to{opacity:1;}}
+.log-line.event{color:#ffd24a;}
+.log-line.danger{color:#e74c3c;}
+.log-line.good{color:#2ecc71;}
+.log-line.info{color:#58a6ff;}
+#actions{width:100%;max-width:400px;display:flex;flex-direction:column;gap:6px;padding:4px 0;}
+.action-btn{background:rgba(255,255,255,.08);color:#e6edf3;border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:10px 14px;font-size:13px;cursor:pointer;text-align:left;transition:background .15s;}
+.action-btn:hover{background:rgba(255,255,255,.15);}
+.action-btn:active{background:rgba(255,255,255,.2);}
+.action-btn .cost{color:#ffd24a;font-size:11px;}
+#qte-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:100;}
+#qte-overlay.hidden{display:none;}
+#qte-target{width:200px;height:200px;border-radius:50%;border:4px solid #fff;position:relative;display:flex;align-items:center;justify-content:center;}
+#qte-zone{position:absolute;border:3px solid #2ecc71;border-radius:50%;background:rgba(46,204,113,.2);}
+#qte-needle{position:absolute;width:3px;height:90px;background:#e74c3c;bottom:50%;transform-origin:bottom center;border-radius:2px;}
+#qte-label{font-size:16px;font-weight:700;}
+#qte-hint{font-size:12px;color:#aaa;}
+#overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:100;}
+#overlay h1{font-size:26px;color:#ffd24a;}
+#overlay p{color:#aaa;max-width:320px;text-align:center;line-height:1.5;font-size:13px;}
+#overlay.hidden{display:none;}
+button{background:#58a6ff;color:#fff;border:0;border-radius:6px;padding:10px 20px;font-size:14px;cursor:pointer;font-weight:700;}
+button:hover{background:#79c0ff;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #6d6483, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div id="title">深海探险</div>
+<div id="stats">
+  <span>生命 <b id="hp">100</b></span>
+  <span>金币 <b id="gold">0</b></span>
+  <span>深度 <b id="depth">0</b>m</span>
+  <span>渔获 <b id="fish">0</b></span>
+</div>
+<div id="scene">
+  <div id="scene-inner">
+    <div id="scene-art">🎣</div>
+    <div id="scene-text"></div>
+  </div>
+</div>
+<div id="actions"></div>
+</div>
+
+<div id="qte-overlay" class="hidden">
+  <div id="qte-label">准备...</div>
+  <div id="qte-target">
+    <div id="qte-zone"></div>
+    <div id="qte-needle"></div>
+  </div>
+  <div id="qte-hint">点击屏幕在绿色区域内停下！</div>
+</div>
+
+<div id="overlay">
+  <h1 id="ov-title">深海探险</h1>
+  <p id="ov-desc">驾驶潜水艇深入未知海域，钓鱼、探索、战斗！每次探险随机生成事件，谨慎选择你的每一步。</p>
+  <button id="ov-btn" onclick="startGame()">开始探险</button>
+</div>
+
+<script>
+(function(){
+const sceneArt=document.getElementById('scene-art');
+const sceneText=document.getElementById('scene-text');
+const actionsEl=document.getElementById('actions');
+const qteOverlay=document.getElementById('qte-overlay');
+const qteLabel=document.getElementById('qte-label');
+const qteZone=document.getElementById('qte-zone');
+const qteNeedle=document.getElementById('qte-needle');
+const ov=document.getElementById('overlay');
+const ovTitle=document.getElementById('ov-title');
+const ovDesc=document.getElementById('ov-desc');
+const ovBtn=document.getElementById('ov-btn');
+
+let hp=100,maxHp=100,gold=0,depth=0,fishCount=0,attack=5,defense=2;
+let inventory=[];
+let gameRunning=false;
+let currentDepth=0;
+
+const FISH_DB=[
+  {name:'小丑鱼',emoji:'🐠',gold:5,weight:0.3,diff:1},
+  {name:'热带鱼',emoji:'🐟',gold:8,weight:0.25,diff:1},
+  {name:'河豚',emoji:'🐡',gold:12,weight:0.15,diff:2},
+  {name:'章鱼',emoji:'🐙',gold:15,weight:0.1,diff:2},
+  {name:'海龟',emoji:'🐢',gold:20,weight:0.08,diff:3},
+  {name:'鲨鱼',emoji:'🦈',gold:35,weight:0.05,diff:4},
+  {name:'鲸鱼',emoji:'🐋',gold:50,weight:0.03,diff:5},
+  {name:'巨型乌贼',emoji:'🦑',gold:80,weight:0.02,diff:6},
+  {name:'宝箱',emoji:'📦',gold:100,weight:0.01,diff:3},
+  {name:'美人鱼',emoji:'🧜‍♀️',gold:200,weight:0.005,diff:7},
+];
+
+const ENEMIES=[
+  {name:'水母',emoji:'🪼',hp:15,atk:3,gold:10},
+  {name:'海盗鱼',emoji:'🏴‍☠️',hp:25,atk:5,gold:20},
+  {name:'深海巨蟹',emoji:'🦀',hp:40,atk:8,gold:35},
+  {name:'海蛇',emoji:'🐍',hp:30,atk:10,gold:30},
+  {name:'机械鲨',emoji:'🤖',hp:60,atk:12,gold:60},
+];
+
+const EVENTS=[
+  {type:'treasure',emoji:'💎',text:'发现一个沉船宝箱！',choices:[
+    {text:'打开宝箱',cost:0,effect:()=>{const g=20+Math.floor(Math.random()*30);gold+=g;return`获得 ${g} 金币！`;}},
+    {text:'谨慎离开',cost:0,effect:()=>{hp=Math.min(hp+10,maxHp);return'休息恢复了10点生命';}}
+  ]},
+  {type:'current',emoji:'🌊',text:'遭遇强烈的海底暗流！',choices:[
+    {text:'奋力抵抗',cost:0,effect:()=>{if(Math.random()>0.5){gold+=15;return'成功抵抗暗流，发现了隐藏的鱼群！+15金币';}else{hp-=15;return'被暗流冲走，损失15生命';}}},
+    {text:'顺流而下',cost:0,effect:()=>{currentDepth+=2;return'被冲到了更深处...';}}
+  ]},
+  {type:'merchant',emoji:'🧙',text:'遇到海底商人！',choices:[
+    {text:'购买回复药 (20金)',cost:20,effect:()=>{if(gold>=20){gold-=20;hp=Math.min(hp+30,maxHp);return'恢复30点生命！';}return'金币不足！';}},
+    {text:'购买攻击强化 (30金)',cost:30,effect:()=>{if(gold>=30){gold-=30;attack+=3;return'攻击力+3！';}return'金币不足！';}},
+    {text:'离开',cost:0,effect:()=>{return'离开了商人';}}
+  ]},
+  {type:'storm',emoji:'⛈️',text:'海底风暴来袭！',choices:[
+    {text:'寻找掩体',cost:0,effect:()=>{hp-=8;return'找到掩体但仍受了8点伤害';}},
+    {text:'迎风前行',cost:0,effect:()=>{if(Math.random()>0.4){currentDepth+=3;return'风暴把你推到了更深处！';}hp-=20;return'被风暴重创！-20生命';}}
+  ]},
+  {type:'ancient',emoji:'🏛️',text:'发现古代遗迹！',choices:[
+    {text:'探索遗迹',cost:0,effect:()=>{if(Math.random()>0.3){gold+=40;attack+=1;defense+=1;return'获得古代神器！+40金币 攻防+1';}hp-=15;return'触发了陷阱！-15生命';}},
+    {text:'标记位置离开',cost:0,effect:()=>{gold+=10;return'标记获得10金币';}}
+  ]},
+];
+
+function log(text,cls=''){
+  const div=document.createElement('div');
+  div.className='log-line '+(cls||'');
+  div.textContent=text;
+  sceneText.appendChild(div);
+  sceneText.scrollTop=sceneText.scrollHeight;
+}
+
+function updateStats(){
+  document.getElementById('hp').textContent=hp;
+  document.getElementById('gold').textContent=gold;
+  document.getElementById('depth').textContent=currentDepth;
+  document.getElementById('fish').textContent=fishCount;
+}
+
+function showActions(list){
+  actionsEl.innerHTML='';
+  list.forEach(a=>{
+    const btn=document.createElement('button');
+    btn.className='action-btn';
+    btn.innerHTML=a.text+(a.cost?` <span class="cost">(${a.cost}金)</span>`:'');
+    btn.addEventListener('click',a.fn);
+    actionsEl.appendChild(btn);
+  });
+}
+
+function showQTE(difficulty,label){
+  return new Promise(resolve=>{
+    qteOverlay.classList.remove('hidden');
+    qteLabel.textContent=label;
+    const zoneSize=120-difficulty*12;
+    qteZone.style.width=zoneSize+'px';
+    qteZone.style.height=zoneSize+'px';
+    qteNeedle.style.transform='rotate(0deg)';
+    let angle=0;
+    const speed=3+difficulty*0.8;
+    let running=true;
+    function spin(){
+      if(!running)return;
+      angle+=speed;
+      qteNeedle.style.transform=`rotate(${angle}deg)`;
+      requestAnimationFrame(spin);
+    }
+    spin();
+    function onClick(){
+      running=false;
+      qteOverlay.classList.add('hidden');
+      document.removeEventListener('click',onClick);
+      const norm=((angle%360)+360)%360;
+      const zoneCenter=0;
+      const halfZone=zoneSize/2;
+      const dist=Math.min(Math.abs(norm-zoneCenter),360-Math.abs(norm-zoneCenter));
+      resolve(dist<halfZone);
+    }
+    setTimeout(()=>document.addEventListener('click',onClick),200);
+  });
+}
+
+function pickFish(){
+  const r=Math.random();
+  let cum=0;
+  for(const f of FISH_DB){
+    cum+=f.weight;
+    if(r<cum)return f;
+  }
+  return FISH_DB[0];
+}
+
+async function doFish(){
+  log('🎣 抛竿...等待鱼上钩...');
+  sceneArt.textContent='🎣';
+  await delay(1000+Math.random()*1500);
+  const fish=pickFish();
+  sceneArt.textContent=fish.emoji;
+  log(`有东西上钩了！看起来是...`, 'event');
+  await delay(500);
+  log(`${fish.emoji} ${fish.name}！准备收线！`, 'event');
+  const success=await showQTE(fish.diff,`收线！${fish.name}`);
+  if(success){
+    gold+=fish.gold;
+    fishCount++;
+    log(`🎉 成功钓到 ${fish.name}！+${fish.gold}金币`, 'good');
+    sceneArt.textContent=fish.emoji+'✨';
+  }else{
+    log(`💔 ${fish.name}跑掉了...`, 'danger');
+    sceneArt.textContent='😢';
+  }
+  updateStats();
+  showMainMenu();
+}
+
+async function doExplore(){
+  currentDepth+=1;
+  updateStats();
+  const r=Math.random();
+  if(r<0.35){
+    await doFish();
+  }else if(r<0.6){
+    const enemy=ENEMIES[Math.floor(Math.random()*ENEMIES.length)];
+    await doCombat(enemy);
+  }else{
+    const event=EVENTS[Math.floor(Math.random()*EVENTS.length)];
+    await doEvent(event);
+  }
+}
+
+async function doCombat(enemy){
+  sceneArt.textContent=enemy.emoji;
+  log(`⚔️ 遭遇 ${enemy.name}！(HP:${enemy.hp} ATK:${enemy.atk})`, 'danger');
+  let ehp=enemy.hp;
+  while(ehp>0&&hp>0){
+    const dmg=Math.max(1,attack+Math.floor(Math.random()*3)-1);
+    ehp-=dmg;
+    log(`你攻击 ${enemy.name}，造成 ${dmg} 伤害`, 'info');
+    if(ehp<=0)break;
+    const edmg=Math.max(1,enemy.atk-defense);
+    hp-=edmg;
+    log(`${enemy.name} 反击，造成 ${edmg} 伤害`, 'danger');
+    updateStats();
+    if(hp<=0)break;
+    await delay(300);
+  }
+  if(hp<=0){
+    gameOver();
+    return;
+  }
+  gold+=enemy.gold;
+  log(`🎉 击败 ${enemy.name}！+${enemy.gold}金币`, 'good');
+  sceneArt.textContent='⚔️✨';
+  updateStats();
+  showMainMenu();
+}
+
+async function doEvent(event){
+  sceneArt.textContent=event.emoji;
+  log(event.text, 'event');
+  showActions(event.choices.map(c=>({
+    text:c.text,
+    cost:c.cost,
+    fn:async()=>{
+      const result=c.effect();
+      log(result, result.includes('-')||result.includes('不足')?'danger':'good');
+      updateStats();
+      if(hp<=0){gameOver();return;}
+      showMainMenu();
+    }
+  })));
+}
+
+function showMainMenu(){
+  const actions=[
+    {text:'🎣 钓鱼',fn:doFish},
+    {text:'🔍 探索深处 (深度+1)',fn:doExplore},
+  ];
+  if(hp<maxHp&&gold>=10){
+    actions.push({text:'💊 休息回复 (10金)',cost:10,fn:()=>{gold-=10;hp=Math.min(hp+20,maxHp);updateStats();log('休息恢复了20点生命','good');showMainMenu();}});
+  }
+  showActions(actions);
+}
+
+function gameOver(){
+  gameRunning=false;
+  log('💀 你被深海吞噬了...', 'danger');
+  sceneArt.textContent='💀';
+  showActions([]);
+  setTimeout(()=>{
+    ovTitle.textContent='探险结束';
+    ovDesc.textContent=`深度: ${currentDepth}m | 渔获: ${fishCount}条 | 金币: ${gold} | 攻击: ${attack} | 防御: ${defense}`;
+    ovBtn.textContent='再来一次';
+    ov.classList.remove('hidden');
+  },1500);
+}
+
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+
+window.startGame=function(){
+  ov.classList.add('hidden');
+  hp=100;maxHp=100;gold=0;currentDepth=0;fishCount=0;attack=5;defense=2;
+  inventory=[];
+  gameRunning=true;
+  sceneText.innerHTML='';
+  log('🚢 潜水艇下潜中...准备探索深海！', 'info');
+  sceneArt.textContent='🚢';
+  updateStats();
+  showMainMenu();
+};
+})();
+</script>
+</body></html>

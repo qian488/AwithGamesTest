@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pulsebeat · 节奏脉冲</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0e1320;color:#e6ecff;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  canvas{background:#10182b;border:1px solid #25324d;border-radius:10px;touch-action:none;max-width:94vw}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#22304d;color:#9fb3e0;margin-left:6px}
+  .hint{color:#7e8aa6;font-size:12px;margin-top:8px;text-align:center;max-width:520px}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#16203a;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#3aa0ff;color:#06101f;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>节奏脉冲 <span class="tag">Pulsebeat</span></h1>
+<div class="sub">实时音游：音符下落，在判定线按对应轨道键。卡得越准分越高——考验时机与反应</div>
+<div id="score" style="font-size:16px;font-weight:700;color:#ffd24a;">得分：0</div>
+<canvas id="cv" width="440" height="480"></canvas>
+<div class="hint">四条轨道对应键：D / F / J / K（或方向键 ←/↓/↑/→）。音符落到判定线时按键。注：无头验证覆盖判定逻辑，不含声音。</div>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">完成</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 常量 =====================
+const LANES = 4, LANE_W = 100, HIT_Y = 400, SPAWN_Y = -30, FALL = 320; // px/s
+const PERFECT = 0.05, GOOD = 0.14, MISSWIN = 0.20; // 秒
+const PASS_RATIO = 0.6; // 过关线（满分占比）= 及格线；pro≈100% 过，naive≈60% 分、有时过有时不过
+const KEYS = [['d','D'],['f','F'],['j','J'],['k','K'],['ArrowLeft'],['ArrowDown'],['ArrowUp'],['ArrowRight']];
+const LANE_KEY = { d:0, D:0, ArrowLeft:0, f:1, F:1, ArrowDown:1, j:2, J:2, ArrowUp:2, k:3, K:3, ArrowRight:3 };
+
+// ===================== 谱面（确定性 LCG 生成，可复现） =====================
+let _seed = 987654321;
+function rnd(){ _seed = (_seed*1103515245+12345) & 0x7fffffff; return _seed/0x7fffffff; }
+// Bot 独立随机流：每局 autoPlay 重新播种，保证"随手玩家"每局不同（谱面 rnd 固定不动）
+let _botSeed = 987654321, _callCount = 0;
+function botRnd(){ _botSeed = (_botSeed*1103515245+12345) & 0x7fffffff; return _botSeed/0x7fffffff; }
+function buildBeatmap(){
+  _seed = 987654321; const notes=[]; let t=2.0;
+  for(let i=0;i<28;i++){ const lane=Math.floor(rnd()*LANES); notes.push({ time:+t.toFixed(3), lane, judged:false, hit:false }); t += 0.62 + rnd()*0.42; }
+  return notes;
+}
+const SONG_END = (()=>{ const n=buildBeatmap(); return n[n.length-1].time; })();
+
+// ===================== 状态 =====================
+let cv, ctx, lastTs=0;
+let state = null;
+const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+function newState(){ return { t:0, notes:buildBeatmap(), idx:0, score:0, perfect:0, good:0, miss:0, combo:0, maxCombo:0, phase:'play', reason:'' }; }
+function init(){ state=newState(); updateScore(); if(ctx) draw(); }
+
+// ===================== 判定（核心） =====================
+function judge(err){
+  if(err<=PERFECT){ state.perfect++; state.score+=100; state.combo++; }
+  else if(err<=GOOD){ state.good++; state.score+=60; state.combo++; }
+  else { state.miss++; state.combo=0; }
+  if(state.combo>state.maxCombo) state.maxCombo=state.combo;
+  updateScore();
+}
+function updateScore(){ const el=document.getElementById('score'); if(el) el.textContent='得分：'+state.score; }
+function autoMissPassed(){
+  while(state.idx < state.notes.length){
+    const n=state.notes[state.idx];
+    if(n.judged){ state.idx++; continue; }
+    if(n.time < state.t - MISSWIN){ n.judged=true; n.hit=false; state.miss++; state.combo=0; state.idx++; continue; }
+    break;
+  }
+}
+function step(dt){ autoMissPassed(); }
+
+// ===================== Bot / 钩子 =====================
+function botPlan(strategy){
+  if(state.phase!=='play') return null;
+  while(state.idx<state.notes.length && state.notes[state.idx].judged) state.idx++;
+  if(state.idx>=state.notes.length) return null;
+  const n=state.notes[state.idx];
+  const dtNote=n.time-state.t;
+  if(dtNote>GOOD) return null;            // 还没进窗口，等
+  let at=n.time;
+  // naive = 真人"随手玩"：多数 note 小幅抖动（good/perfect），少数真正失误（大偏移→miss）
+  if(strategy==='naive') at = (botRnd()<0.70) ? n.time + (botRnd()*2-1)*0.28 : n.time + (botRnd()*2-1)*0.05;
+  return { kind:'hit', lane:n.lane, at };
+}
+function applyAction(a){
+  if(!a||a.kind!=='hit') return false;
+  if(state.idx>=state.notes.length) return false;
+  const n=state.notes[state.idx];
+  if(n.judged) return false;
+  const err=Math.abs(a.at - n.time);
+  n.judged=true; n.hit=true;
+  judge(err);
+  state.idx++;
+  return true;
+}
+function autoPlay(strategy, maxFrames){
+  init();
+  _botSeed = (987654321 + (++_callCount)*40503) & 0x7fffffff; // 每局换新种子 → naive 每局不同
+  let crash=null;
+  try{
+    const dt=1/60;
+    while(state.phase==='play' && state.t < SONG_END+0.6){
+      state.t += dt;
+      step(dt);
+      const act=botPlan(strategy);
+      if(act) applyAction(act);
+    }
+  }catch(e){ crash=e.message+'\n'+(e.stack||''); }
+  const maxScore=state.notes.length*100;
+  const ratio=maxScore? state.score/maxScore : 0;
+  state.phase = ratio>=PASS_RATIO ? 'win':'lose';
+  state.reason = ratio>=PASS_RATIO ? 'pass':'fail';
+  return { win: state.phase==='win', crash, score: state.score, stages:0, reason: state.reason,
+    trace:[{stage:0, plot:state.score}], detail:{ perfect:state.perfect, good:state.good, miss:state.miss, maxCombo:state.maxCombo, ratioPct:Math.round(ratio*100) } };
+}
+
+// ===================== 渲染（浏览器；无头 no-op） =====================
+function laneX(i){ return 20 + i*LANE_W; }
+function draw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,440,480);
+  for(let i=0;i<LANES;i++){ const x=laneX(i); ctx.fillStyle = i%2? '#15203a':'#131c33'; ctx.fillRect(x,0,LANE_W,480); }
+  // 判定线
+  ctx.strokeStyle='#ffd24a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(20,HIT_Y); ctx.lineTo(20+LANES*LANE_W,HIT_Y); ctx.stroke();
+  // 音符
+  for(const n of state.notes){ if(n.judged && !n.hit) continue; const y=HIT_Y-(n.time-state.t)*FALL; if(y<SPAWN_Y||y>480) continue;
+    const x=laneX(n.lane)+LANE_W/2; ctx.fillStyle = n.hit? '#46e08a' : '#5be0ff'; ctx.beginPath(); ctx.arc(x,y,22,0,Math.PI*2); ctx.fill(); }
+  // HUD
+  ctx.fillStyle='#e6ecff'; ctx.font='16px system-ui'; ctx.textAlign='left';
+  ctx.fillText('得分 '+state.score, 24, 30);
+  ctx.fillText('连击 '+state.combo, 24, 54);
+  ctx.fillStyle='#9fb3e0'; ctx.font='12px system-ui';
+  ctx.fillText('PERFECT '+state.perfect+'  GOOD '+state.good+'  MISS '+state.miss, 24, 78);
+}
+function frame(ts){
+  if(!ctx) return;
+  const now=ts/1000;
+  if(lastTs){ const dt=Math.min(0.05, now-lastTs); state.t+=dt; step(dt); }
+  lastTs=now;
+  if(state.phase==='play' && state.t>=SONG_END+0.6) finishSong();
+  draw();
+  if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(frame);
+}
+function browserHit(lane){
+  if(state.phase!=='play') return;
+  let best=null, bestErr=1e9;
+  for(const n of state.notes){ if(n.judged||n.lane!==lane) continue; const e=Math.abs(state.t-n.time); if(e<=GOOD && e<bestErr){ best=n; bestErr=e; } }
+  if(!best) return;
+  best.judged=true; best.hit=true; judge(bestErr);
+}
+function finishSong(){
+  const maxScore=state.notes.length*100, ratio=maxScore?state.score/maxScore:0;
+  state.phase=ratio>=PASS_RATIO?'win':'lose'; state.reason=ratio>=PASS_RATIO?'pass':'fail';
+  const ov=$('ov'); if(ov) ov.classList.add('show');
+  const t=$('ovt'); if(t) t.textContent = state.phase==='win'?'过关！':'没过线';
+  const d=$('ovd'); if(d) d.textContent = `得分 ${state.score}/${state.notes.length*100} · 最大连击 ${state.maxCombo} · PERFECT ${state.perfect} GOOD ${state.good} MISS ${state.miss}`;
+}
+// ===================== 浏览器交互 =====================
+function bindUi(){
+  cv=$('cv'); if(cv){ ctx=cv.getContext('2d');
+    window.addEventListener('keydown', e=>{ const lane=LANE_KEY[e.key]; if(lane!==undefined){ e.preventDefault(); browserHit(lane); } });
+  }
+  const again=$('again'); if(again) again.onclick=()=>{ const ov=$('ov'); if(ov) ov.classList.remove('show'); lastTs=0; init(); };
+}
+function boot(){ bindUi(); init(); if(ctx) requestAnimationFrame(frame); }
+if(typeof window!=='undefined'){
+  window.addEventListener('load', boot);
+  window.Game = {
+    meta:{ slug:'pulsebeat', title:'节奏脉冲 Pulsebeat', category:'实时/音游', mechanic:'4轨下落音符+计时窗口判定（Rhythm）' },
+    init, state:()=>state, step, applyAction, botPlan, autoPlay,
+    renderText:()=>JSON.stringify({ t:+state.t.toFixed(2), score:state.score, perfect:state.perfect, good:state.good, miss:state.miss, phase:state.phase }),
+  };
+}
+</script>
+</body>
+</html>

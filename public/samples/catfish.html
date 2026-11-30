@@ -1,0 +1,1338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cat and Fish - Demo V2.2</title>
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --ui-bg: #ecf0f1;
+            --grid-bg: #7f8c8d;
+            --cell-bg: #bdc3c7;
+            --cell-empty: #34495e;
+            --card-fish: #3498db;
+            --card-cat: #2ecc71;
+            --card-error: #e74c3c;
+        }
+        * { box-sizing: border-box; user-select: none; }
+        body { margin: 0; padding: 0; background-color: #111; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        #game-container { width: 100%; max-width: 540px; height: 100%; max-height: 1200px; background: var(--ui-bg); position: relative; overflow: hidden; display: flex; flex-direction: column; }
+        
+        #header { height: 60px; background: #fff; display: flex; justify-content: space-between; align-items: center; padding: 0 15px; font-weight: bold; font-size: 18px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 10; }
+        .currency { display: flex; align-items: center; gap: 5px; }
+        .gold-icon { color: #f1c40f; }
+        .gem-icon { color: #9b59b6; }
+        
+        #combat-area { height: 35%; background: #a2d9ce; position: relative; border-bottom: 3px solid #333; display: flex; flex-direction: column; transition: height 0.5s cubic-bezier(0.25, 0.8, 0.25, 1); }
+        .combat-mode #combat-area { height: 65%; }
+        
+        #canvas-container { flex: 1; position: relative; width: 100%; }
+        canvas { width: 100%; height: 100%; display: block; }
+        #base-hp-bar { position: absolute; left: 10px; top: 10px; width: 80px; height: 15px; background: #c0392b; border: 2px solid #fff; border-radius: 5px; z-index: 5;}
+        #base-hp-fill { width: 100%; height: 100%; background: #2ecc71; transition: width 0.2s; }
+        #base-hp-text { position: absolute; left: 15px; top: 25px; font-size: 12px; font-weight: bold; z-index: 5;}
+        #wave-announcement { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-weight: bold; background: rgba(255,255,255,0.7); padding: 5px 15px; border-radius: 10px; z-index: 5;}
+        
+        #prep-area { flex: 1; background: var(--grid-bg); position: relative; display: flex; justify-content: center; align-items: center; flex-direction: column; transition: transform 0.5s ease; overflow: visible; }
+        
+        #grid { display: grid; grid-template-columns: repeat(5, 50px); grid-template-rows: repeat(7, 50px); gap: 2px; position: relative; background: #555; padding: 2px; border-radius: 5px; }
+        .cell { width: 50px; height: 50px; background: var(--cell-empty); border-radius: 3px; transition: background 0.2s; }
+        .cell.unlocked { background: var(--cell-bg); }
+        
+        .card { position: absolute; border: 2px solid #fff; border-radius: 5px; color: #fff; font-size: 12px; font-weight: bold; cursor: grab; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); z-index: 10; transition: transform 0.1s; overflow: visible; }
+        .card:active { cursor: grabbing; transform: scale(1.05); z-index: 100; opacity: 0.9; }
+        
+        /* Node Styles for Fish */
+        .fish-node { position: absolute; background: #95a5a6; border: 1px solid #2c3e50; border-radius: 2px; transition: background 0.3s ease; z-index: -1; }
+        .fish-node.active { background: #f1c40f; box-shadow: 0 0 5px #f1c40f; border-color: #e67e22; z-index: 11; }
+        
+        /* Dimensions map to 1x2 card (w:46, h:98) */
+        .fish-node.top { top: -6px; left: 13px; width: 20px; height: 8px; }
+        .fish-node.bottom { bottom: -6px; left: 13px; width: 20px; height: 8px; }
+        .fish-node.lt { top: 15px; left: -6px; width: 8px; height: 20px; }
+        .fish-node.lb { bottom: 15px; left: -6px; width: 8px; height: 20px; }
+        .fish-node.rt { top: 15px; right: -6px; width: 8px; height: 20px; }
+        .fish-node.rb { bottom: 15px; right: -6px; width: 8px; height: 20px; }
+        
+        .card.fish { background-color: var(--card-fish); }
+        .card.cat { background-color: var(--card-cat); }
+        .card.disconnected { background-color: var(--card-error) !important; border-color: #c0392b; }
+        .card-bg-fill { display: none; } 
+        
+        .combat-mode .card { background-color: #555 !important; border-color: #fff !important; }
+        .combat-mode .card.disconnected { background-color: #555 !important; border-color: #fff !important; }
+        .combat-mode .card-bg-fill { display: block; position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; z-index: 1; transition: height 0.1s linear; background-color: var(--card-cat); border-radius: 3px; }
+        .combat-mode .card.fish .card-bg-fill { background-color: var(--card-fish); }
+        
+        .card-content { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; pointer-events: none; border-radius: 3px; overflow: hidden;}
+        .star-container { color: #f1c40f; text-shadow: 1px 1px 1px #000; font-size: 14px; margin-bottom: 2px;}
+        
+        #bottom-panel { height: 160px; background: #34495e; padding: 10px; display: flex; flex-direction: column; gap: 10px; z-index: 20;}
+        #shop-slots { display: flex; overflow-x: auto; gap: 10px; align-items: center; justify-content: flex-start; height: 80px; padding: 0 5px; background: rgba(255,255,255,0.05); border-radius: 8px;}
+        .controls { display: flex; justify-content: space-between; }
+        button { border: none; padding: 10px 15px; border-radius: 5px; font-weight: bold; font-size: 14px; cursor: pointer; color: #fff; text-shadow: 1px 1px 1px rgba(0,0,0,0.5); box-shadow: 0 3px 0 rgba(0,0,0,0.3); transition: transform 0.1s; }
+        button:active { transform: translateY(3px); box-shadow: 0 0 0 rgba(0,0,0,0.3); }
+        .btn-refresh { background: #e67e22; }
+        .btn-add-grid { background: #9b59b6; }
+        .btn-start { background: #e74c3c; width: 100px; }
+        
+        #skills-panel { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; z-index: 20;}
+        .skill-btn { width: 50px; height: 50px; background: #3498db; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; color: #fff; cursor: pointer; box-shadow: 0 3px 5px rgba(0,0,0,0.4); border: 2px solid #fff; text-align: center; line-height: 1.2; position: relative; overflow: hidden; }
+        .skill-btn.disabled { filter: grayscale(100%); pointer-events: none; }
+        .skill-cd { position: absolute; background: rgba(0,0,0,0.5); width: 100%; height: 100%; border-radius: 50%; top: 0; left: 0; display: none; justify-content: center; align-items: center; color: white;}
+        
+        #trash-zone { 
+            position: absolute; 
+            bottom: 10px; 
+            right: 10px; 
+            width: 100px; 
+            height: 80px; 
+            background: rgba(231, 76, 60, 0.95); 
+            color: white; 
+            display: none; 
+            flex-direction: column;
+            justify-content: center; 
+            align-items: center; 
+            font-size: 16px; 
+            font-weight: bold; 
+            z-index: 50; 
+            border: 2px dashed #fff; 
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+        
+        #modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 200; flex-direction: column; color: white;}
+        #modal h1 { color: #f1c40f; }
+        
+        .flying-fish { position: absolute; font-size: 24px; z-index: 1000; pointer-events: none; text-shadow: 0px 2px 4px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="header">
+        <div class="currency"><span class="gold-icon">💰</span> <span id="gold-val">20</span></div>
+        <div id="wave-display">WAVE 1/11</div>
+        <div class="currency"><span class="gem-icon">💎</span> <span id="gem-val">20</span></div>
+    </div>
+    
+    <div id="combat-area">
+        <div id="wave-announcement">准备阶段</div>
+        <div id="base-hp-bar"><div id="base-hp-fill"></div></div>
+        <div id="base-hp-text">1000/1000</div>
+        <div id="canvas-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+    </div>
+    
+    <div id="prep-area">
+        <div id="trash-zone">出售<br><span style="color:#f1c40f; font-size:14px;">+<span id="sell-price">0</span> 💰</span></div>
+        <div id="grid"></div>
+        <div id="skills-panel" style="display:none;">
+            <div class="skill-btn" id="btn-skill-feed" onclick="useSkillFeed()">喂鱼<br>💎2<div class="skill-cd" id="cd-feed"></div></div>
+            <div class="skill-btn" id="btn-skill-freeze" onclick="useSkillFreeze()">冰冻<br>💎6<div class="skill-cd" id="cd-freeze"></div></div>
+        </div>
+    </div>
+    
+    <div id="bottom-panel">
+        <div id="shop-slots"></div>
+        <div class="controls">
+            <button class="btn-add-grid" onclick="buyGrid()">扩充格子 💰<span id="grid-cost">10</span></button>
+            <button class="btn-refresh" onclick="refreshShop()">刷新 💰20</button>
+            <button class="btn-start" onclick="startCombat()">开始战斗</button>
+        </div>
+    </div>
+    
+    <div id="modal">
+        <h1 id="modal-title">胜利!</h1>
+        <button onclick="nextWave()" style="margin-top: 20px; font-size: 18px; padding: 15px 30px;" id="modal-btn">下一波</button>
+    </div>
+</div>
+
+<script>
+    const CELL_SIZE = 50;
+    const GRID_W = 5;
+    const GRID_H = 7;
+    
+    const CAT_TYPES = {
+        'ninja': { name: '忍猫', w: 1, h: 1, fishReq: 4, atk: 50, hp: 122, rng: 50, spd: 20, atkSpd: 1.8, isRanged: true, type: 'cat' },
+        'baseball': { name: '棒球猫', w: 1, h: 2, fishReq: 4, atk: 80, hp: 266, rng: 7, spd: 18, atkSpd: 2.1, isRanged: false, type: 'cat' },
+        'rifle': { name: '步枪猫', w: 1, h: 2, fishReq: 6, atk: 48, hp: 200, rng: 60, spd: 16, atkSpd: 2.25, isRanged: true, multiShot: 3, type: 'cat' },
+        'crossbow': { name: '弩猫', w: 2, h: 1, fishReq: 4, atk: 72, hp: 110, rng: 55, spd: 18, atkSpd: 1.3, isRanged: true, type: 'cat' },
+        'hammer': { name: '大锤猫', w: 2, h: 1, fishReq: 6, atk: 108, hp: 380, rng: 8, spd: 18, atkSpd: 2.3, isRanged: false, type: 'cat' },
+        'grenade': { name: '手雷猫', w: 1, h: 1, fishReq: 6, atk: 78, hp: 108, rng: 45, spd: 18, atkSpd: 1.9, isRanged: true, aoe: 6, type: 'cat' },
+        'tank': { name: '坦克猫', w: 2, h: 2, fishReq: 8, atk: 288, hp: 880, rng: 55, spd: 16, atkSpd: 2.5, isRanged: true, aoe: 8, type: 'cat' },
+        'scythe': { name: '镰刀猫', w: 2, h: 2, fishReq: 4, atk: 128, hp: 480, rng: 9, spd: 16, atkSpd: 2.1, isRanged: false, type: 'cat' }
+    };
+    
+    const CAT_KEYWORDS = {
+        'ninja': '忍',
+        'baseball': '棒',
+        'rifle': '枪',
+        'crossbow': '弩',
+        'hammer': '锤',
+        'grenade': '雷',
+        'tank': '坦',
+        'scythe': '镰'
+    };
+    
+    const GRID_SHAPES = [
+        [[1]], 
+        [[1,1]], 
+        [[1],[1]], 
+        [[1,1,1]], 
+        [[1],[1],[1]], 
+        [[1,1],[1,0]], 
+        [[1,1],[0,1]], 
+        [[0,1],[1,1]], 
+        [[1,0],[1,1]]  
+    ];
+    
+    // Wave Interval Delay changed from 2.5 to 1.25
+    const WAVE_DATA = [
+        { gold: 20, enemies: [
+            {type: 'baseball', count: 2, star: 1, delay: 1.25},
+            {type: 'ninja', count: 2, star: 1, delay: 1.25}
+        ]},
+        { gold: 20, enemies: [
+            {type: 'baseball', count: 4, star: 1, delay: 1.25},
+            {type: 'baseball', count: 3, star: 1, delay: 0},
+            {type: 'ninja', count: 4, star: 1, delay: 1.25}
+        ]},
+        { gold: 25, enemies: [
+            {type: 'baseball', count: 6, star: 1, delay: 1.25},
+            {type: 'rifle', count: 4, star: 1, delay: 1.25},
+            {type: 'hammer', count: 3, star: 1, delay: 0},
+            {type: 'rifle', count: 3, star: 1, delay: 1.25}
+        ]},
+        { gold: 25, enemies: [
+            {type: 'baseball', count: 8, star: 1, delay: 0},
+            {type: 'ninja', count: 6, star: 1, delay: 1.25},
+            {type: 'hammer', count: 4, star: 1, delay: 0},
+            {type: 'rifle', count: 4, star: 1, delay: 1.25}
+        ]},
+        { gold: 25, enemies: [
+            {type: 'baseball', count: 10, star: 1, delay: 0},
+            {type: 'rifle', count: 7, star: 1, delay: 1.25},
+            {type: 'hammer', count: 6, star: 2, delay: 0},
+            {type: 'grenade', count: 6, star: 1, delay: 1.25},
+            {type: 'hammer', count: 6, star: 1, delay: 0},
+            {type: 'ninja', count: 8, star: 1, delay: 1.25}
+        ]},
+        { gold: 30, enemies: [
+            {type: 'baseball', count: 8, star: 2, delay: 0},
+            {type: 'ninja', count: 6, star: 2, delay: 1.25},
+            {type: 'rifle', count: 16, star: 2, delay: 1.25}
+        ]},
+        { gold: 30, enemies: [
+            {type: 'hammer', count: 8, star: 3, delay: 0},
+            {type: 'rifle', count: 10, star: 2, delay: 1.25},
+            {type: 'ninja', count: 12, star: 2, delay: 0},
+            {type: 'grenade', count: 10, star: 2, delay: 1.25},
+            {type: 'scythe', count: 8, star: 2, delay: 0},
+            {type: 'ninja', count: 10, star: 2, delay: 1.25}
+        ]},
+        { gold: 30, enemies: [
+            {type: 'scythe', count: 16, star: 3, delay: 0},
+            {type: 'rifle', count: 10, star: 2, delay: 1.25},
+            {type: 'rifle', count: 20, star: 3, delay: 1.25},
+            {type: 'crossbow', count: 20, star: 2, delay: 1.25}
+        ]},
+        { gold: 35, enemies: [
+            {type: 'scythe', count: 22, star: 3, delay: 1.25},
+            {type: 'hammer', count: 18, star: 3, delay: 0},
+            {type: 'rifle', count: 18, star: 3, delay: 1.25},
+            {type: 'tank', count: 2, star: 3, delay: 0},
+            {type: 'grenade', count: 12, star: 3, delay: 1.25}
+        ]},
+        { gold: 35, enemies: [
+            {type: 'baseball', count: 17, star: 4, delay: 0},
+            {type: 'tank', count: 6, star: 3, delay: 1.25},
+            {type: 'rifle', count: 20, star: 4, delay: 1.25}
+        ]},
+        { gold: 35, enemies: [
+            {type: 'scythe', count: 24, star: 4, delay: 0},
+            {type: 'grenade', count: 12, star: 4, delay: 1.25},
+            {type: 'hammer', count: 20, star: 4, delay: 1.25},
+            {type: 'scythe', count: 16, star: 3, delay: 0},
+            {type: 'crossbow', count: 16, star: 4, delay: 1.25},
+            {type: 'tank', count: 5, star: 4, delay: 1.25}
+        ]}
+    ];
+    
+    let state = {
+        phase: 'prep',
+        wave: 1,
+        gold: 20,
+        gems: 20,
+        baseHp: 1000,
+        gridUnlocked: Array(GRID_H).fill(0).map(() => Array(GRID_W).fill(false)),
+        cards: [], 
+        shopItems: [], 
+        gridCost: 10,
+        fishCounter: 0,
+        freezeTime: 0
+    };
+    
+    let combatState = {
+        entities: [],
+        projectiles: [],
+        particles: [],
+        flyingFishes: [],
+        lastTime: 0,
+        enemyQueue: [],
+        waveTime: 0
+    };
+    
+    function init() {
+        for(let r=2; r<=4; r++) {
+            for(let c=1; c<=3; c++) {
+                state.gridUnlocked[r][c] = true;
+            }
+        }
+        createGridUI();
+        updateUI();
+        refreshShop(true);
+    }
+    
+    function getUID() { return Math.random().toString(36).substr(2, 9); }
+    
+    function createGridUI() {
+        const gridEl = document.getElementById('grid');
+        gridEl.innerHTML = '';
+        for(let r=0; r<GRID_H; r++) {
+            for(let c=0; c<GRID_W; c++) {
+                const cell = document.createElement('div');
+                cell.className = `cell ${state.gridUnlocked[r][c] ? 'unlocked' : ''}`;
+                cell.id = `cell-${r}-${c}`;
+                gridEl.appendChild(cell);
+            }
+        }
+    }
+    
+    function updateUI() {
+        document.getElementById('gold-val').innerText = state.gold;
+        document.getElementById('gem-val').innerText = state.gems;
+        document.getElementById('wave-display').innerText = `WAVE ${state.wave}/${WAVE_DATA.length}`;
+        document.getElementById('grid-cost').innerText = state.gridCost;
+        
+        const hpPct = Math.max(0, state.baseHp / 1000 * 100);
+        document.getElementById('base-hp-fill').style.width = `${hpPct}%`;
+        document.getElementById('base-hp-text').innerText = `${Math.ceil(state.baseHp)}/1000`;
+        
+        renderCards();
+        checkConnections();
+    }
+    
+    function getCardPrice(item) {
+        if(item.type === 'grid_block') return 0;
+        let star = item.star;
+        if(star===1) return 2; if(star===2) return 3; if(star===3) return 5; return 8;
+    }
+    
+    function buyGrid() {
+        if (state.phase !== 'prep') return;
+        if (state.shopItems.length >= 5) { alert("商店区已满！请腾出空间"); return; }
+        if (state.gold < state.gridCost) { alert("金币不足！"); return; }
+        
+        state.gold -= state.gridCost;
+        state.gridCost += 5;
+        
+        let shape = GRID_SHAPES[Math.floor(Math.random() * GRID_SHAPES.length)];
+        let w = shape[0].length;
+        let h = shape.length;
+        
+        state.shopItems.push({
+            id: getUID(), type: 'grid_block', shape: shape, w: w, h: h, fromShop: true
+        });
+        
+        updateUI();
+        renderShop();
+    }
+    
+    function refreshShop(isFree = false) {
+        if (state.phase !== 'prep') return;
+        if (!isFree) {
+            if (state.gold < 20) { alert("金币不足！"); return; }
+            state.gold -= 20;
+        }
+        
+        state.shopItems = state.shopItems.filter(item => item.type === 'grid_block');
+        
+        let fishStarTotal = state.cards.filter(c => c.type === 'fish').reduce((sum, c) => sum + Math.pow(2, c.star-1), 0);
+        let fishProb = Math.max(0, 20 - fishStarTotal) / 100;
+        
+        let availableCats = Object.keys(CAT_TYPES).filter(k => (k !== 'scythe' && k !== 'tank') || state.wave >= 6);
+        
+        let targetAdds = 3;
+        for (let i = 0; i < targetAdds; i++) {
+            if (state.shopItems.length >= 5) break;
+            
+            if (state.wave === 1 && isFree && i === 0) {
+                state.shopItems.push({ id: getUID(), type: 'fish', star: 1, w: 1, h: 2, progress: 0, fromShop: true });
+                continue;
+            }
+            if(Math.random() < fishProb) {
+                state.shopItems.push({ id: getUID(), type: 'fish', star: 1, w: 1, h: 2, progress: 0, fromShop: true });
+            } else {
+                let catK = availableCats[Math.floor(Math.random() * availableCats.length)];
+                let catD = CAT_TYPES[catK];
+                state.shopItems.push({ id: getUID(), type: 'cat', catType: catK, star: 1, w: catD.w, h: catD.h, progress: 0, fromShop: true });
+            }
+        }
+        
+        renderShop();
+        updateUI();
+    }
+    
+    function renderShop() {
+        const shopSlots = document.getElementById('shop-slots');
+        shopSlots.innerHTML = '';
+        state.shopItems.forEach((item) => {
+            let el;
+            if (item.type === 'grid_block') {
+                el = createGridBlockElement(item);
+            } else {
+                el = createCardElement(item);
+            }
+            
+            el.style.position = 'relative';
+            el.style.left = '0';
+            el.style.top = '0';
+            el.style.transform = 'scale(0.8)';
+            el.style.transformOrigin = 'center center';
+            el.style.flexShrink = '0';
+            
+            shopSlots.appendChild(el);
+            makeCardDraggable(el, item);
+        });
+    }
+    
+    function createGridBlockElement(block) {
+        const el = document.createElement('div');
+        el.className = 'card grid-block';
+        el.id = block.id;
+        el.style.width = `${block.w * 50 + (block.w - 1) * 2 - 4}px`;
+        el.style.height = `${block.h * 50 + (block.h - 1) * 2 - 4}px`;
+        el.style.background = 'transparent';
+        el.style.border = 'none';
+        el.style.boxShadow = 'none';
+        
+        block.shape.forEach((row, r) => {
+            row.forEach((val, c) => {
+                if(val) {
+                    let cell = document.createElement('div');
+                    cell.style.position = 'absolute';
+                    cell.style.width = '46px';
+                    cell.style.height = '46px';
+                    cell.style.left = `${c * 52}px`;
+                    cell.style.top = `${r * 52}px`;
+                    cell.style.backgroundColor = 'var(--cell-bg)';
+                    cell.style.borderRadius = '3px';
+                    cell.style.border = '2px dashed #f39c12';
+                    el.appendChild(cell);
+                }
+            });
+        });
+        return el;
+    }
+    
+    function createCardElement(card) {
+        const el = document.createElement('div');
+        el.className = `card ${card.type}`;
+        el.id = card.id;
+        
+        el.style.width = `${card.w * 50 + (card.w - 1) * 2 - 4}px`;
+        el.style.height = `${card.h * 50 + (card.h - 1) * 2 - 4}px`;
+        
+        let stars = '★'.repeat(card.star);
+        let name = card.type === 'fish' ? '🐟' : CAT_TYPES[card.catType].name;
+        
+        let fillPct = 0;
+        if (card.type === 'cat') {
+            fillPct = Math.min(100, (card.progress / CAT_TYPES[card.catType].fishReq) * 100);
+        } else if (card.type === 'fish' && state.phase === 'combat') {
+            fillPct = Math.min(100, (state.fishCounter / 2.4) * 100);
+        }
+        
+        let nodesHTML = '';
+        if (card.type === 'fish') {
+            nodesHTML = `
+                <div class="fish-node top" id="node-${card.id}-top"></div>
+                <div class="fish-node bottom" id="node-${card.id}-bottom"></div>
+                <div class="fish-node lt" id="node-${card.id}-lt"></div>
+                <div class="fish-node lb" id="node-${card.id}-lb"></div>
+                <div class="fish-node rt" id="node-${card.id}-rt"></div>
+                <div class="fish-node rb" id="node-${card.id}-rb"></div>
+            `;
+        }
+        
+        el.innerHTML = `
+            ${nodesHTML}
+            <div class="card-bg-fill" id="fill-${card.id}" style="height: ${fillPct}%"></div>
+            <div class="card-content">
+                <div class="star-container">${stars}</div>
+                <div>${name}</div>
+            </div>
+        `;
+        return el;
+    }
+    
+    function renderCards() {
+        const gridEl = document.getElementById('grid');
+        Array.from(gridEl.children).forEach(c => {
+            if(c.classList.contains('card')) gridEl.removeChild(c);
+        });
+        
+        state.cards.forEach(card => {
+            let el = createCardElement(card);
+            el.style.left = `${card.x * 52 + 2}px`;
+            el.style.top = `${card.y * 52 + 2}px`;
+            gridEl.appendChild(el);
+            if(state.phase === 'prep') {
+                makeCardDraggable(el, card);
+            }
+        });
+    }
+    
+    function isConnected(c, f) {
+        let xOverlap = c.x < f.x + f.w && c.x + c.w > f.x;
+        let yOverlap = c.y < f.y + f.h && c.y + c.h > f.y;
+        let xTouch = (c.x === f.x + f.w) || (c.x + c.w === f.x);
+        let yTouch = (c.y === f.y + f.h) || (c.y + c.h === f.y);
+        return (xTouch && yOverlap) || (yTouch && xOverlap);
+    }
+    
+    function checkConnections() {
+        if(state.phase !== 'prep') return;
+        
+        // Node state logic for fish
+        state.cards.filter(f => f.type === 'fish').forEach(f => {
+            let activeNodes = { top:false, bottom:false, lt:false, lb:false, rt:false, rb:false };
+            state.cards.filter(c => c.type === 'cat').forEach(c => {
+                const covers = (px, py) => px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h;
+                if (covers(f.x, f.y - 1)) activeNodes.top = true;
+                if (covers(f.x, f.y + 2)) activeNodes.bottom = true;
+                if (covers(f.x - 1, f.y)) activeNodes.lt = true;
+                if (covers(f.x - 1, f.y + 1)) activeNodes.lb = true;
+                if (covers(f.x + 1, f.y)) activeNodes.rt = true;
+                if (covers(f.x + 1, f.y + 1)) activeNodes.rb = true;
+            });
+            ['top','bottom','lt','lb','rt','rb'].forEach(n => {
+                let nodeEl = document.getElementById(`node-${f.id}-${n}`);
+                if(nodeEl) {
+                    if(activeNodes[n]) nodeEl.classList.add('active');
+                    else nodeEl.classList.remove('active');
+                }
+            });
+        });
+        
+        state.cards.forEach(c => {
+            const el = document.getElementById(c.id);
+            if(!el) return;
+            if(c.type === 'cat') {
+                let connected = false;
+                state.cards.filter(f => f.type === 'fish').forEach(f => {
+                    if (isConnected(c, f)) connected = true;
+                });
+                if(!connected) {
+                    el.classList.add('disconnected');
+                } else {
+                    el.classList.remove('disconnected');
+                }
+            }
+        });
+    }
+    
+    function makeCardDraggable(el, itemData) {
+        let isDragging = false;
+        let startX, startY, origLeft, origTop;
+        
+        function dragStart(e) {
+            if(state.phase !== 'prep') return;
+            isDragging = true;
+            let ev = e.touches ? e.touches[0] : e;
+            startX = ev.clientX;
+            startY = ev.clientY;
+            
+            let rect = el.getBoundingClientRect();
+            origLeft = rect.left;
+            origTop = rect.top;
+            
+            document.body.appendChild(el);
+            el.style.position = 'absolute';
+            el.style.left = `${origLeft}px`;
+            el.style.top = `${origTop}px`;
+            el.style.transform = 'scale(1.05)';
+            el.style.zIndex = 1000;
+            el.id = ""; 
+            
+            let trashZone = document.getElementById('trash-zone');
+            trashZone.style.display = 'flex';
+            document.getElementById('sell-price').innerText = getCardPrice(itemData);
+            
+            document.addEventListener('mousemove', dragMove);
+            document.addEventListener('touchmove', dragMove, {passive: false});
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchend', dragEnd);
+            
+            e.preventDefault();
+        }
+        
+        el.onmousedown = el.ontouchstart = dragStart;
+        
+        function dragMove(e) {
+            if(!isDragging) return;
+            let ev = e.touches ? e.touches[0] : e;
+            let dx = ev.clientX - startX;
+            let dy = ev.clientY - startY;
+            el.style.left = `${origLeft + dx}px`;
+            el.style.top = `${origTop + dy}px`;
+        }
+        
+        function dragEnd(e) {
+            if(!isDragging) return;
+            isDragging = false;
+            
+            document.removeEventListener('mousemove', dragMove);
+            document.removeEventListener('touchmove', dragMove);
+            document.removeEventListener('mouseup', dragEnd);
+            document.removeEventListener('touchend', dragEnd);
+            
+            let rect = el.getBoundingClientRect();
+            let isShop = itemData.fromShop;
+            
+            let snapBack = () => {
+                el.remove();
+                if (isShop) renderShop();
+                else updateUI();
+            };
+            
+            let trashZone = document.getElementById('trash-zone');
+            let trashRect = trashZone.getBoundingClientRect(); 
+            trashZone.style.display = 'none';
+            
+            let shopSlots = document.getElementById('shop-slots');
+            let shopRect = shopSlots.getBoundingClientRect();
+            let gridRect = document.getElementById('grid').getBoundingClientRect();
+            
+            let dropCenterX = rect.left + rect.width / 2;
+            let dropCenterY = rect.top + rect.height / 2;
+            
+            if (dropCenterX >= trashRect.left && dropCenterX <= trashRect.right && 
+                dropCenterY >= trashRect.top && dropCenterY <= trashRect.bottom) {
+                state.gold += getCardPrice(itemData);
+                if(!isShop) {
+                    state.cards = state.cards.filter(c => c.id !== itemData.id);
+                } else {
+                    state.shopItems = state.shopItems.filter(i => i.id !== itemData.id);
+                }
+                el.remove();
+                updateUI();
+                renderShop();
+                return;
+            }
+            
+            if (dropCenterY >= shopRect.top && dropCenterY <= shopRect.bottom) {
+                let slots = Array.from(shopSlots.children);
+                let insertIdx = state.shopItems.length;
+                
+                for(let i=0; i<slots.length; i++) {
+                    let sRect = slots[i].getBoundingClientRect();
+                    if (dropCenterX >= sRect.left && dropCenterX <= sRect.right) {
+                        let targetItem = state.shopItems[i];
+                        if (targetItem && targetItem.id !== itemData.id) {
+                            if (targetItem.type === itemData.type && 
+                                targetItem.catType === itemData.catType && 
+                                targetItem.star === itemData.star && 
+                                targetItem.star < 4) {
+                                targetItem.star++;
+                                if (isShop) {
+                                    state.shopItems = state.shopItems.filter(item => item.id !== itemData.id);
+                                } else {
+                                    state.cards = state.cards.filter(c => c.id !== itemData.id);
+                                }
+                                el.remove();
+                                updateUI();
+                                renderShop();
+                                return;
+                            }
+                        }
+                        insertIdx = i;
+                        break;
+                    }
+                }
+                
+                if(!isShop && state.shopItems.length >= 5) {
+                    snapBack(); return; 
+                }
+                
+                if (isShop) {
+                    state.shopItems = state.shopItems.filter(item => item.id !== itemData.id);
+                } else {
+                    state.cards = state.cards.filter(c => c.id !== itemData.id);
+                    itemData.fromShop = true;
+                }
+                
+                state.shopItems.splice(insertIdx, 0, itemData);
+                el.remove();
+                updateUI();
+                renderShop();
+                return;
+            }
+            
+            if (dropCenterX > gridRect.left && dropCenterX < gridRect.right &&
+                dropCenterY > gridRect.top && dropCenterY < gridRect.bottom) {
+                
+                let gridX = Math.round((rect.left - gridRect.left) / 52);
+                let gridY = Math.round((rect.top - gridRect.top) / 52);
+                
+                gridX = Math.max(0, Math.min(gridX, GRID_W - itemData.w));
+                gridY = Math.max(0, Math.min(gridY, GRID_H - itemData.h));
+                
+                if (itemData.type === 'grid_block') {
+                    let valid = true;
+                    for(let r=0; r<itemData.h; r++) {
+                        for(let c=0; c<itemData.w; c++) {
+                            if(itemData.shape[r][c] === 1) {
+                                if (gridY+r >= GRID_H || gridX+c >= GRID_W) {
+                                    valid = false;
+                                } else if (state.gridUnlocked[gridY+r][gridX+c]) { 
+                                    valid = false;
+                                }
+                            }
+                        }
+                    }
+                    if (valid) {
+                        for(let r=0; r<itemData.h; r++) {
+                            for(let c=0; c<itemData.w; c++) {
+                                if(itemData.shape[r][c] === 1) {
+                                    state.gridUnlocked[gridY+r][gridX+c] = true;
+                                }
+                            }
+                        }
+                        if(isShop) state.shopItems = state.shopItems.filter(i => i.id !== itemData.id);
+                        el.remove();
+                        createGridUI();
+                        updateUI();
+                        renderShop();
+                        return;
+                    } else {
+                        snapBack(); return;
+                    }
+                }
+                else {
+                    let valid = true;
+                    for(let r=0; r<itemData.h; r++) {
+                        for(let c=0; c<itemData.w; c++) {
+                            if(gridY+r >= GRID_H || gridX+c >= GRID_W || !state.gridUnlocked[gridY+r][gridX+c]) {
+                                valid = false;
+                            }
+                        }
+                    }
+                    
+                    if (valid) {
+                        let collision = null;
+                        state.cards.forEach(c => {
+                            if(c.id !== itemData.id && 
+                               gridX < c.x + c.w && gridX + itemData.w > c.x &&
+                               gridY < c.y + c.h && gridY + itemData.h > c.y) {
+                                collision = c;
+                            }
+                        });
+                        
+                        if (collision) {
+                            if(collision.type === itemData.type && collision.catType === itemData.catType && collision.star === itemData.star && collision.star < 4) {
+                                collision.star++;
+                                if(isShop) state.shopItems = state.shopItems.filter(i => i.id !== itemData.id);
+                                else state.cards = state.cards.filter(c => c.id !== itemData.id);
+                                el.remove();
+                                updateUI();
+                                renderShop();
+                                return;
+                            } else {
+                                snapBack(); return;
+                            }
+                        } else {
+                            if(isShop) {
+                                state.shopItems = state.shopItems.filter(i => i.id !== itemData.id);
+                                itemData.fromShop = false;
+                                state.cards.push(itemData);
+                            }
+                            itemData.x = gridX;
+                            itemData.y = gridY;
+                            
+                            el.remove(); 
+                            updateUI();
+                            renderShop();
+                            return;
+                        }
+                    } else {
+                        snapBack(); return;
+                    }
+                }
+            }
+            
+            snapBack();
+        }
+    }
+    
+    function startCombat() {
+        if (state.phase !== 'prep') return;
+        state.phase = 'combat';
+        document.getElementById('bottom-panel').style.display = 'none';
+        document.getElementById('skills-panel').style.display = 'flex';
+        document.getElementById('wave-announcement').innerText = `战斗阶段 - WAVE ${state.wave}`;
+        
+        document.getElementById('game-container').classList.add('combat-mode');
+        
+        state.fishCounter = 0;
+        state.freezeTime = 0;
+        
+        combatState = {
+            entities: [],
+            projectiles: [],
+            particles: [],
+            flyingFishes: [],
+            lastTime: performance.now(),
+            enemyQueue: [...WAVE_DATA[state.wave - 1].enemies.map(g => ({...g}))],
+            waveTime: 0,
+            nextEnemyTime: 0
+        };
+        
+        updateUI();
+        requestAnimationFrame(combatLoop);
+    }
+    
+    function endCombat(win) {
+        state.phase = 'prep';
+        document.getElementById('bottom-panel').style.display = 'flex';
+        document.getElementById('skills-panel').style.display = 'none';
+        
+        document.getElementById('game-container').classList.remove('combat-mode');
+        clearFlyingFishes();
+        
+        combatState.entities = [];
+        combatState.projectiles = [];
+        combatState.particles = [];
+        
+        state.cards.forEach(c => c.progress = 0);
+        state.fishCounter = 0;
+        
+        updateUI(); 
+        
+        if (win) {
+            if (state.wave >= WAVE_DATA.length) {
+                document.getElementById('modal').style.display = 'flex';
+                document.getElementById('modal-title').innerText = "本章胜利！通关！";
+                document.getElementById('modal-btn').style.display = 'none';
+            } else {
+                document.getElementById('modal').style.display = 'flex';
+                document.getElementById('modal-title').innerText = `WAVE ${state.wave} 胜利!`;
+            }
+        } else {
+            document.getElementById('modal').style.display = 'flex';
+            document.getElementById('modal-title').innerText = "基地被毁，游戏失败";
+            document.getElementById('modal-title').style.color = '#e74c3c';
+            document.getElementById('modal-btn').innerText = "重新开始";
+            document.getElementById('modal-btn').onclick = () => location.reload();
+        }
+    }
+    
+    function nextWave() {
+        state.wave++;
+        state.gold += WAVE_DATA[state.wave - 1].gold;
+        state.gridCost = 10;
+        document.getElementById('modal').style.display = 'none';
+        updateUI();
+    }
+    
+    let skillFreezeCD = 0;
+    
+    function spawnFlyingFish(srcRect, targetCat, amount) {
+        let catEl = document.getElementById(targetCat.id);
+        if (!catEl) return;
+        let cRect = catEl.getBoundingClientRect();
+        
+        let startX = srcRect.left + srcRect.width/2;
+        let startY = srcRect.top + srcRect.height/2;
+        let endX = cRect.left + cRect.width/2;
+        let endY = cRect.top + cRect.height/2;
+        
+        for (let i = 0; i < amount; i++) {
+            combatState.flyingFishes.push({
+                startX: startX, startY: startY,
+                endX: endX, endY: endY,
+                progress: - (i * 0.15),
+                targetCat: targetCat,
+                el: null,
+                active: true
+            });
+        }
+    }
+    
+    function clearFlyingFishes() {
+        combatState.flyingFishes.forEach(ff => {
+            if (ff.el) ff.el.remove();
+        });
+        combatState.flyingFishes = [];
+    }
+    
+    function useSkillFeed() {
+        if (state.gems < 2) { alert("宝石不足！"); return; }
+        state.gems -= 2;
+        document.getElementById('gem-val').innerText = state.gems;
+        
+        let btnRect = document.getElementById('btn-skill-feed').getBoundingClientRect();
+        state.cards.forEach(c => {
+            if(c.type === 'cat') {
+                spawnFlyingFish(btnRect, c, 1);
+            }
+        });
+    }
+    
+    function useSkillFreeze() {
+        if (skillFreezeCD > 0) return;
+        if (state.gems < 6) { alert("宝石不足！"); return; }
+        state.gems -= 6;
+        document.getElementById('gem-val').innerText = state.gems;
+        
+        skillFreezeCD = 5; 
+        state.freezeTime = 3; 
+        const cdEl = document.getElementById('cd-freeze');
+        cdEl.style.display = 'flex';
+        cdEl.innerText = '5';
+    }
+    
+    const CANV_W = 1000;
+    let CANV_H = 400; // Will be dynamically adjusted
+    const BASE_WIDTH = 50;
+    
+    function combatLoop(now) {
+        if(state.phase !== 'combat') return;
+        let dt = (now - combatState.lastTime) / 1000;
+        combatState.lastTime = now;
+        combatState.waveTime += dt;
+        
+        if(skillFreezeCD > 0) {
+            skillFreezeCD -= dt;
+            if(skillFreezeCD <= 0) document.getElementById('cd-freeze').style.display = 'none';
+            else document.getElementById('cd-freeze').innerText = Math.ceil(skillFreezeCD);
+        }
+        if(state.freezeTime > 0) state.freezeTime -= dt;
+        
+        state.fishCounter += dt;
+        let fishFill = Math.min(100, (state.fishCounter / 2.4) * 100);
+        
+        if(state.fishCounter >= 2.4) {
+            state.fishCounter = 0;
+            fishFill = 0;
+            state.cards.filter(f => f.type === 'fish').forEach(f => {
+                let amount = f.star; 
+                let fEl = document.getElementById(f.id);
+                if (fEl) {
+                    let fRect = fEl.getBoundingClientRect();
+                    state.cards.filter(c => c.type === 'cat').forEach(c => {
+                        if (isConnected(c, f)) {
+                            spawnFlyingFish(fRect, c, amount);
+                        }
+                    });
+                }
+            });
+        }
+        
+        state.cards.filter(c => c.type === 'fish').forEach(f => {
+            let fillEl = document.getElementById(`fill-${f.id}`);
+            if (fillEl) fillEl.style.height = `${fishFill}%`;
+        });
+        
+        combatState.flyingFishes.forEach(ff => {
+            if (ff.progress < 0) {
+                ff.progress += dt * 2.5; 
+                return;
+            }
+            if (!ff.el) {
+                ff.el = document.createElement('div');
+                ff.el.innerText = '🐟';
+                ff.el.className = 'flying-fish';
+                document.body.appendChild(ff.el);
+            }
+            ff.progress += dt * 2.5; 
+            if (ff.progress >= 1) {
+                ff.el.remove();
+                ff.active = false;
+                addFishToCat(ff.targetCat, 1);
+            } else {
+                let p = ff.progress;
+                let curX = ff.startX + (ff.endX - ff.startX) * p;
+                let curY = ff.startY + (ff.endY - ff.startY) * p - Math.sin(p * Math.PI) * 80; 
+                ff.el.style.left = `${curX - 12}px`;
+                ff.el.style.top = `${curY - 12}px`;
+            }
+        });
+        combatState.flyingFishes = combatState.flyingFishes.filter(ff => ff.active !== false);
+        
+        if(combatState.enemyQueue.length > 0) {
+            if(combatState.waveTime >= combatState.nextEnemyTime) {
+                let group = combatState.enemyQueue[0];
+                spawnEntity(group.type, group.star, false);
+                group.count--;
+                combatState.nextEnemyTime = combatState.waveTime + 0.25; // Modified: 50% faster interval between wave units
+                if(group.count <= 0) {
+                    combatState.enemyQueue.shift();
+                    if(combatState.enemyQueue.length > 0) {
+                        combatState.nextEnemyTime = combatState.waveTime + combatState.enemyQueue[0].delay;
+                    }
+                }
+            }
+        }
+        
+        updateEntities(dt);
+        drawCanvas();
+        
+        if (state.baseHp <= 0) {
+            endCombat(false);
+            return;
+        }
+        if (combatState.enemyQueue.length === 0 && combatState.entities.filter(e => !e.isAlly).length === 0) {
+            endCombat(true);
+            return;
+        }
+        
+        requestAnimationFrame(combatLoop);
+    }
+    
+    function addFishToCat(cat, amount) {
+        cat.progress += amount;
+        let def = CAT_TYPES[cat.catType];
+        if (cat.progress >= def.fishReq) {
+            let spawns = Math.floor(cat.progress / def.fishReq);
+            cat.progress = cat.progress % def.fishReq;
+            for(let i=0; i<spawns; i++) {
+                if(combatState.entities.filter(e => e.isAlly).length < 40) { 
+                    spawnEntity(cat.catType, cat.star, true);
+                }
+            }
+        }
+        let fillEl = document.getElementById(`fill-${cat.id}`);
+        if(fillEl) {
+            fillEl.style.height = `${Math.min(100, (cat.progress / def.fishReq) * 100)}%`;
+        }
+    }
+    
+    function spawnEntity(type, star, isAlly) {
+        let def = CAT_TYPES[type];
+        let mult = star === 1 ? 1 : (star === 2 ? 1.15 : (star === 3 ? 1.3 : 1.5));
+        
+        combatState.entities.push({
+            id: getUID(),
+            type: type,
+            isAlly: isAlly,
+            x: isAlly ? BASE_WIDTH + 24 : CANV_W - 24,
+            y: Math.random() * (CANV_H - 80) + 40,
+            hp: def.hp * mult,
+            maxHp: def.hp * mult,
+            atk: def.atk * mult,
+            rng: def.rng * 10, 
+            spd: def.spd * 2, 
+            atkSpd: def.atkSpd,
+            cd: 0,
+            isRanged: def.isRanged,
+            multiShot: def.multiShot || 1,
+            aoe: (def.aoe || 0) * 10,
+            burstCount: 0,
+            burstTimer: 0
+        });
+    }
+    
+    function updateEntities(dt) {
+        let allies = combatState.entities.filter(e => e.isAlly);
+        let enemies = combatState.entities.filter(e => !e.isAlly);
+        
+        combatState.entities.forEach(e => {
+            if(e.cd > 0) e.cd -= dt;
+            if(!e.isAlly && state.freezeTime > 0) return; 
+            
+            let targets = e.isAlly ? enemies : allies;
+            let lockRng = e.rng * (e.isRanged ? 1.25 : 8); 
+            
+            let target = null;
+            let minDist = lockRng;
+            
+            targets.forEach(t => {
+                let d = Math.hypot(t.x - e.x, t.y - e.y);
+                if (d < minDist) { minDist = d; target = t; }
+            });
+            
+            if (!e.isAlly && !target) {
+                let closestY = Math.max(CANV_H * 0.25, Math.min(CANV_H * 0.75, e.y));
+                let dToBase = Math.hypot(BASE_WIDTH - e.x, closestY - e.y);
+                if (dToBase <= lockRng) { 
+                    target = 'base';
+                    minDist = dToBase;
+                }
+            }
+            
+            // Speed boost for out of combat enemies
+            let speedMult = (!e.isAlly && !target) ? 1.5 : 1.0;
+            
+            if (e.burstCount > 0) {
+                e.burstTimer -= dt;
+                if (e.burstTimer <= 0) {
+                    if (target && (target === 'base' || target.hp > 0)) {
+                        executeAttack(e, target);
+                        e.burstCount--;
+                        e.burstTimer = 0.1;
+                    } else {
+                        e.burstCount = 0; 
+                    }
+                }
+            } else if (target) {
+                if (minDist <= e.rng) {
+                    if (e.cd <= 0) {
+                        e.cd = e.atkSpd;
+                        e.burstCount = e.multiShot;
+                        e.burstTimer = 0; 
+                    }
+                } else {
+                    let tx = target === 'base' ? BASE_WIDTH : target.x;
+                    let ty = target === 'base' ? Math.max(CANV_H * 0.25, Math.min(CANV_H * 0.75, e.y)) : target.y;
+                    let angle = Math.atan2(ty - e.y, tx - e.x);
+                    e.x += Math.cos(angle) * e.spd * speedMult * dt;
+                    e.y += Math.sin(angle) * e.spd * speedMult * dt;
+                }
+            } else {
+                let passedMidline = e.isAlly ? (e.x > CANV_W / 2) : (e.x < CANV_W / 2);
+                if (passedMidline) {
+                    let tx = e.isAlly ? CANV_W : 0;
+                    let ty = CANV_H / 2;
+                    let angle = Math.atan2(ty - e.y, tx - e.x);
+                    e.x += Math.cos(angle) * e.spd * speedMult * dt;
+                    e.y += Math.sin(angle) * e.spd * speedMult * dt;
+                } else {
+                    e.x += (e.isAlly ? 1 : -1) * e.spd * speedMult * dt;
+                }
+            }
+            
+            e.x = Math.max(BASE_WIDTH + 24, Math.min(CANV_W - 24, e.x));
+            e.y = Math.max(40, Math.min(CANV_H - 40, e.y));
+        });
+        
+        combatState.projectiles.forEach((p, i) => {
+            if(!p.active) return;
+            let target = typeof p.target === 'object' ? combatState.entities.find(e => e.id === p.target.id) : null;
+            let tx = target ? target.x : (p.target === 'base' ? BASE_WIDTH : p.targetX);
+            let ty = target ? target.y : (p.target === 'base' ? Math.max(CANV_H * 0.25, Math.min(CANV_H * 0.75, p.startY)) : p.targetY);
+            
+            let d = Math.hypot(tx - p.x, ty - p.y);
+            if(d < 10) {
+                p.active = false;
+                if(target) {
+                    dealDamage(target, p.atk, p.aoe, p.isAlly);
+                } else if (p.target === 'base') {
+                    state.baseHp -= p.atk;
+                    document.getElementById('base-hp-fill').style.width = `${Math.max(0, state.baseHp/1000*100)}%`;
+                    document.getElementById('base-hp-text').innerText = `${Math.ceil(state.baseHp)}/1000`;
+                }
+            } else {
+                let angle = Math.atan2(ty - p.y, tx - p.x);
+                p.x += Math.cos(angle) * 300 * dt; 
+                p.y += Math.sin(angle) * 300 * dt;
+            }
+        });
+        combatState.projectiles = combatState.projectiles.filter(p => p.active);
+        
+        combatState.particles.forEach(p => p.life -= dt);
+        combatState.particles = combatState.particles.filter(p => p.life > 0);
+        
+        combatState.entities = combatState.entities.filter(e => e.hp > 0);
+    }
+    
+    function executeAttack(attacker, target) {
+        if(attacker.hp <= 0) return;
+        if(attacker.isRanged) {
+            combatState.projectiles.push({
+                x: attacker.x, y: attacker.y - 14,
+                target: target,
+                targetX: target.x, targetY: target.y - 14,
+                atk: attacker.atk, aoe: attacker.aoe, isAlly: attacker.isAlly,
+                active: true, startY: attacker.y - 14,
+                pType: attacker.type
+            });
+        } else {
+            if (target === 'base') {
+                state.baseHp -= attacker.atk;
+                document.getElementById('base-hp-fill').style.width = `${Math.max(0, state.baseHp/1000*100)}%`;
+                document.getElementById('base-hp-text').innerText = `${Math.ceil(state.baseHp)}/1000`;
+            } else {
+                dealDamage(target, attacker.atk, attacker.aoe, attacker.isAlly);
+            }
+            combatState.particles.push({x: attacker.x, y: attacker.y, radius: attacker.rng, life: 0.1, color: '#fff'});
+        }
+    }
+    
+    function dealDamage(target, dmg, aoe, fromAlly) {
+        if (aoe > 0) {
+            combatState.particles.push({x: target.x, y: target.y, radius: aoe, life: 0.2, color: '#f39c12'});
+            combatState.entities.forEach(e => {
+                if (e.isAlly !== fromAlly && Math.hypot(e.x - target.x, e.y - target.y) <= aoe) {
+                    e.hp -= (e.id === target.id) ? dmg : dmg * 0.5;
+                }
+            });
+        } else {
+            target.hp -= dmg;
+        }
+    }
+    
+    function drawCanvas() {
+        const canvas = document.getElementById('gameCanvas');
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        const ctx = canvas.getContext('2d');
+        
+        let scale = canvas.width / CANV_W;
+        CANV_H = canvas.height / scale; 
+        
+        ctx.scale(scale, scale);
+        
+        ctx.fillStyle = '#3498db'; 
+        ctx.fillRect(0, CANV_H * 0.25, BASE_WIDTH, CANV_H * 0.5);
+        
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('基', BASE_WIDTH / 2, CANV_H / 2 - 15);
+        ctx.fillText('地', BASE_WIDTH / 2, CANV_H / 2 + 15);
+        
+        combatState.entities.forEach(e => {
+            let bodyColor = e.isAlly ? '#3498db' : '#e74c3c';
+            let headColor = '#ffcc99'; 
+            let dir = e.isAlly ? 1 : -1;
+            
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            
+            // Base visual rendering modifications per unit type
+            if (e.type === 'tank') {
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(-20, 16, 40, 12);
+                ctx.fillStyle = e.isAlly ? '#2980b9' : '#c0392b';
+                ctx.fillRect(-24, 6, 48, 16);
+            }
+            
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.ellipse(0, 12, e.type === 'tank' ? 32 : 28, e.type === 'tank' ? 28 : 24, 0, 0, Math.PI * 2); 
+            ctx.fill();
+            
+            ctx.fillStyle = headColor;
+            ctx.beginPath();
+            ctx.arc(0, -16, 20, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            let kw = CAT_KEYWORDS[e.type] || '';
+            ctx.fillText(kw, 0, 12);
+            
+            // Accessories based on unit type
+            if (e.type === 'rifle') {
+                ctx.fillStyle = '#333';
+                ctx.fillRect(dir * 10, -5, dir * 30, 6);
+            } else if (e.type === 'baseball') {
+                ctx.fillStyle = '#d35400';
+                ctx.save();
+                ctx.translate(dir * 15, -5);
+                ctx.rotate(dir * Math.PI / 4);
+                ctx.fillRect(-3, -20, 6, 40);
+                ctx.restore();
+            } else if (e.type === 'hammer') {
+                ctx.fillStyle = '#7f8c8d';
+                ctx.fillRect(dir * 5, -15, dir * 35, 6); // handle
+                ctx.fillStyle = '#95a5a6';
+                ctx.fillRect(dir * 35, -25, dir * 15, 26); // head
+            } else if (e.type === 'ninja') {
+                ctx.fillStyle = '#111';
+                ctx.fillRect(-18, -22, 36, 6); // headband
+            } else if (e.type === 'grenade') {
+                ctx.fillStyle = '#27ae60';
+                ctx.beginPath();
+                ctx.arc(0, -18, 20, Math.PI, 0); // helmet half circle
+                ctx.fill();
+            } else if (e.type === 'crossbow') {
+                ctx.fillStyle = '#8e44ad';
+                ctx.beginPath();
+                ctx.arc(dir * 15, -5, 15, -Math.PI/2, Math.PI/2, dir===-1);
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.fillRect(dir * 5, -6, dir * 20, 2);
+            } else if (e.type === 'scythe') {
+                ctx.fillStyle = '#7f8c8d';
+                ctx.fillRect(dir * 10, -30, 4, 50); // handle
+                ctx.fillStyle = '#bdc3c7';
+                ctx.beginPath();
+                ctx.moveTo(dir * 10, -30);
+                ctx.quadraticCurveTo(dir * 30, -40, dir * 40, -10);
+                ctx.lineTo(dir * 35, -5);
+                ctx.quadraticCurveTo(dir * 25, -25, dir * 14, -20);
+                ctx.fill();
+            } else if (e.type === 'tank') {
+                ctx.fillStyle = '#7f8c8d';
+                ctx.fillRect(dir * 15, -10, dir * 35, 10); // cannon
+            }
+            
+            ctx.restore();
+            
+            ctx.fillStyle = '#000';
+            ctx.fillRect(e.x - 20, e.y - 45, 40, 5);
+            ctx.fillStyle = '#2ecc71';
+            ctx.fillRect(e.x - 20, e.y - 45, 40 * Math.max(0, e.hp / e.maxHp), 5);
+        });
+        
+        combatState.projectiles.forEach(p => {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            if (p.pType === 'tank') {
+                ctx.fillStyle = '#e67e22';
+                ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.fill();
+            } else if (p.pType === 'ninja') {
+                ctx.fillStyle = '#bdc3c7';
+                let rot = (combatState.waveTime * 10) % (Math.PI*2);
+                ctx.rotate(rot);
+                ctx.fillRect(-6, -2, 12, 4);
+                ctx.fillRect(-2, -6, 4, 12);
+            } else if (p.pType === 'grenade') {
+                ctx.fillStyle = '#27ae60';
+                ctx.beginPath(); ctx.arc(0, 0, 6, 0, Math.PI*2); ctx.fill();
+            } else {
+                ctx.fillStyle = '#f1c40f';
+                ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill();
+            }
+            ctx.restore();
+        });
+        
+        combatState.particles.forEach(p => {
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius * (1 - p.life * 5), 0, Math.PI*2);
+            ctx.globalAlpha = Math.max(0, p.life * 5);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        });
+        
+        if (state.freezeTime > 0) {
+            ctx.fillStyle = 'rgba(52, 152, 219, 0.2)';
+            ctx.fillRect(0, 0, CANV_W, CANV_H);
+        }
+    }
+    
+    window.onload = init;
+</script>
+</body>
+</html>

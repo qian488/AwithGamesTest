@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Nebula Dodge · 星云闪避</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#080b14;color:#e6ecff;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  canvas{background:#0c1322;border:1px solid #25324d;border-radius:10px;touch-action:none;max-width:94vw}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#22304d;color:#9fb3e0;margin-left:6px}
+  .hint{color:#7e8aa6;font-size:12px;margin-top:8px;text-align:center;max-width:520px}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#16203a;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#ff7a59;color:#06101f;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>星云闪避 <span class="tag">Nebula Dodge</span></h1>
+<div class="sub">实时弹幕躲避：移动小球躲开飞来的弹幕，活得越久分越高——考验读弹幕与走位</div>
+<canvas id="cv" width="400" height="400"></canvas>
+<div class="hint">方向键 / WASD 移动（或触屏拖动）。每被弹幕击中扣 1 命，3 命耗尽即结束。存活到 30 秒通关。无头验证覆盖弹幕生成/碰撞/胜负逻辑，不含画面。</div>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">完成</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 常量 =====================
+const W=400, H=400, PR=7, BR=5;            // 场地、玩家半径、弹幕半径
+const PSPEED=3.4, BSPEED=2.3;             // 玩家/弹幕速度（px/tick）
+const T_MAX=1800, SPAWN_EVERY=9;          // 总帧数（~30s@60fps）、生成间隔
+const MAX_BULLETS=90, LIVES=3;
+
+// 独立随机流：Bot 用 botRnd（naive 每局不同）
+let _seed=135792468;
+function rnd(){ _seed=(_seed*1103515245+12345)&0x7fffffff; return _seed/0x7fffffff; }
+let _botSeed=987654321, _callCount=0;
+function botRnd(){ _botSeed=(_botSeed*1103515245+12345)&0x7fffffff; return _botSeed/0x7fffffff; }
+
+// ===================== 状态 =====================
+let cv,ctx,lastTs=0,keyDir={x:0,y:0};
+let state=null;
+const $=id=>(typeof document!=='undefined'?document.getElementById(id):null);
+
+function newState(){ return { px:W/2, py:H/2, bullets:[], tick:0, hits:0, phase:'play', reason:'' }; }
+function init(){ state=newState(); if(ctx) draw(); }
+
+function spawnBullet(){
+  if(state.bullets.length>=MAX_BULLETS) return;
+  const edge=Math.floor(rnd()*4);
+  let x,y;
+  if(edge===0){ x=rnd()*W; y=-BR; } else if(edge===1){ x=W+BR; y=rnd()*H; }
+  else if(edge===2){ x=rnd()*W; y=H+BR; } else { x=-BR; y=rnd()*H; }
+  // 朝玩家当前位置的瞄准方向 + 小散布（移动可化解）
+  const ang=Math.atan2(state.py-y, state.px-x) + (rnd()*2-1)*0.18;
+  state.bullets.push({ x, y, vx:Math.cos(ang)*BSPEED, vy:Math.sin(ang)*BSPEED });
+}
+
+// ===================== 逻辑（step） =====================
+function step(){
+  if(state.phase!=='play') return;
+  state.tick++;
+  if(state.tick%SPAWN_EVERY===0) spawnBullet();
+  if(state.tick%SPAWN_EVERY===0 && rnd()<0.5) spawnBullet(); // 偶发双发
+  // 移动弹幕
+  for(const b of state.bullets){ b.x+=b.vx; b.y+=b.vy; }
+  // 碰撞
+  for(const b of state.bullets){
+    const dx=b.x-state.px, dy=b.y-state.py;
+    if(dx*dx+dy*dy < (PR+BR)*(PR+BR)){
+      state.hits++;
+      // 移除该弹，避免一帧多扣
+      b.dead=true;
+      if(state.hits>=LIVES){ state.phase='lose'; state.reason='no-lives'; return; }
+    }
+  }
+  state.bullets=state.bullets.filter(b=>!b.dead && b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20);
+  if(state.tick>=T_MAX){ state.phase='win'; state.reason='survived'; }
+}
+
+// ===================== Bot / 钩子 =====================
+function botPlan(strategy){
+  if(state.phase!=='play') return null;
+  let dx=0, dy=0;
+  if(strategy==='naive'){
+    // 随机游走：每步随机方向（抖动），不读弹幕
+    const a=botRnd()*Math.PI*2;
+    dx=Math.cos(a); dy=Math.sin(a);
+    return { kind:'move', dx, dy };
+  }
+  // pro：远离最近威胁弹幕 + 轻微回中（避免贴边）
+  let fx=0, fy=0;
+  for(const b of state.bullets){
+    const ddx=state.px-b.x, ddy=state.py-b.y;
+    const d2=ddx*ddx+ddy*ddy;
+    const d=Math.sqrt(d2)||1;
+    if(d<60){ const w=(60-d)/60; fx+=ddx/d*w; fy+=ddy/d*w; } // 越近推得越狠
+  }
+  // 回中偏置
+  fx += (W/2-state.px)/W*0.6; fy += (H/2-state.py)/H*0.6;
+  const m=Math.hypot(fx,fy)||1;
+  return { kind:'move', dx:fx/m, dy:fy/m };
+}
+function applyAction(a){
+  if(!a||a.kind!=='move') return false;
+  state.px=Math.max(PR,Math.min(W-PR, state.px+a.dx*PSPEED));
+  state.py=Math.max(PR,Math.min(H-PR, state.py+a.dy*PSPEED));
+  return true;
+}
+function autoPlay(strategy, maxFrames){
+  init();
+  _botSeed=(987654321+(++_callCount)*40503)&0x7fffffff;
+  let crash=null;
+  try{
+    const cap=Math.min(maxFrames||T_MAX, T_MAX);
+    while(state.phase==='play' && state.tick<cap){
+      const act=botPlan(strategy);
+      if(act) applyAction(act);
+      step();
+    }
+  }catch(e){ crash=e.message+'\n'+(e.stack||''); }
+  return { win: state.phase==='win', crash, score: state.tick, stages: state.hits, reason: state.reason,
+    trace:[{stage:0, plot:state.tick}], detail:{ tick:state.tick, hits:state.hits, bullets:state.bullets.length, phase:state.phase } };
+}
+
+// ===================== 渲染 =====================
+function draw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,W,H);
+  for(const b of state.bullets){ ctx.fillStyle='#ff6b6b'; ctx.beginPath(); ctx.arc(b.x,b.y,BR,0,Math.PI*2); ctx.fill(); }
+  ctx.fillStyle='#5be0ff'; ctx.beginPath(); ctx.arc(state.px,state.py,PR,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#e6ecff'; ctx.font='14px system-ui'; ctx.textAlign='left';
+  ctx.fillText('存活 '+(state.tick/60).toFixed(1)+'s  命 '+(LIVES-state.hits), 10, 22);
+}
+function frame(ts){
+  if(!ctx) return;
+  const now=ts/1000; if(lastTs){ const dt=Math.min(0.05,now-lastTs); state.px=Math.max(PR,Math.min(W-PR,state.px+keyDir.x*PSPEED)); state.py=Math.max(PR,Math.min(H-PR,state.py+keyDir.y*PSPEED)); step(); if(state.phase!=='play') showOver(); }
+  lastTs=now; draw();
+  if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(frame);
+}
+function browserMove(dx,dy){ if(state.phase!=='play') return; state.px=Math.max(PR,Math.min(W-PR,state.px+dx*PSPEED)); state.py=Math.max(PR,Math.min(H-PR,state.py+dy*PSPEED)); }
+function showOver(){
+  const ov=$('ov'); if(ov) ov.classList.add('show');
+  const t=$('ovt'); if(t) t.textContent= state.phase==='win'?'存活通关！':'被击落了';
+  const d=$('ovd'); if(d) d.textContent=`存活 ${(state.tick/60).toFixed(1)}s · 被击中 ${state.hits} 次`;
+}
+function bindUi(){
+  cv=$('cv'); if(cv){ ctx=cv.getContext('2d');
+    window.addEventListener('keydown',e=>{ const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],a:[-1,0],d:[1,0],w:[0,-1],s:[0,1]}; const v=m[e.key]; if(v){ e.preventDefault(); keyDir={x:v[0],y:v[1]}; } });
+    window.addEventListener('keyup',e=>{ const m={ArrowLeft:1,ArrowRight:1,ArrowUp:1,ArrowDown:1,a:1,d:1,w:1,s:1}; if(m[e.key]) keyDir={x:0,y:0}; });
+    // 触屏拖动
+    let dragging=false;
+    cv.addEventListener('pointerdown',e=>{ dragging=true; moveTo(e); });
+    cv.addEventListener('pointermove',e=>{ if(dragging) moveTo(e); });
+    cv.addEventListener('pointerup',()=>dragging=false);
+  }
+  const again=$('again'); if(again) again.onclick=()=>{ const ov=$('ov'); if(ov) ov.classList.remove('show'); lastTs=0; init(); };
+}
+function moveTo(e){ const r=cv.getBoundingClientRect(); const tx=(e.clientX-r.left)*(W/r.width), ty=(e.clientY-r.top)*(H/r.height); const dx=tx-state.px, dy=ty-state.py, m=Math.hypot(dx,dy)||1; browserMove(dx/m,dy/m); }
+function boot(){ bindUi(); init(); if(ctx) requestAnimationFrame(frame); }
+if(typeof window!=='undefined'){
+  window.addEventListener('load', boot);
+  window.Game = {
+    meta:{ slug:'bullethell', title:'星云闪避 Nebula Dodge', category:'实时/动作闪避', mechanic:'移动小球躲避弹幕，读弹幕+走位（防守型动作）' },
+    init, state:()=>state, step, applyAction, botPlan, autoPlay,
+    renderText:()=>JSON.stringify({ tick:state.tick, hits:state.hits, phase:state.phase }),
+  };
+}
+</script>
+</body>
+</html>

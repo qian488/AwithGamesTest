@@ -1,0 +1,181 @@
+﻿<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>色彩传送带</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:#0d1117;color:#e6edf3;font-family:system-ui;overflow:hidden;user-select:none;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}
+#hud{display:flex;gap:16px;font-size:14px;font-weight:700;}
+#hud b{color:#ffd24a;}
+canvas{border-radius:10px;}
+#pal{display:flex;gap:8px;margin-top:4px;}
+.sb{width:50px;height:50px;border-radius:10px;border:3px solid #333;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:bold;transition:transform .1s;gap:1px;}
+.sb:hover{transform:scale(1.08);}
+.sb.sel{box-shadow:0 0 14px 2px rgba(255,255,255,.5);transform:scale(1.12);}
+.sb .am{font-size:10px;color:rgba(255,255,255,.8);}
+#msg{font-size:13px;min-height:18px;text-align:center;max-width:90vw;color:#8b949e;}
+#ov{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:100;}
+#ov.hid{display:none;}
+#ov h1{font-size:28px;color:#ffd24a;}
+#ov p{color:#8b949e;max-width:300px;text-align:center;line-height:1.5;font-size:13px;}
+.bb{background:#58a6ff;color:#fff;border:0;border-radius:8px;padding:10px 24px;font-size:15px;cursor:pointer;font-weight:700;}
+</style>
+<style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #6d6483, #15151b 60%) !important;}</style>
+</head>
+<body>
+<div id="wrap">
+<div style="font-size:20px;font-weight:700">色彩传送带</div>
+<div id="hud"><span>关卡 <b id="lv">1</b></span><span>剩余 <b id="rem">0</b></span><span>得分 <b id="sc">0</b></span></div>
+<canvas id="cv"></canvas>
+<div id="pal"></div>
+<div id="msg">选择颜色，点击传送带空位放置</div>
+</div>
+<div id="ov"><h1>色彩传送带</h1><p>传送带围绕像素画旋转。选择颜色，在传送带上放置射击器，自动消除同色像素！</p><button class="bb" id="ob">开始游戏</button></div>
+<script>
+(function(){
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var pal=document.getElementById('pal'),msg=document.getElementById('msg');
+var ov=document.getElementById('ov'),ob=document.getElementById('ob');
+var scE=document.getElementById('sc'),lvE=document.getElementById('lv'),reE=document.getElementById('rem');
+var COL={r:'#ff4444',b:'#4488ff',g:'#44cc44',y:'#ffcc00',p:'#cc66ff'};
+var CN={r:'红',b:'蓝',g:'绿',y:'黄',p:'紫'};
+var W,cx,cy,bR,bA=0,slots=[],pxs=[];
+var lv=1,sc=0,sel=null,run=false,st=0;
+var ARTS=[
+  {w:5,h:5,d:[[0,0,1,0,0],[0,1,1,1,0],[1,1,1,1,1],[0,1,1,1,0],[0,0,1,0,0]],c:['r']},
+  {w:6,h:6,d:[[1,0,0,0,0,1],[0,2,0,0,2,0],[0,0,2,2,0,0],[0,0,2,2,0,0],[0,2,0,0,2,0],[1,0,0,0,0,1]],c:['r','b']},
+  {w:7,h:7,d:[[0,0,0,1,0,0,0],[0,0,1,2,1,0,0],[0,1,2,2,2,1,0],[1,2,2,3,2,2,1],[0,1,2,2,2,1,0],[0,0,1,2,1,0,0],[0,0,0,1,0,0,0]],c:['r','b','g']},
+  {w:6,h:6,d:[[0,1,1,1,1,0],[1,2,0,0,2,1],[1,0,3,3,0,1],[1,0,3,3,0,1],[1,2,0,0,2,1],[0,1,1,1,1,0]],c:['r','g','y']},
+  {w:7,h:5,d:[[0,0,1,1,1,0,0],[0,1,2,2,2,1,0],[1,2,3,4,3,2,1],[0,1,2,2,2,1,0],[0,0,1,1,1,0,0]],c:['r','b','g','y']},
+  {w:8,h:8,d:[[0,0,0,1,1,0,0,0],[0,0,1,2,2,1,0,0],[0,1,2,3,3,2,1,0],[1,2,3,4,4,3,2,1],[1,2,3,4,4,3,2,1],[0,1,2,3,3,2,1,0],[0,0,1,2,2,1,0,0],[0,0,0,1,1,0,0,0]],c:['r','b','g','y']},
+  {w:5,h:7,d:[[0,0,1,0,0],[0,1,2,1,0],[1,2,3,2,1],[1,2,3,2,1],[0,1,2,1,0],[0,0,1,0,0],[0,0,1,0,0]],c:['r','b','g']},
+  {w:6,h:6,d:[[1,1,1,1,1,1],[1,0,0,0,0,1],[1,0,2,2,0,1],[1,0,2,2,0,1],[1,0,0,0,0,1],[1,1,1,1,1,1]],c:['r','g']},
+];
+function resize(){var s=Math.min(innerWidth-16,420);W=s;cx=s;cy=s;bR=s*.72;cv.width=s*2;cv.height=s*2;cv.style.width=s+'px';cv.style.height=s+'px';ctx.setTransform(2,0,0,2,0,0);}
+function load(){
+  var a=ARTS[(lv-1)%ARTS.length],s=W;
+  var sz=Math.min(s*.55/a.w,s*.55/a.h);
+  pxs=[];slots=[];bA=0;st=0;
+  var ox=cx-a.w*sz/2,oy=cy-a.h*sz/2;
+  for(var r=0;r<a.h;r++)for(var c=0;c<a.w;c++){
+    var v=a.d[r][c];if(!v)continue;
+    pxs.push({x:ox+c*sz+sz/2,y:oy+r*sz+sz/2,s:sz*.8,col:a.c[v-1],on:true,hp:1+Math.floor(lv/4)});
+  }
+  var n=Math.max(10,12+lv*2);
+  for(var i=0;i<n;i++)slots.push({a:Math.PI*2*i/n,sh:null});
+  var cols=[];pxs.forEach(function(p){if(cols.indexOf(p.col)<0)cols.push(p.col);});
+  mkPal(cols);updRem();
+}
+function mkPal(cols){
+  pal.innerHTML='';sel=null;
+  var am=Math.max(20,35-lv*2);
+  cols.forEach(function(c){
+    var e=document.createElement('div');e.className='sb';e.style.background=COL[c];e.dataset.c=c;
+    e.innerHTML='<span>'+CN[c]+'</span><span class="am">'+am+'</span>';
+    e.onclick=function(){
+      pal.querySelectorAll('.sb').forEach(function(b){b.classList.remove('sel');});
+      if(sel===c){sel=null;msg.textContent='取消选择';}
+      else{sel=c;e.classList.add('sel');msg.textContent='点击传送带空位放置'+CN[c]+'射击器';}
+    };
+    pal.appendChild(e);
+  });
+}
+function gAm(c){var e=pal.querySelector('[data-c="'+c+'"]');return e?parseInt(e.querySelector('.am').textContent):0;}
+function uAm(c){
+  var e=pal.querySelector('[data-c="'+c+'"]');if(!e)return;
+  var sp=e.querySelector('.am'),v=parseInt(sp.textContent)-1;sp.textContent=v;
+  if(v<=0){e.style.opacity='.3';e.style.pointerEvents='none';if(sel===c){sel=null;e.classList.remove('sel');}}
+}
+function drawB(){
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(bA);
+  ctx.beginPath();ctx.arc(0,0,bR+18,0,Math.PI*2);ctx.arc(0,0,bR-18,0,Math.PI*2,true);
+  ctx.fillStyle='rgba(80,80,100,.35)';ctx.fill();
+  for(var i=0;i<slots.length;i++){
+    var sl=slots[i],sx=Math.cos(sl.a)*bR,sy=Math.sin(sl.a)*bR;
+    if(sl.sh){
+      ctx.beginPath();ctx.arc(sx,sy,10,0,Math.PI*2);ctx.fillStyle=COL[sl.sh.col];ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle='#fff';ctx.font='bold 9px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(sl.sh.am,sx,sy);
+    }else{
+      ctx.beginPath();ctx.arc(sx,sy,10,0,Math.PI*2);ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.stroke();ctx.setLineDash([]);
+    }
+  }
+  ctx.restore();
+}
+function drawP(){
+  pxs.forEach(function(p){
+    if(!p.on)return;
+    ctx.fillStyle=COL[p.col];ctx.fillRect(p.x-p.s/2,p.y-p.s/2,p.s,p.s);
+    if(p.hp>1){ctx.fillStyle='#fff';ctx.font='bold '+(p.s*.4)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.hp,p.x,p.y);}
+  });
+}
+function shoot(){
+  for(var i=0;i<slots.length;i++){
+    var sl=slots[i];if(!sl.sh)continue;
+    var s=sl.sh;
+    if(s.cd>0){s.cd--;continue;}
+    if(s.am<=0){sl.sh=null;continue;}
+    var ang=sl.a+bA,sx=cx+Math.cos(ang)*bR,sy=cy+Math.sin(ang)*bR;
+    var best=null,bd=Infinity;
+    for(var j=0;j<pxs.length;j++){
+      var p=pxs[j];if(!p.on||p.col!==s.col)continue;
+      var dx=p.x-sx,dy=p.y-sy,d=Math.sqrt(dx*dx+dy*dy);
+      var pa=Math.atan2(dy,dx),df=Math.abs(((pa-ang-Math.PI+Math.PI*3)%(Math.PI*2))-Math.PI);
+      if(df<.35&&d<bd){bd=d;best=p;}
+    }
+    if(best){best.hp--;if(best.hp<=0)best.on=false;s.am--;s.cd=12;
+      var el=pal.querySelector('[data-c="'+s.col+'"] .am');if(el)el.textContent=s.am;
+    }
+  }
+}
+function updRem(){var n=0;pxs.forEach(function(p){if(p.on)n++;});reE.textContent=n;}
+function win(){
+  run=false;sc+=100+lv*50;scE.textContent=sc;
+  ov.querySelector('h1').textContent='🎉 过关！';
+  ov.querySelector('p').textContent='第'+lv+'关完成，得分'+sc;
+  ob.textContent='下一关';ov.classList.remove('hid');
+}
+function fail(){
+  run=false;
+  ov.querySelector('h1').textContent='💥 弹药耗尽';
+  ov.querySelector('p').textContent='第'+lv+'关，剩余'+pxs.filter(function(p){return p.on;}).length+'个像素';
+  ob.textContent='重试';ov.classList.remove('hid');
+}
+function loop(){
+  if(!run)return;
+  bA+=.008;st++;
+  if(st%4===0)shoot();
+  ctx.clearRect(0,0,W,W);drawB();drawP();updRem();
+  var left=pxs.filter(function(p){return p.on;}).length;
+  if(left===0){win();return;}
+  var totalAm=0;pal.querySelectorAll('.am').forEach(function(e){totalAm+=parseInt(e.textContent);});
+  var hasSh=slots.some(function(s){return s.sh;});
+  if(totalAm===0&&!hasSh){fail();return;}
+  requestAnimationFrame(loop);
+}
+function go(){ov.classList.add('hid');resize();load();run=true;lvE.textContent=lv;msg.textContent='选择颜色，点击传送带空位放置';requestAnimationFrame(loop);}
+ob.onclick=function(){if(run)return;lv++;go();};
+cv.addEventListener('click',function(e){
+  if(!run)return;
+  var r=cv.getBoundingClientRect(),mx=(e.clientX-r.left)*2,my=(e.clientY-r.top)*2;
+  var dx=mx-cx,dy=my-cy,d=Math.sqrt(dx*dx+dy*dy);
+  if(Math.abs(d-bR)>50)return;
+  var ang=Math.atan2(dy,dx)-bA;ang=((ang%(Math.PI*2))+(Math.PI*2))%(Math.PI*2);
+  var bi=-1,bd=Infinity;
+  for(var i=0;i<slots.length;i++){var df=Math.abs(slots[i].a-ang);if(df>Math.PI)df=Math.PI*2-df;if(df<bd){bd=df;bi=i;}}
+  if(bi>=0&&bd<.5){
+    var sl=slots[bi];
+    if(sel&&!sl.sh&&gAm(sel)>0){sl.sh={col:sel,am:gAm(sel),cd:0};uAm(sel);msg.textContent='射击器已放置！自动射击中...';}
+    else if(sl.sh)msg.textContent='这个位置已有射击器';
+    else if(!sel)msg.textContent='请先选择一种颜色';
+    else msg.textContent='弹药不足';
+  }
+});
+resize();
+})();
+</script>
+</body></html>

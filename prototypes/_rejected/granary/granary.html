@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>仓廪纪 · 生存经营原型</title>
+<style>
+  body{margin:0;background:#0d1b2a;color:#e8eef5;font-family:system-ui,"PingFang SC",sans-serif;
+       display:flex;flex-direction:column;align-items:center}
+  canvas{background:#13243a;border-radius:10px;margin-top:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  #hint{margin-top:10px;color:#9fb3c8;font-size:14px}
+  b{color:#ffcf6b}
+</style>
+</head>
+<body>
+<canvas id="cv" width="800" height="460"></canvas>
+<div id="hint">分配行动：<b>1</b> 采集食物 · <b>2</b> 伐木 · <b>3</b> 休整疗伤 · <b>4</b> 建造避难所 · <b>回车</b> 结束当天</div>
+<script>
+(function(){
+  "use strict";
+  const D_MAX = 18;          // 熬过 18 天寒冬即胜利
+  const AP_PER_DAY = 4;      // 每天 4 点行动力
+  const CAP = 30;            // 食物/木材库存上限（逼持续按需分配，不能一囤了之）
+  const ACTS = ['forage','chop','tend','build'];
+
+  // bot 独立随机流（每局 autoPlay 重播种，避免 60 局都是同一局）
+  let _botSeed = 123456789, _autoRuns = 0;
+  function botRnd(){ _botSeed = (_botSeed*1103515245 + 12345) & 0x7fffffff; return _botSeed/0x7fffffff; }
+
+  let S = null;
+
+  function init(){
+    S = { day:1, food:12, wood:10, pop:100, build:0, ap:AP_PER_DAY,
+          phase:'play', score:0, reason:'', trace:[], detail:null };
+    return S;
+  }
+
+  function coldOf(day){ return 5 + Math.floor((day-1)/2); }      // day1-2:5 … day17-18:14（后期单日烧木远超一次采集，逼集中分配）
+  function effCold(){ return coldOf(S.day) - (S.build>=8 ? 1 : 0); }
+
+  function applyAction(a){
+    if(!a || a.kind!=='act') return;
+    if(S.phase!=='play' || S.ap<=0) return;
+    if(a.act==='forage')      S.food = Math.min(CAP, S.food + 6);
+    else if(a.act==='chop')   S.wood = Math.min(CAP, S.wood + 6);
+    else if(a.act==='tend'){  S.pop = Math.min(100, S.pop+5); S.food = Math.max(0, S.food-2); }
+    else if(a.act==='build')  S.build += 1;
+    S.ap--;
+    if(S.ap===0 && S.phase==='play') advanceDay();   // 行动力用尽自动进入结算
+  }
+
+  function advanceDay(){
+    // 饥饿结算：队伍每天吃掉 3 食物，赤字则按缺口掉健康
+    S.food -= 3;
+    if(S.food < 0){ S.pop -= (-S.food)*2; S.food = 0; }
+    // 寒冷结算：按当日寒冷指数烧木材，赤字按缺口掉健康
+    const ec = effCold();
+    S.wood -= ec;
+    if(S.wood < 0){ S.pop -= (-S.wood)*3; S.wood = 0; }
+    // 记录当日末健康（用于生存曲线）
+    S.trace.push({ stage: S.day, plot: Math.max(0, Math.round(S.pop)) });
+    if(S.pop <= 0){
+      S.pop = 0; S.phase='lose'; S.reason = (S.food<=0 ? '饿死' : '冻死');
+      S.score = Math.max(0, S.day-1)*100;
+      S.detail = { day:S.day-1, food:S.food, wood:S.wood, pop:0, build:S.build };
+      return;
+    }
+    S.day++;
+    if(S.day > D_MAX){ S.phase='win'; S.reason='survived'; }
+    S.score = Math.max(0, S.day-1)*100 + Math.round(S.pop) + S.build*50;
+    S.detail = { day:S.day-1, food:S.food, wood:S.wood, pop:Math.round(S.pop), build:S.build };
+    if(S.phase==='play') S.ap = AP_PER_DAY;          // 新的一天补满行动力
+  }
+
+  // 缺口优先的智能分配（pro）：先补最危险赤字，有余力才疗伤/建造
+  function botPlan(strategy){
+    if(S.phase!=='play') return null;
+    const ec = effCold();
+    if(strategy==='naive'){
+      return { kind:'act', act: ACTS[Math.floor(botRnd()*ACTS.length)] };
+    }
+    if(S.food < 3*3)          return { kind:'act', act:'forage' };   // 食物不足 3 天口粮
+    if(S.wood < ec*2)         return { kind:'act', act:'chop' };     // 木材不足 2 天取暖
+    if(S.pop < 75 && S.food>8)return { kind:'act', act:'tend' };     // 健康偏低且有余粮回血
+    if(S.build<8 && S.food>12 && S.wood>ec*2) return { kind:'act', act:'build' }; // 余力推避难所
+    return { kind:'act', act: S.food<14 ? 'forage' : 'chop' };       // 默认囤积
+  }
+
+  function autoPlay(strategy, maxFrames){
+    init();
+    _botSeed = (0x9e3779b1 ^ ((++_autoRuns)*2654435761)) >>> 0;   // 每局独立随机流
+    let crash = null, guard = 0;
+    try{
+      while(S.phase==='play' && guard < 500){
+        while(S.ap > 0 && S.phase==='play'){
+          const act = botPlan(strategy);
+          if(!act) break;
+          applyAction(act);
+        }
+        if(S.phase!=='play') break;
+        advanceDay();                       // 行动力未用尽也强制结算当天
+        guard++;
+      }
+    }catch(e){ crash = (e&&e.message?e.message:'err') + '\n' + (e&&e.stack?e.stack:''); }
+    const win = S.phase==='win';
+    return { win, crash, score: S.score||0, stages: S.day, reason: S.reason,
+             trace: S.trace, detail: S.detail };
+  }
+
+  // ---- 浏览器可玩 UI（无头环境为 no-op）----
+  function render(){
+    const cv = (typeof document!=='undefined') && document.getElementById('cv');
+    if(!cv || !cv.getContext) return;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0,0,800,460);
+    ctx.fillStyle='#13243a'; ctx.fillRect(0,0,800,460);
+    ctx.fillStyle='#e8eef5'; ctx.font='20px system-ui';
+    ctx.fillText('仓廪纪 · 第 '+S.day+' / '+D_MAX+' 天', 24, 40);
+    ctx.font='16px system-ui'; ctx.fillStyle='#9fb3c8';
+    ctx.fillText('剩余行动力(AP)：'+S.ap+' / '+AP_PER_DAY, 24, 66);
+    ctx.font='18px system-ui';
+    ctx.fillStyle='#7fe3a0'; ctx.fillText('🍖 食物  '+Math.round(S.food), 24, 108);
+    ctx.fillStyle='#ffcf6b'; ctx.fillText('🪵 木材  '+Math.round(S.wood)+'   （今夜寒冷 '+effCold()+'）', 24, 138);
+    ctx.fillStyle='#7fb8ff'; ctx.fillText('❤ 队伍健康  '+Math.round(S.pop), 24, 168);
+    ctx.fillStyle='#d6a0ff'; ctx.fillText('🏠 避难所  '+S.build+' / 8', 24, 198);
+    ctx.fillStyle='#9fb3c8'; ctx.font='15px system-ui';
+    ctx.fillText('1采集  2伐木  3休整  4建造  回车=结束当天', 24, 244);
+    if(S.phase!=='play'){
+      ctx.fillStyle = (S.phase==='win') ? '#7fe3a0' : '#ff8a8a';
+      ctx.font='28px system-ui';
+      ctx.fillText(S.phase==='win' ? '🎉 熬过寒冬！' : '💀 团灭：'+S.reason, 24, 320);
+      ctx.font='16px system-ui'; ctx.fillStyle='#9fb3c8';
+      ctx.fillText('坚持 '+S.detail.day+' 天 · 最终健康 '+S.detail.pop+' · 避难所 '+S.detail.build, 24, 356);
+    }
+  }
+  function onKey(e){
+    if(S.phase!=='play') return;
+    if(e.key==='1') applyAction({kind:'act',act:'forage'});
+    else if(e.key==='2') applyAction({kind:'act',act:'chop'});
+    else if(e.key==='3') applyAction({kind:'act',act:'tend'});
+    else if(e.key==='4') applyAction({kind:'act',act:'build'});
+    else if(e.key==='Enter'){ if(S.ap>0) S.ap=0; advanceDay(); }
+    render();
+  }
+  if(typeof document!=='undefined' && document.getElementById){
+    init();
+    document.addEventListener('keydown', onKey);
+    render();
+  }
+
+  function step(){ /* 回合制由 autoPlay/UI 显式推进，无头 no-op */ }
+  function renderText(){
+    return 'Day '+S.day+'/'+D_MAX+' food='+Math.round(S.food)+' wood='+Math.round(S.wood)+
+           ' pop='+Math.round(S.pop)+' build='+S.build+' ap='+S.ap+' ['+S.phase+']';
+  }
+
+  window.Game = {
+    meta: { slug:'granary', title:'仓廪纪（原型）', category:'原型实验室', mechanic:'回合制生存经营 / 资源分配规划' },
+    init, state: () => S, step, botPlan, applyAction, autoPlay, renderText
+  };
+})();
+</script>
+</body>
+</html>

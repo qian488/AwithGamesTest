@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Ballistic · 弹道炮击</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0e1320;color:#e6ecff;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  .wrap{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+  canvas{background:#10182b;border:1px solid #25324d;border-radius:10px;touch-action:none;max-width:92vw}
+  .panel{width:230px;background:#141d33;border:1px solid #25324d;border-radius:10px;padding:14px}
+  .panel h2{font-size:13px;margin:0 0 8px;color:#9fb3e0}
+  .row{display:flex;justify-content:space-between;margin:6px 0;font-size:13px}
+  .row b{color:#ffd24a}
+  label{display:block;margin:10px 0 2px;font-size:12px;color:#9fb3e0}
+  input[type=range]{width:100%}
+  .val{color:#5be0ff;font-variant-numeric:tabular-nums}
+  button{width:100%;margin-top:12px;padding:10px;border:0;border-radius:8px;background:#3aa0ff;color:#06101f;font-weight:700;cursor:pointer;font-size:14px}
+  button:disabled{background:#33405c;color:#7e8aa6;cursor:not-allowed}
+  .hint{margin-top:10px;font-size:11px;color:#7e8aa6;line-height:1.5}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#16203a;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{width:auto;padding:8px 22px;margin-top:14px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#22304d;color:#9fb3e0;margin-left:6px}
+</style>
+</head>
+<body>
+<h1>弹道炮击 <span class="tag">Ballistic</span></h1>
+<div class="sub">调角度与力度，算准重力与风力，用有限弹药摧毁所有目标</div>
+<div class="wrap">
+  <canvas id="cv" width="820" height="460"></canvas>
+  <div class="panel">
+    <h2>本局状态</h2>
+    <div class="row"><span>关卡</span><b id="lv">1</b></div>
+    <div class="row"><span>剩余弹药</span><b id="ammo">5</b></div>
+    <div class="row"><span>剩余目标</span><b id="tgt">3</b></div>
+    <div class="row"><span>风力</span><b id="wind">0</b></div>
+    <div class="row"><span>得分</span><b id="score">0</b></div>
+    <label>角度 <span class="val" id="angv">45°</span></label>
+    <input id="ang" type="range" min="10" max="85" value="45"/>
+    <label>力度 <span class="val" id="powv">430</span></label>
+    <input id="pow" type="range" min="140" max="680" value="430"/>
+    <button id="fire">发射 (Fire)</button>
+    <div class="hint">提示：风向右吹会把弹丸带远，向左吹会拉回。远处的目标需要更大力度或借风。</div>
+  </div>
+</div>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">通关</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 常量与关卡 =====================
+const W = 820, H = 460, GROUND_Y = 380;
+const X0 = 56, Y0 = GROUND_Y;            // 炮口位置（地面）
+const G = 600;                          // 重力 (px/s^2)
+const VMIN = 140, VMAX = 680;           // 力度范围
+const TARGET_R = 18, PROJ_R = 5, HIT_R = TARGET_R + PROJ_R + 6;
+const LEVELS = [
+  { wind: 0,   ammo: 5, targets: [430, 520, 600] },
+  { wind: 55,  ammo: 6, targets: [420, 500, 580, 650] },   // 右风（助力）
+  { wind: -58, ammo: 8, targets: [400, 480, 560, 630, 670] }, // 左风（更难）
+];
+
+// ===================== 状态 =====================
+let cv, ctx;
+let state = null;
+const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+function newState() {
+  return {
+    level: 0, wind: 0, ammo: 0, targets: [], proj: null,
+    phase: 'aim', score: 0, shots: 0, hits: 0, reason: '', trace: [],
+    parts: [],
+  };
+}
+
+function loadLevel(i) {
+  const L = LEVELS[i];
+  state.wind = L.wind;
+  state.ammo = L.ammo;
+  state.targets = L.targets.map(x => ({ x, y: GROUND_Y, alive: true }));
+  state.proj = null;
+  state.phase = 'aim';
+}
+
+function init() {
+  state = newState();
+  loadLevel(0);
+  state.trace = [];
+  if (ctx) draw();
+  syncHud();
+}
+
+// ===================== 物理 =====================
+function fire(angleDeg, power) {
+  if (state.phase !== 'aim' || state.ammo <= 0) return false;
+  const a = angleDeg * Math.PI / 180;
+  const vx0 = power * Math.cos(a);
+  const vy0 = -power * Math.sin(a);     // 画布 y 向下，向上为负
+  state.proj = { x: X0, y: Y0, vx0, vy0, t: 0 };
+  state.ammo--;
+  state.phase = 'flight';
+  return true;
+}
+
+function step(dt) {
+  if (state.phase !== 'flight' || !state.proj) return;
+  const sub = 3, h = dt / sub;
+  for (let s = 0; s < sub; s++) {
+    const p = state.proj;
+    p.t += h;
+    // 与 solver 完全一致的解析运动学：x = x0 + vx0 t + ½ aw t²；y = y0 + vy0 t + ½ g t²
+    p.x = X0 + p.vx0 * p.t + 0.5 * state.wind * p.t * p.t;
+    p.y = Y0 + p.vy0 * p.t + 0.5 * G * p.t * p.t;
+    for (const t of state.targets) {
+      if (!t.alive) continue;
+      if (Math.hypot(p.x - t.x, p.y - t.y) < HIT_R) { resolveHit(t); return; }
+    }
+    if (p.y >= GROUND_Y) { p.y = GROUND_Y; resolveMiss(); return; }
+    if (p.x > W + 60 || p.x < -60 || p.y < -600) { resolveMiss(); return; }
+  }
+}
+
+function resolveHit(t) {
+  t.alive = false; state.hits++; state.score += 100;
+  burst(t.x, GROUND_Y, '#ffd24a');
+  finalizeShot();
+}
+function resolveMiss() {
+  if (state.proj) burst(state.proj.x, Math.min(state.proj.y, GROUND_Y), '#5b6b8c');
+  finalizeShot();
+}
+function finalizeShot() {
+  state.shots++;
+  state.proj = null;
+  state.trace.push({ stage: state.shots, plot: state.targets.filter(t => t.alive).length, score: state.score });
+  if (state.targets.every(t => !t.alive)) {
+    if (state.level < LEVELS.length - 1) { state.level++; loadLevel(state.level); }
+    else { state.phase = 'win'; state.reason = 'cleared'; state.score += state.ammo * 20; }
+  } else if (state.ammo <= 0) {
+    state.phase = 'lose'; state.reason = 'ammo';
+  } else {
+    state.phase = 'aim';
+  }
+  if (ctx) draw();
+  syncHud();
+}
+
+// ===================== Bot / 弹道求解 =====================
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function rand(a, b) { return a + Math.random() * (b - a); }
+
+// 给定目标横坐标 tx，在可行角度内二分求力度，使落点≈tx（考虑风力）
+function solveShot(tx) {
+  let best = null;
+  for (let ad = 20; ad <= 80; ad += 1) {
+    const a = ad * Math.PI / 180;
+    const landX = (p) => {
+      const vx = p * Math.cos(a), vy = -p * Math.sin(a);
+      const tLand = (-2 * vy) / G;                  // 落回地面时间
+      return X0 + vx * tLand + 0.5 * state.wind * tLand * tLand;
+    };
+    if (landX(VMIN) > tx) continue;                // 最小力度都过头 → 此角度不可行
+    if (landX(VMAX) < tx) continue;                // 最大力度都不够 → 不可行
+    let lo = VMIN, hi = VMAX;
+    for (let k = 0; k < 30; k++) {
+      const mid = (lo + hi) / 2;
+      if (landX(mid) < tx) lo = mid; else hi = mid;
+    }
+    const p = (lo + hi) / 2;
+    const mid = (VMIN + VMAX) / 2;
+    const score = Math.abs(p - mid);               // 选所需力度最接近中段的（弧线更稳）
+    if (!best || score < best.score) best = { angle: ad, power: Math.round(p), score };
+  }
+  return best;
+}
+
+function botPlan(strategy) {
+  if (state.phase !== 'aim') return null;
+  const alive = state.targets.filter(t => t.alive).sort((a, b) => a.x - b.x);
+  if (!alive.length) return null;
+  if (strategy === 'naive') return { angle: 45, power: 430 };   // 无视风/距离的固定打法
+  const sol = solveShot(alive[0].x);
+  if (!sol) return { angle: 45, power: 430 };
+  return { angle: clamp(sol.angle + rand(-1.2, 1.2), 10, 85), power: Math.round(sol.power * (1 + rand(-0.02, 0.02))) };
+}
+
+// ===================== 自动试玩（供无头台调用） =====================
+function autoPlay(strategy, maxFrames) {
+  init();
+  let frames = 0, crash = null;
+  try {
+    while (state.phase !== 'win' && state.phase !== 'lose' && frames < (maxFrames || 200000)) {
+      if (state.phase === 'aim') {
+        const act = botPlan(strategy);
+        if (!act) break;
+        fire(act.angle, act.power);
+      } else if (state.phase === 'flight') {
+        step(1 / 60); frames++;
+      } else break;
+    }
+  } catch (e) { crash = e.message + '\n' + (e.stack || ''); }
+  return { win: state.phase === 'win', crash, score: state.score, stages: state.level, reason: state.reason, trace: state.trace.slice(), detail: { shots: state.shots, hits: state.hits } };
+}
+
+// ===================== 渲染（浏览器用；无头为 no-op） =====================
+function burst(x, y, color) {
+  for (let i = 0; i < 14; i++) {
+    const ang = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 120;
+    state.parts.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40, life: 0.5, color });
+  }
+}
+function draw() {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, W, H);
+  // 天空渐变
+  const grd = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  grd.addColorStop(0, '#16223f'); grd.addColorStop(1, '#0e1626');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, GROUND_Y);
+  // 地面
+  ctx.fillStyle = '#1c2a1c'; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+  ctx.strokeStyle = '#2f4a2f'; ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
+  // 风指示
+  ctx.fillStyle = '#7e8aa6'; ctx.font = '12px system-ui';
+  const wd = state.wind >= 0 ? '→'.repeat(Math.min(5, Math.round(Math.abs(state.wind) / 12))) : '←'.repeat(Math.min(5, Math.round(Math.abs(state.wind) / 12)));
+  ctx.fillText('风 ' + (state.wind > 0 ? '+' : '') + state.wind + ' ' + wd, W - 140, 22);
+  // 目标（木箱）
+  state.targets.forEach(t => {
+    if (!t.alive) return;
+    ctx.fillStyle = '#c98a3a'; ctx.fillRect(t.x - TARGET_R, GROUND_Y - TARGET_R * 1.4, TARGET_R * 2, TARGET_R * 1.4);
+    ctx.strokeStyle = '#7a4f1d'; ctx.strokeRect(t.x - TARGET_R, GROUND_Y - TARGET_R * 1.4, TARGET_R * 2, TARGET_R * 1.4);
+    ctx.beginPath(); ctx.moveTo(t.x - TARGET_R, GROUND_Y); ctx.lineTo(t.x + TARGET_R, GROUND_Y - TARGET_R * 1.4); ctx.stroke();
+  });
+  // 炮
+  ctx.save(); ctx.translate(X0, Y0);
+  const ang = (($('ang') ? parseFloat($('ang').value) : 45)) * Math.PI / 180;
+  ctx.rotate(-ang); ctx.fillStyle = '#3aa0ff'; ctx.fillRect(0, -6, 40, 12); ctx.restore();
+  ctx.fillStyle = '#22304d'; ctx.beginPath(); ctx.arc(X0, Y0, 14, 0, Math.PI * 2); ctx.fill();
+  // 弹丸
+  if (state.proj) {
+    ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(state.proj.x, state.proj.y, PROJ_R, 0, Math.PI * 2); ctx.fill();
+  }
+  // 粒子
+  state.parts.forEach(p => { ctx.globalAlpha = Math.max(0, p.life * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); });
+  ctx.globalAlpha = 1;
+}
+function tickParts(dt) {
+  state.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; p.life -= dt; });
+  state.parts = state.parts.filter(p => p.life > 0);
+}
+// ===================== 浏览器交互 =====================
+function syncHud() {
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('lv', state.level + 1); set('ammo', state.ammo);
+  set('tgt', state.targets.filter(t => t.alive).length); set('wind', (state.wind > 0 ? '+' : '') + state.wind);
+  set('score', state.score);
+  if (state.phase === 'win' || state.phase === 'lose') {
+    const ov = $('ov'); if (ov) { ov.classList.add('show'); }
+    const t = $('ovt'); if (t) t.textContent = state.phase === 'win' ? '通关！' : '弹药耗尽';
+    const d = $('ovd'); if (d) d.textContent = `得分 ${state.score} · 命中 ${state.hits}/${state.shots}`;
+  }
+}
+function bindUi() {
+  const ang = $('ang'), pow = $('pow'), angv = $('angv'), powv = $('powv'), fireBtn = $('fire'), again = $('again');
+  if (ang) ang.oninput = () => { angv.textContent = ang.value + '°'; if (ctx) draw(); };
+  if (pow) pow.oninput = () => { powv.textContent = pow.value; if (ctx) draw(); };
+  if (fireBtn) fireBtn.onclick = () => {
+    if (state.phase !== 'aim') return;
+    fire(parseFloat(ang.value), parseFloat(pow.value));
+    if (ctx) draw();
+    const loop = () => { if (state.phase === 'flight') { step(1 / 60); tickParts(1 / 60); if (ctx) draw(); requestAnimationFrame(loop); } };
+    requestAnimationFrame(loop);
+  };
+  if (again) again.onclick = () => { const ov = $('ov'); if (ov) ov.classList.remove('show'); init(); };
+}
+
+// ===================== 启动 =====================
+function boot() {
+  cv = $('cv'); if (cv) ctx = cv.getContext('2d');
+  bindUi(); init();
+  // 闲置时也让粒子动起来（仅浏览器）
+  if (typeof requestAnimationFrame !== 'undefined' && ctx) {
+    setInterval(() => { if (state.parts.length) { tickParts(1 / 30); draw(); } }, 33);
+  }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('load', boot);
+  // 无头试玩钩子（标准接口）
+  window.Game = {
+    meta: { slug: 'ballistic', title: '弹道炮击 Ballistic', category: '物理/技巧', mechanic: '弹道求解+风力+限弹药' },
+    init, state: () => state, step, fire,
+    botPlan, applyAction: (a) => fire(a.angle, a.power),
+    autoPlay, solveShot,
+    renderText: () => JSON.stringify(state),
+  };
+}
+</script>
+</body>
+</html>

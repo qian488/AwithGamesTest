@@ -30,6 +30,7 @@ const CAT_ACCENT: Record<string, string> = {
   动作: "#ff9b54",
   策略: "#8fb6ff",
   桌游: "#ffd24a",
+  原型实验室: "#5b8cff",
 };
 
 export default async function GamePage({

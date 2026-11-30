@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>宝石瀑布 · Match-3 原型</title>
+<style>
+  body{margin:0;background:#170f1f;color:#efe6f5;font-family:system-ui,"PingFang SC",sans-serif;
+       display:flex;flex-direction:column;align-items:center}
+  canvas{background:#1e1528;border-radius:10px;margin-top:14px;box-shadow:0 6px 24px rgba(0,0,0,.4);
+         touch-action:manipulation;cursor:pointer;max-width:96vw}
+  #hint{margin-top:10px;color:#b7a6c9;font-size:14px}
+  b{color:#7fe3a0}
+</style>
+</head>
+<body>
+<canvas id="cv" width="800" height="520"></canvas>
+<div id="hint">点选相邻两枚宝石交换 · <b>3</b> 枚同色连线即消除，连锁翻倍 · 限 <b>22</b> 步集齐两色订单各 <b>18</b> 枚 · <b>R</b> 重开</div>
+<script>
+(function(){
+  "use strict";
+  const W = 8, H = 8;         // 棋盘 8×8
+  const COLORS = 6;           // 6 色：选择集更小，"选哪一处消"的差距被放大
+  const MOVES = 22;           // 步数限制：逼每步都朝订单走，不能瞎划
+  const QUOTA = 18;           // 订单：两色各 18 枚——随机消只能碰运气，必须主动引导颜色
+  const GEMC = ['#e5484d','#f5a524','#46a758','#3e9df0','#b657e8','#e2e2e2'];
+  const GEMN = ['红','橙','绿','蓝','紫','白'];
+
+  // 双随机流：游戏补牌流（每局重播种，盘面各异）与 bot 决策流（naive 用）
+  let _gameSeed = 987654321, _autoRuns = 0;
+  function gameRnd(){ _gameSeed = (_gameSeed*1103515245 + 12345) & 0x7fffffff; return _gameSeed/0x7fffffff; }
+  let _botSeed = 123456789;
+  function botRnd(){ _botSeed = (_botSeed*1103515245 + 12345) & 0x7fffffff; return _botSeed/0x7fffffff; }
+
+  let S = null, sel = null;   // sel: 已选中的第一枚格子 {x,y}（仅浏览器 UI 用）
+
+  function init(){
+    _gameSeed = (0x51ed2701 ^ ((++_autoRuns)*69069+1)) >>> 0;
+    // 订单两色：从 6 色中抽两个不同的（避开纯运气押中"当期流行色"，两色分散随机波动）
+    const c1 = Math.floor(gameRnd()*COLORS);
+    let c2 = Math.floor(gameRnd()*(COLORS-1));
+    if(c2 >= c1) c2++;
+    S = { board: [], moves: MOVES, score: 0, phase:'play', reason:'',
+          trace: [], detail: null, cascades:0, best:0,
+          goals: [c1,c2], collected: new Array(COLORS).fill(0) };
+    do { fillBoard(); } while (validSwaps().length === 0);
+    return S;
+  }
+  function fillBoard(){
+    // 生成无初始匹配的盘面：逐格随机，若与左侧/上方连出 3 连则换色
+    S.board = [];
+    for(let y=0;y<H;y++){ S.board[y]=[];
+      for(let x=0;x<W;x++){
+        let c, guard=0;
+        do { c = Math.floor(gameRnd()*COLORS); guard++; }
+        while (guard<20 && ((x>=2 && S.board[y][x-1]===c && S.board[y][x-2]===c) ||
+                            (y>=2 && S.board[y-1][x]===c && S.board[y-2][x]===c)));
+        S.board[y][x] = c;
+      }
+    }
+  }
+  const inB = (x,y)=> x>=0&&x<W&&y>=0&&y<H;
+
+  function findMatches(b){
+    // 返回所有成 3+ 连的格子坐标集合
+    const mark = [];
+    for(let y=0;y<H;y++) mark[y]=new Array(W).fill(false);
+    for(let y=0;y<H;y++){
+      let run=1;
+      for(let x=1;x<=W;x++){
+        if(x<W && b[y][x]===b[y][x-1] && b[y][x]>=0) run++;
+        else { if(run>=3) for(let k=x-run;k<x;k++) mark[y][k]=true; run=1; }
+      }
+    }
+    for(let x=0;x<W;x++){
+      let run=1;
+      for(let y=1;y<=H;y++){
+        if(y<H && b[y][x]===b[y-1][x] && b[y][x]>=0) run++;
+        else { if(run>=3) for(let k=y-run;k<y;k++) mark[k][x]=true; run=1; }
+      }
+    }
+    const cells=[];
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(mark[y][x]) cells.push({x,y});
+    return cells;
+  }
+  function resolveFrom(b){
+    // 结算整条连锁（含补牌），返回 {gained, waves, cleared, perColor, perColor1}
+    // perColor1 = 第一波（无补牌随机、完全可预测）的各色消除数；perColor = 全链合计
+    let gained=0, waves=0, cleared=0;
+    const perColor = new Array(COLORS).fill(0);
+    const perColor1 = new Array(COLORS).fill(0);
+    for(;;){
+      const m = findMatches(b);
+      if(!m.length) break;
+      waves++;
+      // 得分：消除数平方×5×连锁层数 —— 大块与连锁都强奖励（3=45，4=80，5=125，连锁再乘层）
+      gained += m.length*m.length*5*waves;
+      cleared += m.length;
+      m.forEach(c=>{ if(waves===1) perColor1[b[c.y][c.x]]++; perColor[b[c.y][c.x]]++; b[c.y][c.x] = -1; });
+      for(let x=0;x<W;x++){
+        const col=[];
+        for(let y=H-1;y>=0;y--) if(b[y][x]>=0) col.push(b[y][x]);
+        for(let y=H-1;y>=0;y--){
+          const k = H-1-y;
+          b[y][x] = k<col.length ? col[k] : Math.floor(gameRnd()*COLORS);
+        }
+      }
+    }
+    return { gained, waves, cleared, perColor, perColor1 };
+  }
+  function trySwap(b,x1,y1,x2,y2){
+    // 尝试交换并结算；不构成消除则还原，返回 null
+    [b[y1][x1],b[y2][x2]] = [b[y2][x2],b[y1][x1]];
+    if(!findMatches(b).length){ [b[y1][x1],b[y2][x2]] = [b[y2][x2],b[y1][x1]]; return null; }
+    return resolveFrom(b);
+  }
+  function validSwaps(){
+    // 枚举全部"能消除"的交换（供 bot 与死盘检测）
+    const out=[];
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+      for(const [dx,dy] of [[1,0],[0,1]]){
+        const nx=x+dx, ny=y+dy;
+        if(!inB(nx,ny)) continue;
+        const b=S.board.map(r=>r.slice());
+        [b[y][x],b[ny][nx]] = [b[ny][nx],b[y][x]];
+        if(findMatches(b).length) out.push({x1:x,y1:y,x2:nx,y2:ny});
+      }
+    }
+    return out;
+  }
+
+  function applyAction(a){
+    if(!a || a.kind!=='swap' || S.phase!=='play') return;
+    if(S.moves<=0) return;
+    const r = trySwap(S.board, a.x1,a.y1,a.x2,a.y2);
+    if(!r) return;                                   // 无效交换不耗步（对玩家友好，对 bot 同规则）
+    S.moves--;
+    S.score += r.gained;
+    S.cascades += Math.max(0, r.waves-1);
+    S.best = Math.max(S.best, r.waves);
+    r.perColor.forEach((n,c)=> S.collected[c]+=n);
+    S.trace.push({ stage: MOVES-S.moves, plot: S.collected[S.goals[0]]+S.collected[S.goals[1]] });
+    const done = S.collected[S.goals[0]]>=QUOTA && S.collected[S.goals[1]]>=QUOTA;
+    if(done){ S.phase='win'; S.reason='quota'; }
+    else if(S.moves<=0){
+      if(!validSwaps().length){ fillBoard(); }       // 结束时死盘也换新（不影响胜负）
+      S.phase='lose'; S.reason='moves_out';
+    } else {
+      while(validSwaps().length===0) fillBoard();    // 死盘重排，不耗步
+    }
+    S.detail = { score:S.score, movesLeft:S.moves, cascades:S.cascades, bestWave:S.best,
+                 goals:S.goals.slice(), collected:S.collected.slice(),
+                 shortfall:[Math.max(0,QUOTA-S.collected[S.goals[0]]), Math.max(0,QUOTA-S.collected[S.goals[1]])] };
+  }
+
+  function botPlan(strategy){
+    if(S.phase!=='play') return null;
+    const vs = validSwaps();
+    if(!vs.length) return null;
+    if(strategy==='naive'){
+      const v = vs[Math.floor(botRnd()*vs.length)];
+      return { kind:'swap', x1:v.x1, y1:v.y1, x2:v.x2, y2:v.y2 };
+    }
+    // pro：模拟每个可行交换的完整连锁，价值 = 分数 + 订单色加成（主动朝订单色引导，
+    // 对"缺口更大的订单色"强倾斜，先补短板防偏科）。预演用独立种子近似，真盘结算仍走真随机。
+    const g0=S.goals[0], g1=S.goals[1];
+    const need0=Math.max(1,QUOTA-S.collected[g0]), need1=Math.max(1,QUOTA-S.collected[g1]);
+    const wLag=3, wLead=1;                       // 短板色权重 3 倍：总量够但单色缺是最常见败因
+    let w0=need0>=need1?wLag:wLead, w1=need0>=need1?wLead:wLag;
+    if(need0<=0) { w0=0; w1=wLag; }              // 一色已完成则全力另一色
+    if(need1<=0) { w1=0; w0=wLag; }
+    let best=null, bestVal=-1;
+    for(const v of vs){
+      const b=S.board.map(r=>r.slice());
+      const saveSeed=_gameSeed; _gameSeed = (saveSeed ^ (v.x1*31+v.y2*97+7)) >>> 0;
+      const r = trySwap(b, v.x1,v.y1,v.x2,v.y2);
+      _gameSeed = saveSeed;
+      if(!r) continue;
+      // 首波消除完全可预测（权重高），后续连锁含补牌随机只作参考（权重低）
+      const val = r.gained*0.2 + 40*(r.perColor1[g0]*w0 + r.perColor1[g1]*w1)
+                          + 12*(r.perColor[g0]*w0 + r.perColor[g1]*w1);
+      if(val>bestVal){ bestVal=val; best=v; }
+    }
+    return best ? { kind:'swap', x1:best.x1, y1:best.y1, x2:best.x2, y2:best.y2 } : null;
+  }
+
+  function autoPlay(strategy, maxFrames){
+    init();
+    _botSeed = (0x9e3779b1 ^ ((++_autoRuns)*2654435761)) >>> 0;
+    let crash=null, guard=0;
+    try{
+      while(S.phase==='play' && guard++ < 200){
+        const a = botPlan(strategy);
+        if(!a) break;
+        applyAction(a);
+      }
+    }catch(e){ crash=(e&&e.message?e.message:'err')+'\n'+(e&&e.stack?e.stack:''); }
+    return { win:S.phase==='win', crash, score:S.score, stages:MOVES-S.moves,
+             reason:S.reason, trace:S.trace, detail:S.detail };
+  }
+
+  // ---- 浏览器可玩 UI（无头环境为 no-op）----
+  const CELL=52, OX=192, OY=90;
+  function cellAt(px,py){
+    const x=Math.floor((px-OX)/CELL), y=Math.floor((py-OY)/CELL);
+    return inB(x,y) ? {x,y} : null;
+  }
+  function render(){
+    const cv=(typeof document!=='undefined')&&document.getElementById('cv');
+    if(!cv||!cv.getContext) return;
+    const ctx=cv.getContext('2d');
+    ctx.clearRect(0,0,800,520);
+    ctx.fillStyle='#1e1528'; ctx.fillRect(0,0,800,520);
+    ctx.fillStyle='#efe6f5'; ctx.font='22px system-ui';
+    ctx.fillText('宝石瀑布 · 订单', 24, 44);
+    ctx.font='16px system-ui';
+    ctx.fillStyle='#9fb3c8'; ctx.fillText('分数 '+S.score, 24, 72);
+    ctx.fillStyle='#f5a524'; ctx.fillText('剩余步数 '+S.moves, 660, 44);
+    ctx.fillStyle='#b7a6c9'; ctx.font='14px system-ui';
+    ctx.fillText('连锁 '+S.cascades+' · 最大波数 '+S.best, 640, 72);
+    // 订单进度：两枚目标色宝石 + 各自收集条
+    S.goals.forEach((g,i)=>{
+      const gx=24+i*130, gy=52;
+      ctx.fillStyle=GEMC[g];
+      ctx.beginPath(); ctx.arc(gx+86, gy-8, 11, 0, 7); ctx.fill();
+      ctx.fillStyle='#0f0a15'; ctx.fillRect(gx, gy, 72, 12);
+      ctx.fillStyle='#7fe3a0'; ctx.fillRect(gx, gy, Math.min(72, 72*S.collected[g]/QUOTA), 12);
+      ctx.fillStyle='#e8e2f0'; ctx.font='13px system-ui';
+      ctx.fillText(Math.min(S.collected[g],QUOTA)+' / '+QUOTA, gx, gy+26);
+    });
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+      const c=S.board[y][x];
+      ctx.beginPath();
+      if(sel && sel.x===x && sel.y===y){ ctx.fillStyle='#fff'; ctx.arc(OX+x*CELL+CELL/2,OY+y*CELL+CELL/2,CELL/2-4,0,7); ctx.fill(); }
+      ctx.fillStyle=GEMC[c];
+      ctx.beginPath();
+      ctx.arc(OX+x*CELL+CELL/2, OY+y*CELL+CELL/2, CELL/2-8, 0, 7);
+      ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.35)';
+      ctx.beginPath(); ctx.arc(OX+x*CELL+CELL/2-7, OY+y*CELL+CELL/2-9, 5, 0, 7); ctx.fill();
+    }
+    if(S.phase!=='play'){
+      ctx.fillStyle=S.phase==='win'?'#7fe3a0':'#ff8a8a';
+      ctx.font='30px system-ui';
+      ctx.fillText(S.phase==='win'?'🎉 订单完成！':'⌛ 步数用尽', 300, 470);
+      ctx.fillStyle='#b7a6c9'; ctx.font='16px system-ui';
+      if(S.phase==='win')
+        ctx.fillText('剩 '+S.moves+' 步 · '+S.score+' 分 · 连锁 '+S.cascades+' 次', 300, 498);
+      else
+        ctx.fillText('差 '+S.detail.shortfall[0]+' 枚'+GEMN[S.goals[0]]+' / '+S.detail.shortfall[1]+' 枚'+GEMN[S.goals[1]]+' · '+S.score+' 分', 300, 498);
+    } else if(sel){
+      ctx.fillStyle='#b7a6c9'; ctx.font='14px system-ui';
+      ctx.fillText('已选中 ('+sel.x+','+sel.y+')，点相邻宝石交换', 300, 500);
+    }
+  }
+  function onClick(e){
+    if(S.phase!=='play') { init(); sel=null; render(); return; }
+    const r=e.target.getBoundingClientRect();
+    const px=(e.clientX-r.left)*(800/r.width), py=(e.clientY-r.top)*(520/r.height);
+    const c=cellAt(px,py);
+    if(!c) return;
+    if(sel && Math.abs(sel.x-c.x)+Math.abs(sel.y-c.y)===1){
+      applyAction({kind:'swap',x1:sel.x,y1:sel.y,x2:c.x,y2:c.y});
+      sel=null;
+    } else if(sel && sel.x===c.x && sel.y===c.y){ sel=null; }
+    else sel=c;
+    render();
+  }
+  function onKey(e){
+    if(e.key==='r'||e.key==='R'){ init(); sel=null; render(); }
+  }
+  if(typeof document!=='undefined' && document.getElementById){
+    init();
+    const cv=document.getElementById('cv');
+    cv.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    render();
+  }
+
+  function step(){ /* 回合制由 applyAction 显式推进，无头 no-op */ }
+  function renderText(){
+    const g0=S.goals[0], g1=S.goals[1];
+    return 'goals='+GEMN[g0]+S.collected[g0]+'/'+QUOTA+'+'+GEMN[g1]+S.collected[g1]+'/'+QUOTA+
+           ' moves='+S.moves+' score='+S.score+' ['+S.phase+']';
+  }
+  window.Game = {
+    meta: { slug:'gemfall', title:'宝石瀑布（原型）', category:'原型实验室', mechanic:'三消 Match-3 / 交换-连锁-引力补牌-订单收集' },
+    init, state:()=>S, step, botPlan, applyAction, autoPlay, renderText
+  };
+})();
+</script>
+</body>
+</html>

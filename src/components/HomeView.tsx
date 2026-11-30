@@ -17,6 +17,7 @@ const CAT_ACCENT: Record<string, string> = {
   动作: "#ff9b54",
   策略: "#8fb6ff",
   桌游: "#ffd24a",
+  原型实验室: "#5b8cff",
 };
 const accentOf = (c?: string) => CAT_ACCENT[c || ""] || "var(--border)";
 
@@ -65,6 +66,7 @@ export default function HomeView({ games }: { games: Game[] }) {
   const [q, setQ] = useState("");
   const [recent, setRecent] = useState<{ slug: string; t: number }[]>([]);
   const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState<"all" | "prototype">("all");
 
   // Load recents on mount + cross-tab / in-page updates.
   useEffect(() => {
@@ -85,15 +87,23 @@ export default function HomeView({ games }: { games: Game[] }) {
     [games]
   );
 
+  const modeFiltered = useMemo(
+    () =>
+      mode === "prototype"
+        ? published.filter((g) => g.category === "原型实验室")
+        : published.filter((g) => g.category !== "原型实验室"),
+    [published, mode]
+  );
+
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return published;
-    return published.filter(
+    if (!needle) return modeFiltered;
+    return modeFiltered.filter(
       (g) =>
         g.title.toLowerCase().includes(needle) ||
         (g.category || "").toLowerCase().includes(needle)
     );
-  }, [published, q]);
+  }, [modeFiltered, q]);
 
   // Sort by recents-first, falling back to created_at for un-played games.
   // Slugs with no recent entry sort to the end, by newest created first.
@@ -164,6 +174,34 @@ export default function HomeView({ games }: { games: Game[] }) {
           Awith
           <span style={{ color: "var(--accent)" }}>Games</span>
         </h1>
+        <div className="flex gap-2 mb-6">
+          <button
+            onClick={() => setMode("all")}
+            className="rounded-full px-4 py-1.5 text-sm transition-colors"
+            style={{
+              background: mode === "all" ? "var(--accent)" : "var(--bg-elev)",
+              color: mode === "all" ? "#111" : "var(--text-muted)",
+              border: `1px solid ${mode === "all" ? "var(--accent)" : "var(--border)"}`,
+              cursor: "pointer",
+              fontWeight: 600,
+            }}
+          >
+            全部游戏
+          </button>
+            <button
+              onClick={() => setMode("prototype")}
+              className="rounded-full px-4 py-1.5 text-sm transition-colors"
+              style={{
+                background: mode === "prototype" ? "#5b8cff" : "var(--bg-elev)",
+                color: mode === "prototype" ? "#fff" : "var(--text-muted)",
+                border: `1px solid ${mode === "prototype" ? "#5b8cff" : "var(--border)"}`,
+                cursor: "pointer",
+                fontWeight: 600,
+              }}
+            >
+              V1 精选
+            </button>
+        </div>
         <SearchBar value={q} onChange={setQ} />
         <section className="mt-10 w-full">
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-6 justify-items-center">

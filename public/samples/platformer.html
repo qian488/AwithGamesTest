@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>跳跳星途 · Starbound Leap</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0e1a;color:#e6ecff;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  canvas{background:#0f1730;border:1px solid #25324d;border-radius:10px;touch-action:none;max-width:96vw}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#22304d;color:#9fb3e0;margin-left:6px}
+  .hint{color:#7e8aa6;font-size:12px;margin-top:8px;text-align:center;max-width:640px}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#16203a;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#ffd24a;color:#06101f;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>跳跳星途 <span class="tag">Starbound Leap</span></h1>
+<div class="sub">横版平台跳跃：跳过坑洞、躲开巡逻怪、吃星星冲终点——考验跳跃时机与路线规划</div>
+<div id="score" style="font-size:16px;font-weight:700;color:#ffd24a;">得分：0</div>
+<canvas id="cv" width="800" height="320"></canvas>
+<div class="hint">← → / A D 移动，↑ / 空格 / W 跳跃。碰到巡逻怪或掉进坑里即失败；到达右侧旗帜通关。无头验证覆盖物理 / 碰撞 / 胜负逻辑，不含画面。</div>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">完成</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 常量 =====================
+const W=800, H=320;
+const GRAV=0.6, JUMP=-9.4, MAXVX=3.1, PR=11;    // 重力 / 起跳速度 / 水平速度 / 玩家半宽（跳跃水平距离≈97px，刚好过坑且可控）
+const T_MAX=3000;                                // 单局帧上限
+// 地面段（踩顶面；段间空隙 = 坑）
+const GROUND=[{x0:0,x1:210,top:250},{x0:265,x1:520,top:250},{x0:575,x1:800,top:250}];
+// 浮空收集平台（本关未用；星星改为地面正上方悬空，吃星跳落回同段）
+const FLOAT=[];
+const GOALX=772;                                 // 终点旗帜 x
+
+// 独立随机流：Bot 用 botRnd（naive 每局不同）
+let _seed=20260822;
+function rnd(){ _seed=(_seed*1103515245+12345)&0x7fffffff; return _seed/0x7fffffff; }
+let _botSeed=135792468, _callCount=0;
+function botRnd(){ _botSeed=(_botSeed*1103515245+12345)&0x7fffffff; return _botSeed/0x7fffffff; }
+
+// ===================== 状态 =====================
+let state=null, cv, ctx, lastTs=0, keyDir={x:0,jump:false};
+const $=id=>(typeof document!=='undefined'?document.getElementById(id):null);
+
+function newState(){
+  return {
+    player:{ x:40, y:250, vx:0, vy:0, onGround:true },
+    enemies:[
+      { x0:400, x1:440, x:410, dir:1,  y:239, w:18, h:22, speed:0.9 },
+      { x0:640, x1:680, x:660, dir:-1, y:239, w:18, h:22, speed:0.9 },
+    ],
+    stars:[
+      { x:290, y:215, got:false },
+      { x:590, y:215, got:false },
+    ],
+    collected:0, tick:0, phase:'play', reason:'',
+  };
+}
+function init(){ state=newState(); updateScore(); if(ctx) draw(); }
+function updateScore(){ const el=document.getElementById('score'); if(el) el.textContent='得分：'+state.collected*100+(state.phase==='win'?1000:0); }
+
+// x 处"脚下地面"是否支撑（仅地面段，用于坑探测）
+function getSupportTop(x){ for(const s of GROUND){ if(x>=s.x0 && x<=s.x1) return s.top; } return null; }
+// 落地判定：返回应落到的顶面，否则 null
+function getLanding(x, oldY, newY, vy){
+  if(vy<0) return null;
+  for(const s of GROUND.concat(FLOAT)){
+    if(x>=s.x0 && x<=s.x1 && oldY<=s.top+6 && newY>=s.top) return s.top;
+  }
+  return null;
+}
+
+// ===================== 逻辑（step） =====================
+function step(){
+  if(state.phase!=='play') return;
+  state.tick++;
+  const p=state.player;
+  // 敌人巡逻
+  for(const e of state.enemies){
+    e.x += e.dir*e.speed;
+    if(e.x<=e.x0){ e.x=e.x0; e.dir=1; }
+    if(e.x>=e.x1){ e.x=e.x1; e.dir=-1; }
+  }
+  // 物理推进
+  const oldY=p.y;
+  p.vy += GRAV; p.y += p.vy; p.x += p.vx;
+  if(p.x<PR) p.x=PR; if(p.x>W-PR) p.x=W-PR;
+  // 落地（只踩顶面）
+  const lt=getLanding(p.x, oldY, p.y, p.vy);
+  if(lt!==null){ p.y=lt; p.vy=0; p.onGround=true; } else { p.onGround=false; }
+  if(p.y>H+24){ state.phase='lose'; state.reason='fell'; return; }       // 掉出底部 = 掉坑
+  // 敌人碰撞
+  for(const e of state.enemies){
+    if(Math.abs(e.x-p.x)<(e.w/2+PR) && Math.abs(e.y-(p.y-12))<(e.h/2+12)){
+      state.phase='lose'; state.reason='enemy'; return;
+    }
+  }
+  // 收集星星
+  for(const s of state.stars){
+    if(!s.got && Math.abs(s.x-p.x)<16 && Math.abs(s.y-(p.y-12))<20){ s.got=true; state.collected++; updateScore(); }
+  }
+  // 终点
+  if(p.x>=GOALX){ state.phase='win'; state.reason='reached'; }
+  if(state.tick>=T_MAX){ state.phase='lose'; state.reason='timeout'; }
+}
+
+// ===================== Bot / 钩子 =====================
+function botPlan(strategy){
+  if(state.phase!=='play') return null;
+  const p=state.player;
+  if(strategy==='naive'){
+    // 随机左右乱走 + 偶尔乱跳（不读坑/敌人/星）
+    const r=botRnd(); let vx;
+    if(r<0.34) vx=-MAXVX; else if(r<0.68) vx=MAXVX; else vx=0;
+    const jump = p.onGround && botRnd()<0.06;
+    return { vx, jump };
+  }
+  // pro：朝终点推进 + 坑前跳 + 避敌跳 + 顺路吃星
+  let vx=MAXVX;
+  let jump=false;
+  if(p.onGround){
+    if(getSupportTop(p.x+22)===null) jump=true;                         // 前方悬空（坑）→ 跳
+    for(const e of state.enemies){                                      // 前方有敌 → 跳越
+      if(Math.abs(e.x-p.x)<38 && e.x>p.x-10 && Math.abs(e.y-(p.y-12))<26){ jump=true; break; }
+    }
+    for(const s of state.stars){                                        // 上方有未吃星 → 跳够
+      if(!s.got && Math.abs(s.x-p.x)<18 && s.y<p.y-14){ jump=true; break; }
+    }
+  }
+  return { vx, jump };
+}
+function applyAction(a){
+  if(!a) return false;
+  const p=state.player;
+  if(typeof a.vx==='number') p.vx=a.vx;
+  if(a.jump && p.onGround){ p.vy=JUMP; p.onGround=false; }
+  return true;
+}
+function autoPlay(strategy, maxFrames){
+  init();
+  _botSeed=(135792468+(++_callCount)*40503)&0x7fffffff;
+  let crash=null;
+  try{
+    const cap=Math.min(maxFrames||T_MAX, T_MAX);
+    while(state.phase==='play' && state.tick<cap){
+      const act=botPlan(strategy);
+      if(act) applyAction(act);
+      step();
+    }
+  }catch(e){ crash=e.message+'\n'+(e.stack||''); }
+  const p=state.player;
+  return {
+    win: state.phase==='win', crash,
+    score: state.collected*100 + (state.phase==='win'?1000:0),
+    stages: state.collected, reason: state.reason,
+    trace:[{ stage:0, plot:state.tick }],
+    detail:{ tick:state.tick, collected:state.collected, x:Math.round(p.x), phase:state.phase, reason:state.reason },
+  };
+}
+
+// ===================== 渲染 =====================
+function draw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,W,H);
+  // 地面段
+  ctx.fillStyle='#1c2c4d';
+  for(const s of GROUND){ ctx.fillRect(s.x0, s.top, s.x1-s.x0, H-s.top); }
+  // 浮空平台
+  ctx.fillStyle='#2a3f6b';
+  for(const s of FLOAT){ ctx.fillRect(s.x0, s.top, s.x1-s.x0, 12); }
+  // 星星
+  for(const s of state.stars){ if(!s.got){ ctx.fillStyle='#ffd24a'; ctx.beginPath(); ctx.arc(s.x,s.y,7,0,Math.PI*2); ctx.fill(); } }
+  // 敌人
+  ctx.fillStyle='#ff6b6b';
+  for(const e of state.enemies){ ctx.fillRect(e.x-e.w/2, e.y-e.h/2, e.w, e.h); }
+  // 终点旗
+  ctx.fillStyle='#5be0ff'; ctx.fillRect(GOALX, 200, 4, 50); ctx.beginPath(); ctx.moveTo(GOALX+4,202); ctx.lineTo(GOALX+22,210); ctx.lineTo(GOALX+4,218); ctx.fill();
+  // 玩家
+  const p=state.player; ctx.fillStyle='#7CFFB2'; ctx.fillRect(p.x-PR, p.y-24, PR*2, 24);
+  // HUD
+  ctx.fillStyle='#e6ecff'; ctx.font='14px system-ui'; ctx.textAlign='left';
+  ctx.fillText('星 '+(state.collected)+'/2   命 1', 10, 22);
+}
+function frame(ts){
+  if(!ctx) return;
+  const now=ts/1000;
+  if(lastTs){
+    const p=state.player;
+    p.vx=keyDir.x*MAXVX;
+    if(keyDir.jump && p.onGround){ p.vy=JUMP; p.onGround=false; keyDir.jump=false; }
+    step();
+    if(state.phase!=='play') showOver();
+  }
+  lastTs=now; draw();
+  if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(frame);
+}
+function showOver(){
+  updateScore();
+  const ov=$('ov'); if(ov) ov.classList.add('show');
+  const t=$('ovt'); if(t) t.textContent= state.phase==='win'?'通关！':'失败';
+  const d=$('ovd'); if(d) d.textContent= state.phase==='win' ? `收集 ${state.collected} 星 · 用时 ${(state.tick/60).toFixed(1)}s` : `原因：${state.reason} · 收集 ${state.collected} 星`;
+}
+function bindUi(){
+  cv=$('cv'); if(cv){ ctx=cv.getContext('2d');
+    window.addEventListener('keydown',e=>{
+      const m={ArrowLeft:[-1,0],ArrowRight:[1,0],a:[-1,0],d:[1,0]};
+      if(m[e.key]){ e.preventDefault(); keyDir.x=m[e.key][0]; }
+      if(e.key==='ArrowUp'||e.key==='w'||e.key===' '){ e.preventDefault(); keyDir.jump=true; }
+    });
+    window.addEventListener('keyup',e=>{ const m={ArrowLeft:1,ArrowRight:1,a:1,d:1}; if(m[e.key]) keyDir.x=0; });
+  }
+  const again=$('again'); if(again) again.onclick=()=>{ const ov=$('ov'); if(ov) ov.classList.remove('show'); lastTs=0; init(); };
+}
+function boot(){ bindUi(); init(); if(ctx) requestAnimationFrame(frame); }
+if(typeof window!=='undefined'){
+  window.addEventListener('load', boot);
+  window.Game = {
+    meta:{ slug:'platformer', title:'跳跳星途 Starbound Leap', category:'实时/平台动作', mechanic:'横版跳跃：跳过坑洞、躲巡逻怪、吃星星冲终点（跳跃时机+路线规划）' },
+    init, state:()=>state, step, applyAction, botPlan, autoPlay,
+    renderText:()=>JSON.stringify({ tick:state.tick, collected:state.collected, phase:state.phase }),
+  };
+}
+</script>
+</body>
+</html>

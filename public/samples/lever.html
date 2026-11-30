@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>杠杆平衡 · 物理益智原型</title>
+<style>
+  body{margin:0;background:#0f1626;color:#e8eef5;font-family:system-ui,"PingFang SC",sans-serif;
+       display:flex;flex-direction:column;align-items:center}
+  canvas{background:#16203a;border-radius:10px;margin-top:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  #hint{margin-top:10px;color:#9fb3c8;font-size:14px}
+  b{color:#ffcf6b}
+</style>
+</head>
+<body>
+<button id="start" style="margin-top:14px;padding:14px 40px;font-size:20px;border-radius:10px;border:none;background:#ffcf6b;color:#0f1626;cursor:pointer;">开始</button>
+<canvas id="cv" width="800" height="460"></canvas>
+<div id="hint">把砝码摆上天平：<b>1~6</b> 选槽位 · 让最终净扭矩（质量×力臂）落在容差内即过关 · 共 6 关逐关收紧</div>
+<div style="text-align:center;color:#888;font-size:12px;margin-top:8px;">方向键/WASD控制 空格键/点击操作</div>
+<script>
+(function(){
+  "use strict";
+  // ---------- 杠杆物理常量 ----------
+  // 6 个槽位，距支点（中心）的整数力臂；无 0 位，正负对称
+  const SLOTS = [-3, -2, -1, 1, 2, 3];
+  // 对称槽位对（下标），保证"相等质量 + 对称摆放"净扭矩为 0
+  const SLOTPAIRS = [[0,5],[1,4],[2,3]];   // (-3,3)(-2,2)(-1,1)
+  const PX_PER_ARM = 58;                   // 力臂→像素
+  const N_LEVELS = 6;
+
+  // 每关配置：砝码对数、质量范围、容差（逐关收紧，逼更精准的对称摆放）
+  const LEVELS = [
+    { pairs:2, mmin:2, mmax:4, tip:12 },
+    { pairs:3, mmin:2, mmax:5, tip:10 },
+    { pairs:3, mmin:3, mmax:6, tip: 8 },
+    { pairs:3, mmin:3, mmax:7, tip: 7 },
+    { pairs:3, mmin:4, mmax:8, tip: 6 },
+    { pairs:3, mmin:4, mmax:9, tip: 5 },
+  ];
+
+  // bot 独立随机流（每局 autoPlay 重播种，避免多局雷同）
+  let _botSeed = 123456789, _autoRuns = 0;
+  function botRnd(){ _botSeed = (_botSeed*1103515245 + 12345) & 0x7fffffff; return _botSeed/0x7fffffff; }
+
+  let S = null;
+
+  function recomputeTorque(cur){
+    let t = 0;
+    for(let i=0;i<6;i++){ if(cur.slot[i]!==null) t += cur.slot[i] * SLOTS[i]; }
+    return t;
+  }
+
+  // 生成一关：砝码必为"成对相等质量"，保证存在净扭矩=0 的完美解
+  function genLevel(k){
+    const cfg = LEVELS[k];
+    const masses = [];
+    for(let p=0;p<cfg.pairs;p++){
+      const m = cfg.mmin + Math.floor(botRnd()*(cfg.mmax - cfg.mmin + 1));
+      masses.push(m, m);                       // 成对
+    }
+    // 洗牌（仅改变到达顺序，不改变"成对"结构）
+    for(let i=masses.length-1;i>0;i--){
+      const j = Math.floor(botRnd()*(i+1));
+      const tmp = masses[i]; masses[i] = masses[j]; masses[j] = tmp;
+    }
+    return { weights: masses, tip: cfg.tip, slot: new Array(6).fill(null),
+             queuePos: 0, torque: 0, plan: null };
+  }
+
+  // pro 规划：把每个"相等质量对"分配到一对对称槽位 → 最终净扭矩必为 0
+  function planPro(weights){
+    const groups = {};
+    weights.forEach((m,i) => { (groups[m] = groups[m] || []).push(i); });
+    const assign = new Array(weights.length).fill(-1);
+    let sp = 0;
+    for(const m in groups){
+      const idxs = groups[m];
+      for(let k=0;k<idxs.length;k+=2){
+        const [a,b] = SLOTPAIRS[sp++];         // 对称槽位
+        assign[idxs[k]] = a; assign[idxs[k+1]] = b;
+      }
+    }
+    return assign;
+  }
+
+  function startLevel(k){
+    const cur = genLevel(k);
+    cur.plan = planPro(cur.weights);            // pro 全程用此规划
+    S.lvl = k; S.cur = cur;
+  }
+
+  function init(){
+    S = { lvl:0, cur:null, cleared:0, phase:'play', score:0, reason:'', trace:[], detail:null };
+    startLevel(0);
+    return S;
+  }
+
+  function applyAction(a){
+    if(!a || a.kind!=='place' || S.phase!=='play') return;
+    const idx = a.slot;
+    if(idx<0 || idx>5) return;
+    if(S.cur.slot[idx]!==null) return;          // 槽位已被占
+    S.cur.slot[idx] = S.cur.weights[S.cur.queuePos];
+    S.cur.queuePos++;
+    S.cur.torque = recomputeTorque(S.cur);
+    // 本关砝码全部就位 → 判定平衡
+    if(S.cur.queuePos >= S.cur.weights.length){
+      const off = Math.abs(S.cur.torque);
+      if(off <= S.cur.tip){
+        S.cleared++;
+        S.score += 100;
+        S.trace.push({ stage: S.lvl+1, plot: Math.max(0, S.cur.tip - off) }); // 平衡余量
+        if(S.lvl+1 >= N_LEVELS){ S.phase='win'; S.reason='allCleared'; S.score += 200; S.detail={cleared:S.cleared}; }
+        else startLevel(S.lvl+1);
+      } else {
+        S.phase='lose'; S.reason='unbalanced';
+        S.detail={ lvl:S.lvl+1, torque:S.cur.torque, tip:S.cur.tip, off };
+      }
+    }
+  }
+
+  function botPlan(strategy){
+    if(S.phase!=='play') return null;
+    const empties = [];
+    for(let i=0;i<6;i++) if(S.cur.slot[i]===null) empties.push(i);
+    if(empties.length===0) return null;
+    if(strategy==='naive'){
+      return { kind:'place', slot: empties[Math.floor(botRnd()*empties.length)] }; // 随机槽位
+    }
+    // pro：按对称规划落子（保证最终净扭矩=0）
+    return { kind:'place', slot: S.cur.plan[S.cur.queuePos] };
+  }
+
+  function autoPlay(strategy, maxFrames){
+    init();
+    _botSeed = (0x9e3779b1 ^ ((++_autoRuns)*2654435761)) >>> 0;   // 每局独立随机流
+    let crash = null, guard = 0;
+    try{
+      while(S.phase==='play' && guard < 200){
+        const act = botPlan(strategy);
+        if(!act) break;
+        applyAction(act);
+        guard++;
+      }
+    }catch(e){ crash = (e&&e.message?e.message:'err') + '\n' + (e&&e.stack?e.stack:''); }
+    const win = S.phase==='win';
+    return { win, crash, score: S.score||0, stages: S.lvl+1, reason: S.reason,
+             trace: S.trace, detail: S.detail };
+  }
+
+  // ---- 浏览器可玩 UI（无头环境为 no-op）----
+  function render(){
+    const cv = (typeof document!=='undefined') && document.getElementById('cv');
+    if(!cv || !cv.getContext) return;
+    const ctx = cv.getContext('2d');
+    const W=800,H=460, px=400, py=250;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle='#16203a'; ctx.fillRect(0,0,W,H);
+    const torque = S.cur ? S.cur.torque : 0;
+    const ang = Math.max(-26, Math.min(26, torque*1.6)) * Math.PI/180; // 梁体倾斜角∝净扭矩
+    const cosA=Math.cos(ang), sinA=Math.sin(ang);
+    // 支点
+    ctx.fillStyle='#7fb8ff'; ctx.beginPath();
+    ctx.moveTo(px, py+26); ctx.lineTo(px-18, py+58); ctx.lineTo(px+18, py+58); ctx.closePath(); ctx.fill();
+    // 梁体
+    ctx.save(); ctx.translate(px,py); ctx.rotate(ang);
+    ctx.fillStyle='#cfd8e8'; ctx.fillRect(-200,-6,400,12);
+    for(let i=0;i<6;i++){
+      const x = SLOTS[i]*PX_PER_ARM;
+      ctx.fillStyle = S.cur && S.cur.slot[i]!==null ? '#ffcf6b' : '#5a6b86';
+      ctx.beginPath(); ctx.arc(x, 0, 6, 0, Math.PI*2); ctx.fill();
+      if(S.cur && S.cur.slot[i]!==null){
+        const m = S.cur.slot[i], r = 9 + m*2.2;
+        ctx.fillStyle='#ff8a5b';
+        ctx.beginPath(); ctx.arc(x, -22, r, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='#1a1a1a'; ctx.font='bold 14px system-ui'; ctx.textAlign='center';
+        ctx.fillText(m, x, -18);
+      }
+    }
+    ctx.restore();
+    // HUD
+    ctx.textAlign='left'; ctx.fillStyle='#e8eef5'; ctx.font='20px system-ui';
+    ctx.fillText('杠杆平衡 · 第 '+(S.lvl+1)+' / '+N_LEVELS+' 关', 24, 40);
+    ctx.font='15px system-ui'; ctx.fillStyle='#9fb3c8';
+    ctx.fillText('本关容差 |扭矩| ≤ '+S.cur.tip+'　已通关 '+S.cleared, 24, 66);
+    ctx.fillStyle = Math.abs(torque) <= (S.cur?S.cur.tip:0) ? '#7fe3a0' : '#ff8a8a';
+    ctx.font='18px system-ui';
+    ctx.fillText('净扭矩 = '+torque+'　'+(Math.abs(torque)<=(S.cur?S.cur.tip:0)?'✓ 在容差内':'✗ 超容差'), 24, 96);
+    ctx.fillStyle='#9fb3c8'; ctx.font='15px system-ui';
+    let key=''; for(let i=0;i<6;i++){ if(S.cur && S.cur.slot[i]===null) key+=(i+1)+' '; }
+    ctx.fillText('空槽位按键：'+key, 24, 130);
+    if(S.phase!=='play'){
+      ctx.fillStyle = (S.phase==='win') ? '#7fe3a0' : '#ff8a8a';
+      ctx.font='30px system-ui';
+      ctx.fillText(S.phase==='win' ? '🎉 六关全清！' : '💥 失衡：第 '+S.detail.lvl+' 关 |扭矩|='+S.detail.off+' > '+S.detail.tip, 24, 300);
+      ctx.font='16px system-ui'; ctx.fillStyle='#9fb3c8';
+      ctx.fillText('得分 '+S.score+' · 通关 '+S.cleared+' / '+N_LEVELS, 24, 336);
+    }
+  }
+  function onKey(e){
+    if(S.phase!=='play') return;
+    const n = parseInt(e.key,10);
+    if(n>=1 && n<=6) applyAction({ kind:'place', slot:n-1 });
+    render();
+  }
+  if(typeof document!=='undefined' && document.getElementById){
+    document.getElementById('start').onclick=function(){
+      this.style.display='none';
+      init();
+      document.addEventListener('keydown', onKey);
+      render();
+    };
+  }
+
+  function step(){ /* 回合制由 autoPlay/UI 显式推进，无头 no-op */ }
+  function renderText(){
+    const c = S.cur;
+    return 'Lvl '+(S.lvl+1)+'/'+N_LEVELS+' cleared='+S.cleared+' torque='+(c?c.torque:0)+
+           ' tip='+(c?c.tip:0)+' qpos='+(c?c.queuePos:0)+' ['+S.phase+']';
+  }
+
+  window.Game = {
+    meta: { slug:'lever', title:'杠杆平衡（原型）', category:'原型实验室', mechanic:'物理益智 / 杠杆扭矩平衡（质量×力臂）' },
+    init, state: () => S, step, botPlan, applyAction, autoPlay, renderText
+  };
+})();
+</script>
+</body>
+</html>

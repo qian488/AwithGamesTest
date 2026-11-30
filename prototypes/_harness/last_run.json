@@ -1,0 +1,1710 @@
+{
+  "game": "nova-defense",
+  "runs": 8,
+  "greedy": {
+    "strategy": "greedy",
+    "runs": 8,
+    "loadError": null,
+    "aggregate": {
+      "runs": 8,
+      "wins": 8,
+      "winRate": 1,
+      "crashes": 0,
+      "deaths": [],
+      "avgFrames": 9561,
+      "perWaveHp": [
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        1000,
+        997,
+        931,
+        891,
+        880,
+        771
+      ]
+    },
+    "games": [
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 830,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 622,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 622,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 600,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9483
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 978,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 902,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 902,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 880,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9849
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 978,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 978,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 978,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 978,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 978,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9948
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 962,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 877,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 487,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9231
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 1000,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 1000,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 695,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9344
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 915,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 915,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 915,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 915,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9407
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 745,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 745,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 745,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 616,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9760
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 10,
+            "crystal": 8,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 22,
+            "crystal": 10,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 36,
+            "crystal": 12,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 52,
+            "crystal": 14,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 70,
+            "crystal": 16,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 90,
+            "crystal": 18,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 112,
+            "crystal": 20,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 136,
+            "crystal": 22,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 162,
+            "crystal": 24,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 10,
+            "hp": 1000,
+            "energy": 190,
+            "crystal": 26,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 11,
+            "hp": 1000,
+            "energy": 220,
+            "crystal": 28,
+            "cores": 5,
+            "powered": 5
+          },
+          {
+            "wave": 12,
+            "hp": 1000,
+            "energy": 252,
+            "crystal": 30,
+            "cores": 5,
+            "powered": 5
+          }
+        ],
+        "frames": 9465
+      }
+    ]
+  },
+  "naive": {
+    "strategy": "naive",
+    "runs": 8,
+    "loadError": null,
+    "aggregate": {
+      "runs": 8,
+      "wins": 8,
+      "winRate": 1,
+      "crashes": 0,
+      "deaths": [],
+      "avgFrames": 12499,
+      "perWaveHp": [
+        1000,
+        1000,
+        997,
+        997,
+        997,
+        997,
+        995,
+        995,
+        992,
+        981,
+        925,
+        689
+      ]
+    },
+    "games": [
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 915,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 915,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 695,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12511
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 1000,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 1000,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 780,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12325
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 978,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 978,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 978,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 978,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 978,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 978,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 978,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 978,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 978,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 758,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12561
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 978,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 978,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 978,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 736,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12722
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 1000,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 1000,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 780,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12096
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 1000,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 830,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 610,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12451
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 1000,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 1000,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 1000,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 1000,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 1000,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 673,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12405
+      },
+      {
+        "win": true,
+        "waves": 12,
+        "trace": [
+          {
+            "wave": 1,
+            "hp": 1000,
+            "energy": 18,
+            "crystal": 8,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 2,
+            "hp": 1000,
+            "energy": 30,
+            "crystal": 10,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 3,
+            "hp": 1000,
+            "energy": 44,
+            "crystal": 12,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 4,
+            "hp": 1000,
+            "energy": 60,
+            "crystal": 14,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 5,
+            "hp": 1000,
+            "energy": 78,
+            "crystal": 16,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 6,
+            "hp": 1000,
+            "energy": 98,
+            "crystal": 18,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 7,
+            "hp": 978,
+            "energy": 120,
+            "crystal": 20,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 8,
+            "hp": 978,
+            "energy": 144,
+            "crystal": 22,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 9,
+            "hp": 978,
+            "energy": 170,
+            "crystal": 24,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 10,
+            "hp": 978,
+            "energy": 198,
+            "crystal": 26,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 11,
+            "hp": 701,
+            "energy": 228,
+            "crystal": 28,
+            "cores": 3,
+            "powered": 3
+          },
+          {
+            "wave": 12,
+            "hp": 481,
+            "energy": 260,
+            "crystal": 30,
+            "cores": 3,
+            "powered": 3
+          }
+        ],
+        "frames": 12924
+      }
+    ]
+  }
+}

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MergeGrid · 合成矩阵</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#10131c;color:#e8ecf6;font:14px/1.5 system-ui,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+  h1{font-size:18px;margin:14px 0 4px;letter-spacing:1px}
+  .sub{color:#8da0c8;font-size:12px;margin-bottom:10px}
+  canvas{background:#171c28;border:1px solid #2a3346;border-radius:12px;touch-action:none;max-width:94vw}
+  .tag{display:inline-block;padding:1px 7px;border-radius:6px;font-size:11px;background:#26314a;color:#9fb3e0;margin-left:6px}
+  .hint{color:#7e8aa6;font-size:12px;margin-top:8px;text-align:center;max-width:520px}
+  .overlay{position:fixed;inset:0;background:rgba(6,10,20,.82);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:9}
+  .overlay.show{display:flex}
+  .overlay .box{background:#1a2032;border:1px solid #2c3c5e;border-radius:12px;padding:26px 34px;text-align:center}
+  .overlay h3{margin:0 0 8px;font-size:22px}
+  .overlay button{margin-top:14px;padding:8px 22px;border:0;border-radius:8px;background:#5be0c0;color:#06101f;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>合成矩阵 <span class="tag">MergeGrid</span></h1>
+<div class="sub">滑动合并：方向键 / WASD 滑动整盘，相同数字相撞合成翻倍，目标是 2048</div>
+<canvas id="cv" width="400" height="460"></canvas>
+<div class="hint">方向键或 WASD 滑动。每步在空格随机生成 2（90%）或 4（10%）。无头验证覆盖滑动/合并/胜负逻辑，不含画面。</div>
+<div class="overlay" id="ov"><div class="box">
+  <h3 id="ovt">完成</h3>
+  <div id="ovd" style="color:#9fb3e0"></div>
+  <button id="again">再来一局</button>
+</div></div>
+
+<script>
+// ===================== 常量 =====================
+const SIZE = 4, WIN_TILE = 2048;
+const COLORS = {2:'#3a4a6b',4:'#3f6b8f',8:'#3f8f7e',16:'#6f9f3f',32:'#9f8f3f',64:'#9f6f3f',128:'#9f4f6f',256:'#b15bbf',512:'#5b8fbf',1024:'#5bbfa0',2048:'#ffd24a'};
+
+// 独立随机流：谱面/棋盘用 rnd（确定性无关，本作每局随机开局），Bot 用 botRnd（naive 每局不同）
+let _seed = 123456789;
+function rnd(){ _seed = (_seed*1103515245+12345) & 0x7fffffff; return _seed/0x7fffffff; }
+let _botSeed = 987654321, _callCount = 0;
+function botRnd(){ _botSeed = (_botSeed*1103515245+12345) & 0x7fffffff; return _botSeed/0x7fffffff; }
+
+// ===================== 棋盘逻辑 =====================
+let cv, ctx, lastTs = 0;
+let state = null;
+const $ = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
+
+function emptyGrid(){ return Array.from({length:SIZE}, ()=>Array(SIZE).fill(0)); }
+function spawn(){
+  const empties=[];
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++) if(state.grid[r][c]===0) empties.push([r,c]);
+  if(!empties.length) return false;
+  const [r,c]=empties[Math.floor(rnd()*empties.length)];
+  state.grid[r][c] = rnd()<0.9 ? 2 : 4;
+  return true;
+}
+function newState(){
+  const g=emptyGrid();
+  const s={ grid:g, score:0, maxTile:0, moves:0, phase:'play', reason:'' };
+  // 开局两个
+  state=s; spawn(); spawn();
+  s.maxTile = maxTileOf(g);
+  return s;
+}
+function maxTileOf(g){ let m=0; for(const row of g) for(const v of row) if(v>m) m=v; return m; }
+function canMove(g){
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+    if(g[r][c]===0) return true;
+    if(c+1<SIZE && g[r][c]===g[r][c+1]) return true;
+    if(r+1<SIZE && g[r][c]===g[r+1][c]) return true;
+  }
+  return false;
+}
+// 对一行向左滑动合并，返回 {row, score}
+function slideLeft(row){
+  const arr=row.filter(v=>v>0); const res=[]; let sc=0;
+  for(let i=0;i<arr.length;i++){
+    if(i+1<arr.length && arr[i]===arr[i+1]){ res.push(arr[i]*2); sc+=arr[i]*2; i++; }
+    else res.push(arr[i]);
+  }
+  while(res.length<SIZE) res.push(0);
+  return {row:res, score:sc};
+}
+function transpose(g){ const t=emptyGrid(); for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++) t[c][r]=g[r][c]; return t; }
+function reverseRows(g){ return g.map(row=>[...row].reverse()); }
+// 执行方向 dir ∈ left/right/up/down，返回 {moved, gained}
+function move(dir){
+  const before = JSON.stringify(state.grid);   // 必须在修改前抓取，否则与原地修改同一对象会判成"无变化"
+  let g=state.grid, gained=0;
+  if(dir==='left'){ for(let r=0;r<SIZE;r++){ const s=slideLeft(g[r]); g[r]=s.row; gained+=s.score; } }
+  else if(dir==='right'){ for(let r=0;r<SIZE;r++){ const s=slideLeft([...g[r]].reverse()); g[r]=s.row.reverse(); gained+=s.score; } }
+  else if(dir==='up'){ let t=transpose(g); for(let r=0;r<SIZE;r++){ const s=slideLeft(t[r]); t[r]=s.row; gained+=s.score; } g=transpose(t); }
+  else if(dir==='down'){ let t=transpose(g); t=reverseRows(t); for(let r=0;r<SIZE;r++){ const s=slideLeft(t[r]); t[r]=s.row; gained+=s.score; } t=reverseRows(t); g=transpose(t); }
+  state.grid=g;
+  const moved = before!==JSON.stringify(g);
+  if(moved){ state.score+=gained; state.moves++; }
+  return {moved, gained};
+}
+function checkEnd(){
+  if(state.maxTile>=WIN_TILE){ state.phase='win'; state.reason='reached-2048'; return; }
+  if(!canMove(state.grid)){ state.phase='lose'; state.reason='no-moves'; }
+}
+function init(){ state=newState(); if(ctx) draw(); }
+
+// ===================== Bot / 钩子 =====================
+const DIRS=['left','right','up','down'];
+// ---- 纯函数棋盘操作（供搜索用，不碰全局 state）----
+function slideArr(arr){
+  const a=arr.filter(v=>v>0); const res=[]; let sc=0;
+  for(let i=0;i<a.length;i++){ if(i+1<a.length && a[i]===a[i+1]){ res.push(a[i]*2); sc+=a[i]*2; i++; } else res.push(a[i]); }
+  while(res.length<SIZE) res.push(0);
+  return {arr:res, score:sc};
+}
+function applyMoveGrid(grid, dir){
+  let g, sc=0;
+  if(dir==='left'){ g=grid.map(row=>{ const s=slideArr(row); sc+=s.score; return s.arr; }); }
+  else if(dir==='right'){ g=grid.map(row=>{ const s=slideArr([...row].reverse()); sc+=s.score; return s.arr.reverse(); }); }
+  else if(dir==='up'){ let t=transpose(grid); t=t.map(row=>{ const s=slideArr(row); sc+=s.score; return s.arr; }); g=transpose(t); }
+  else { let t=transpose(grid); t=t.map(row=>[...row].reverse()); t=t.map(row=>{ const s=slideArr(row); sc+=s.score; return s.arr; }); t=t.map(row=>[...row].reverse()); g=transpose(t); }
+  const moved = JSON.stringify(grid)!==JSON.stringify(g);
+  return { grid:g, score:sc, moved };
+}
+function validMovesOn(grid){ const res=[]; for(const d of DIRS){ if(applyMoveGrid(grid,d).moved) res.push(d); } return res; }
+
+// 强启发式（nneonneo 风格）：空格 + 最大块在角 + 单调性 + 平滑度
+function evalGrid(g){
+  let empty=0;
+  for(const row of g) for(const v of row) if(v===0) empty++;
+  const max=maxTileOf(g);
+  const corners=[g[0][0],g[0][SIZE-1],g[SIZE-1][0],g[SIZE-1][SIZE-1]];
+  const corner = corners.includes(max)? 1:0;
+  let mono=0;
+  for(let r=0;r<SIZE;r++){ let inc=0,dec=0; for(let c=0;c<SIZE-1;c++){ if(g[r][c]>=g[r][c+1]) dec++; if(g[r][c]<=g[r][c+1]) inc++; } mono+=Math.max(inc,dec); }
+  for(let c=0;c<SIZE;c++){ let inc=0,dec=0; for(let r=0;r<SIZE-1;r++){ if(g[r][c]>=g[r+1][c]) dec++; if(g[r][c]<=g[r+1][c]) inc++; } mono+=Math.max(inc,dec); }
+  const lg=v=> v? Math.log2(v):0;
+  let smooth=0;
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){ const v=g[r][c];
+    if(c+1<SIZE){ const w=g[r][c+1]; if(v&&w) smooth-=Math.abs(lg(v)-lg(w)); }
+    if(r+1<SIZE){ const w=g[r+1][c]; if(v&&w) smooth-=Math.abs(lg(v)-lg(w)); } }
+  return empty*270 + corner*1000 + mono*47 + smooth*11;
+}
+// expectimax（带落子随机性的前瞻）：max 节点选最优方向，chance 节点求期望
+const EM_DEPTH = 2;   // 前瞻深度：depth2 在速度与强度间平衡（80 局可在数秒内跑完）
+function chanceNode(grid, depth){
+  const empties=[];
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++) if(grid[r][c]===0) empties.push([r,c]);
+  if(!empties.length) return evalGrid(grid);
+  let sum=0;
+  for(const [r,c] of empties){
+    for(const [val,prob] of [[2,0.9],[4,0.1]]){
+      const g=grid.map(row=>[...row]); g[r][c]=val;
+      const v = (depth<=1)? evalGrid(g) : expectimax(g, depth-1);
+      sum += prob*(1/empties.length)*v;
+    }
+  }
+  return sum;
+}
+function expectimax(grid, depth){
+  if(depth===0) return evalGrid(grid);
+  let best=-1e18;
+  for(const d of DIRS){
+    const r=applyMoveGrid(grid,d);
+    if(!r.moved) continue;
+    const val = chanceNode(r.grid, depth-1);
+    if(val>best) best=val;
+  }
+  return best===-1e18 ? evalGrid(grid) : best;
+}
+function botPlan(strategy){
+  if(state.phase!=='play') return null;
+  const vm=validMovesOn(state.grid);
+  if(!vm.length) return null;
+  if(strategy==='naive') return { kind:'move', dir: vm[Math.floor(botRnd()*vm.length)] };
+  // pro：expectimax 前瞻选最优方向
+  let best=null, bestScore=-1e18;
+  for(const d of vm){
+    const r=applyMoveGrid(state.grid, d);
+    const val=chanceNode(r.grid, EM_DEPTH-1);
+    if(val>bestScore){ bestScore=val; best={kind:'move', dir:d}; }
+  }
+  return best;
+}
+function applyAction(a){
+  if(!a||a.kind!=='move') return false;
+  const r=move(a.dir);
+  if(!r.moved) return false;
+  spawn();
+  state.maxTile=maxTileOf(state.grid);
+  checkEnd();
+  return true;
+}
+function autoPlay(strategy, maxFrames){
+  init();
+  _botSeed = (987654321 + (++_callCount)*40503) & 0x7fffffff;
+  let crash=null;
+  try{
+    let guard=0;
+    while(state.phase==='play' && guard<(maxFrames||10000)){
+      const act=botPlan(strategy);
+      if(!act) break;
+      applyAction(act);
+      guard++;
+    }
+  }catch(e){ crash=e.message+'\n'+(e.stack||''); }
+  return { win: state.phase==='win', crash, score: state.score, stages: state.maxTile, reason: state.reason,
+    trace:[{stage:0, plot:state.score}], detail:{ moves:state.moves, maxTile:state.maxTile, score:state.score } };
+}
+
+// ===================== 渲染 =====================
+function cellXY(r,c){ return { x:14+c*94, y:14+r*94, w:86, h:86 }; }
+function draw(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,400,460);
+  ctx.fillStyle='#0e1119'; ctx.fillRect(0,0,400,400);
+  for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+    const {x,y,w,h}=cellXY(r,c); const v=state.grid[r][c];
+    ctx.fillStyle = v? (COLORS[v]||'#888') : '#1c2230';
+    ctx.fillRect(x,y,w,h);
+    if(v){ ctx.fillStyle='#06101f'; ctx.font='bold 26px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(v, x+w/2, y+h/2); }
+  }
+  ctx.fillStyle='#e8ecf6'; ctx.font='16px system-ui'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillText('得分 '+state.score, 14, 432);
+  ctx.fillText('最大 '+state.maxTile, 200, 432);
+}
+function frame(ts){
+  if(!ctx) return;
+  const now=ts/1000;
+  if(lastTs){ const dt=Math.min(0.05, now-lastTs); /* 合成矩阵是事件驱动，无持续逻辑 */ }
+  lastTs=now; draw();
+  if(typeof requestAnimationFrame!=='undefined') requestAnimationFrame(frame);
+}
+function browserMove(dir){
+  if(state.phase!=='play') return;
+  const r=move(dir);
+  if(r.moved){ spawn(); state.maxTile=maxTileOf(state.grid); checkEnd(); if(state.phase!=='play') showOver(); }
+  draw();
+}
+function showOver(){
+  const ov=$('ov'); if(ov) ov.classList.add('show');
+  const t=$('ovt'); if(t) t.textContent = state.phase==='win'?'合成 2048！':'没路可走了';
+  const d=$('ovd'); if(d) d.textContent = `得分 ${state.score} · 最大块 ${state.maxTile} · 步数 ${state.moves}`;
+}
+function bindUi(){
+  cv=$('cv'); if(cv){ ctx=cv.getContext('2d');
+    window.addEventListener('keydown', e=>{ const m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down',A:'left',D:'right',W:'up',S:'down'}; const dir=m[e.key]; if(dir){ e.preventDefault(); browserMove(dir); } });
+  }
+  const again=$('again'); if(again) again.onclick=()=>{ const ov=$('ov'); if(ov) ov.classList.remove('show'); lastTs=0; init(); };
+}
+function boot(){ bindUi(); init(); if(ctx) requestAnimationFrame(frame); }
+if(typeof window!=='undefined'){
+  window.addEventListener('load', boot);
+  window.Game = {
+    meta:{ slug:'mergegrid', title:'合成矩阵 MergeGrid', category:'回合制/合成消除', mechanic:'滑动合并：相同数字相撞翻倍，目标 2048' },
+    init, state:()=>state, step:()=>{}, applyAction, botPlan, autoPlay,
+    renderText:()=>JSON.stringify({ score:state.score, maxTile:state.maxTile, moves:state.moves, phase:state.phase }),
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<title>迷雾古堡 · 互动小说原型</title>
+<style>
+  body{margin:0;background:#15101e;color:#ece3f5;font-family:system-ui,"PingFang SC",sans-serif;
+       display:flex;flex-direction:column;align-items:center}
+  #box{width:760px;max-width:94vw;background:#221833;border-radius:12px;margin-top:14px;padding:22px 24px;
+       box-shadow:0 6px 24px rgba(0,0,0,.4);min-height:300px}
+  #scene{font-size:17px;line-height:1.7;white-space:pre-wrap}
+  #choices{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+  .c{padding:11px 14px;background:#33264d;border-radius:8px;cursor:pointer;font-size:15px}
+  .c:hover{background:#43315f}
+  #hint{margin-top:10px;color:#a99bc4;font-size:13px}
+  b{color:#ffcf6b}
+  .end{font-size:20px;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="scene"></div>
+  <div id="choices"></div>
+  <div id="hint">按 <b>1 / 2 / 3</b> 或直接点选项，走向你的结局</div>
+</div>
+<script>
+(function(){
+  "use strict";
+  // ---------- 分支故事图（固定叙事；good=好结局 win，bad=坏结局 lose）----------
+  // 设计：从起点存在多条通往好结局的支线；pro 预计算 canReachGood 永远走"能到好结局"的支线，
+  // naive 随机选 → 经常撞坏结局。梯度证明"阅读分支 / 规划路线"有意义。
+  const STORY = {
+    S:  { t:"暴雨夜，你逃到一座迷雾古堡门前。门内烛火摇曳。", c:[ {t:"叩响大门", to:"N1"}, {t:"翻墙潜入花园", to:"N2"} ] },
+    N1: { t:"门开了，老管家打量你：「迷途的旅人？」", c:[ {t:"老实求助庇护", to:"N3"}, {t:"谎称是伯爵旧识，想偷溜", to:"N4"} ] },
+    N2: { t:"你翻进花园，玫瑰丛后似有脚步声。", c:[ {t:"顺手摘一朵玫瑰", to:"N5"}, {t:"屏息潜行贴墙根", to:"N6"} ] },
+    N3: { t:"管家将你引至大厅，伯爵正斟酒。", c:[ {t:"坦诚遭遇追兵，求庇护", to:"N7"}, {t:"借口更衣，溜去探查密室", to:"N8"}, {t:"趁乱偷拿银器", to:"N14"} ] },
+    N4: { t:"你刚溜进长廊，被巡夜家臣撞见。", c:[ {t:"塞给他一枚金币贿赂", to:"N9"}, {t:"转身夺路而逃", to:"N10"} ] },
+    N5: { t:"警报骤响，卫兵从四面围来——你被擒。", end:"bad" },
+    N6: { t:"你潜到塔楼与地窖的岔口。", c:[ {t:"登塔楼", to:"N11"}, {t:"下地窖", to:"N8"}, {t:"从窗台翻出城堡", to:"N15"} ] },
+    N7: { t:"伯爵款待你过夜，晨光中你安全离去。— 受庇护之夜（好结局）", end:"good" },
+    N8: { t:"密室里一座古钟与一箱文书，钟摆下压着机关。", c:[ {t:"撬开宝箱取金", to:"N12"}, {t:"只抄录情报，不碰机关", to:"N13"} ] },
+    N9: { t:"家臣收下金币，替你打掩护，你带着情报溜出城堡。— 金蝉脱壳（好结局）", end:"good" },
+    N10:{ t:"你慌不择路，从城墙跌下，坠入深谷。", end:"bad" },
+    N11:{ t:"塔楼顶端，被困的公主向你道谢，你们一同逃出。—  rescue（好结局）", end:"good" },
+    N12:{ t:"宝箱触发齿轮，整座密室塌陷，你被埋。", end:"bad" },
+    N13:{ t:"你带着密室情报从密道离开，把真相公之于众。— 揭密者（好结局）", end:"good" },
+    N14:{ t:"你刚抓起银器，警铃大作，卫兵将你按倒。", end:"bad" },
+    N15:{ t:"窗台石沿崩裂，你随碎砖跌入护城河，不知所踪。", end:"bad" },
+  };
+
+  // 预计算：从节点 n 出发（之后均最优）能否到达好结局
+  const _goodCache = {};
+  function canReachGood(n){
+    if(_goodCache[n] !== undefined) return _goodCache[n];
+    const node = STORY[n];
+    if(node.end) { _goodCache[n] = (node.end === 'good'); return _goodCache[n]; }
+    let ok = false;
+    for(const ch of node.c){ if(canReachGood(ch.to)){ ok = true; break; } }
+    _goodCache[n] = ok; return ok;
+  }
+  // pro 的最优下一步：选一条"能到好结局"的支线
+  function bestChoice(n){
+    const node = STORY[n];
+    for(let i=0;i<node.c.length;i++){ if(canReachGood(node.c[i].to)) return i; }
+    return 0; // 兜底（理论上不会到，因为起点保证可达好结局）
+  }
+
+  // bot 独立随机流（仅 naive 用；pro 不依赖随机）
+  let _botSeed = 987654321, _autoRuns = 0;
+  function botRnd(){ _botSeed = (_botSeed*1103515245 + 12345) & 0x7fffffff; return _botSeed/0x7fffffff; }
+
+  let S = null;
+  function init(){
+    S = { node:'S', phase:'play', score:0, reason:'', trace:[], detail:null, depth:0 };
+    return S;
+  }
+
+  function applyAction(a){
+    if(!a || a.kind!=='choose' || S.phase!=='play') return;
+    const node = STORY[S.node];
+    if(!node.c || a.choice<0 || a.choice>=node.c.length) return;
+    S.node = node.c[a.choice].to;
+    S.depth++;
+    const cur = STORY[S.node];
+    // 记录：当前节点是否仍在"能到好结局"的路径上（pro 恒 1，naive 会跌到 0）
+    S.trace.push({ stage: S.depth, plot: canReachGood(S.node) ? 1 : 0 });
+    if(cur.end === 'good'){ S.phase='win'; S.reason='goodEnding'; S.score = 100 + (8 - S.depth)*5; S.detail={ node:S.node, depth:S.depth }; }
+    else if(cur.end === 'bad'){ S.phase='lose'; S.reason='badEnding'; S.score = 0; S.detail={ node:S.node, depth:S.depth }; }
+  }
+
+  function botPlan(strategy){
+    if(S.phase!=='play') return null;
+    const node = STORY[S.node];
+    if(!node.c) return null;
+    if(strategy==='naive') return { kind:'choose', choice: Math.floor(botRnd()*node.c.length) };
+    return { kind:'choose', choice: bestChoice(S.node) };   // pro：永远走能到好结局的支线
+  }
+
+  function autoPlay(strategy, maxFrames){
+    init();
+    _botSeed = (0x9e3779b1 ^ ((++_autoRuns)*2654435761)) >>> 0;   // 每局独立随机流（naive 用）
+    let crash = null, guard = 0;
+    try{
+      while(S.phase==='play' && guard < 50){
+        const act = botPlan(strategy);
+        if(!act) break;
+        applyAction(act);
+        guard++;
+      }
+    }catch(e){ crash = (e&&e.message?e.message:'err') + '\n' + (e&&e.stack?e.stack:''); }
+    const win = S.phase==='win';
+    return { win, crash, score: S.score||0, stages: S.depth, reason: S.reason,
+             trace: S.trace, detail: S.detail };
+  }
+
+  // ---- 浏览器可玩 UI（无头环境为 no-op）----
+  function render(){
+    const box = (typeof document!=='undefined') && document.getElementById('box');
+    if(!box) return;
+    const scene = document.getElementById('scene');
+    const choices = document.getElementById('choices');
+    const node = STORY[S.node];
+    if(node.end){
+      scene.innerHTML = '<span class="end" style="color:'+(node.end==='good'?'#7fe3a0':'#ff8a8a')+'">'+node.t+'</span>';
+      choices.innerHTML = '';
+      return;
+    }
+    scene.textContent = node.t;
+    choices.innerHTML = '';
+    node.c.forEach((ch,i)=>{
+      const d = document.createElement('div');
+      d.className='c';
+      d.textContent = (i+1)+'. '+ch.t;
+      d.onclick = () => { applyAction({kind:'choose', choice:i}); render(); };
+      choices.appendChild(d);
+    });
+  }
+  function onKey(e){
+    if(S.phase!=='play') return;
+    const n = parseInt(e.key,10);
+    const node = STORY[S.node];
+    if(node.c && n>=1 && n<=node.c.length){ applyAction({kind:'choose', choice:n-1}); render(); }
+  }
+  if(typeof document!=='undefined' && document.getElementById('box')){
+    init();
+    document.addEventListener('keydown', onKey);
+    render();
+  }
+
+  function step(){ /* 回合制由 autoPlay/UI 显式推进，无头 no-op */ }
+  function renderText(){
+    const node = STORY[S.node];
+    return 'node='+S.node+' phase='+S.phase+' depth='+S.depth+
+           ' onGoodPath='+(canReachGood(S.node)?1:0)+' ['+(node.end||'play')+']';
+  }
+
+  window.Game = {
+    meta: { slug:'textadv', title:'迷雾古堡（原型）', category:'文字', mechanic:'文字叙事 / 分支互动小说（选择导向结局）' },
+    init, state: () => S, step, botPlan, applyAction, autoPlay, renderText
+  };
+})();
+</script>
+</body>
+</html>
