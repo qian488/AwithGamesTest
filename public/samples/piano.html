@@ -4,83 +4,129 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>别踩白块儿</title>
-<style>*{box-sizing:border-box;margin:0;padding:0;}html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;overflow:hidden;}
-#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;}
-#score{font-size:18px;font-weight:700;}#score b{color:#ffd24a;}
-#stage{position:relative;width:min(90vw,340px);height:62vh;background:#111;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:repeat(4,1fr);touch-action:none;}
-.col{position:relative;border-right:1px solid #2a2a32;}
-.col:last-child{border-right:0;}
-.tile{position:absolute;left:0;right:0;background:#2b2bff;box-shadow:inset 0 0 0 2px #5566ff;}
-.tile.miss{background:#5a3a3a;}
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;background:#1e1e24;color:#eee;font-family:system-ui;overflow:hidden;user-select:none;}
+#wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+#score{font-size:18px;font-weight:700;}
+#score b{color:#ffd24a;}
+#stage{position:relative;width:min(90vw,360px);height:64vh;background:#444;border-radius:10px;overflow:hidden;}
+#board{position:absolute;top:0;left:0;right:0;bottom:0;overflow:hidden;}
+.cell{position:absolute;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;cursor:pointer;}
+.cell.b{background:#111;color:#fff;}
+.cell.w{background:#fafafa;color:#bbb;}
+.cell.hit{background:#3ad17a!important;color:#fff!important;}
+.cell.miss{background:#e74c3c!important;color:#fff!important;}
 button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px;font-size:15px;cursor:pointer;font-weight:700;}
-#msg{font-size:15px;min-height:20px;text-align:center;max-width:88vw;}
+#msg{font-size:14px;min-height:20px;text-align:center;max-width:88vw;}
 </style>
 <style id="awith-theme">html,body{background:radial-gradient(120% 80% at 50% -10%, #6d6483, #15151b 60%) !important;}</style>
 </head>
-<body><div id="wrap">
+<body>
+<div id="wrap">
 <div style="font-size:20px;font-weight:700">别踩白块儿</div>
 <div id="score">得分 <b id="sc">0</b></div>
-<div id="stage"></div>
+<div id="stage"><div id="board"></div></div>
 <button id="start">开始</button>
-<div id="msg">黑块落到最底部时，点对应那一列</div>
+<div id="msg">点击黑色块，不要点白色块！</div>
 </div>
 <script>
 (function(){
-const stage=document.getElementById('stage'),scEl=document.getElementById('sc'),msg=document.getElementById('msg'),startBtn=document.getElementById('start');
-const COLS=4,H=stage.clientHeight;
-let tiles=[],raf,running,score,speed,acc,last,spawnAt;
-function colEl(i){return stage.children[i];}
-function build(){
-  stage.innerHTML='';
-  for(let i=0;i<COLS;i++){const c=document.createElement('div');c.className='col';c.dataset.col=i;stage.appendChild(c);}
+const board=document.getElementById('board');
+const scEl=document.getElementById('sc');
+const msg=document.getElementById('msg');
+const startBtn=document.getElementById('start');
+
+let score=0,running=false,gameOver=false,raf=0,last=0,timer=0,interval=700;
+let rows=[],speed=0.15,rh=0,stageW=0;
+
+function calc(){
+  stageW=board.clientWidth;
+  rh=board.clientHeight/5;
 }
-function spawn(){
-  const col=Math.floor(Math.random()*COLS);
-  const t=document.createElement('div');t.className='tile';
-  const h=stage.clientHeight*0.22;
-  t.style.height=h+'px';t.style.top='-'+h+'px';
-  colEl(col).appendChild(t);
-  tiles.push({el:t,col,h,y:-h,hit:false});
-}
-function tap(col){
-  if(!running)return;
-  const inCol=tiles.filter(t=>t.col===col&&!t.hit&&t.y+t.h>stage.clientHeight-50&&t.y<stage.clientHeight+10);
-  if(inCol.length){
-    const t=inCol.sort((a,b)=>b.y-a.y)[0];
-    t.hit=true;t.el.style.background='#3ad17a';score++;scEl.textContent=score;
-    setTimeout(()=>{t.el.remove();},80);
-  } else { end('点歪了！'); }
-}
-function end(reason){
-  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
-  running=false;cancelAnimationFrame(raf);
-  tiles.forEach(t=>t.el.classList.add('miss'));
-  msg.textContent=reason+' 得分 '+score+'　点开始再来';
-  startBtn.textContent='再玩一次';
-}
-function loop(ts){
-  const dt=(ts-last)||0;last=ts;
-  if(running){
-    acc+=dt;
-    if(acc>spawnAt){spawn();acc=0;speed*=1.012;spawnAt=Math.max(360,speed);}
-    tiles.forEach(t=>{
-      t.y+=dt*0.5*(620/Math.max(spawnAt,380));
-      t.el.style.top=t.y+'px';
-      if(!t.hit&&t.y+t.h>stage.clientHeight+2){end('漏掉黑块！');}
+
+function spawnRow(yPos){
+  calc();
+  const blackCol=Math.floor(Math.random()*4);
+  const cells=[];
+  const el=document.createElement('div');
+  el.style.cssText='position:absolute;left:0;right:0;height:'+rh+'px;top:'+yPos+'px;display:flex;';
+  for(let c=0;c<4;c++){
+    const cell=document.createElement('div');
+    cell.style.cssText='flex:1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;cursor:pointer;';
+    if(c===blackCol){
+      cell.style.cssText+='background:#111;color:#fff;';
+    }else{
+      cell.style.cssText+='background:#fafafa;color:#bbb;';
+    }
+    const bc=blackCol;
+    const ci=c;
+    cell.addEventListener('pointerdown',function(e){
+      e.preventDefault();
+      if(!running||gameOver||row.done)return;
+      row.done=true;
+      if(ci===bc){
+        score++;scEl.textContent=score;
+        cell.style.cssText='flex:1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;background:#3ad17a;color:#fff;';
+        interval=Math.max(250,700-score*8);
+      }else{
+        cell.style.cssText='flex:1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;background:#e74c3c;color:#fff;';
+        end('点到白块了！');
+      }
     });
-    tiles=tiles.filter(t=>t.y<stage.clientHeight+5||t.hit===false&&t.el.parentNode);
+    el.appendChild(cell);
+    cells.push(cell);
+  }
+  board.appendChild(el);
+  const row={el:el,y:yPos,done:false,black:blackCol,cells:cells};
+  return row;
+}
+
+function end(reason){
+  gameOver=true;running=false;cancelAnimationFrame(raf);
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}
+  msg.textContent=reason+' 得分 '+score;
+  startBtn.textContent='再玩一次';startBtn.style.display='';
+}
+
+function loop(ts){
+  if(!running)return;
+  if(!last)last=ts;
+  const dt=ts-last;last=ts;
+  timer+=dt;
+  if(timer>interval){
+    const topRow=rows.length?rows[rows.length-1].y:-rh;
+    rows.push(spawnRow(topRow-rh));
+    timer=0;
+  }
+  for(let i=rows.length-1;i>=0;i--){
+    const r=rows[i];
+    r.y+=speed*dt;
+    r.el.style.top=r.y+'px';
+    if(r.y>board.clientHeight&&!r.done){
+      r.done=true;end('漏掉黑块了！');break;
+    }
+    if(r.y>board.clientHeight+rh){
+      r.el.remove();rows.splice(i,1);
+    }
   }
   raf=requestAnimationFrame(loop);
 }
+
 function start(){
-  build();tiles=[];score=0;scEl.textContent=0;speed=900;spawnAt=900;acc=0;last=performance.now();
-  running=true;msg.textContent='黑块落到底部时点对应列';startBtn.textContent='游戏中…';
-  spawn();
+  rows.forEach(r=>r.el.remove());rows=[];
+  score=0;timer=0;interval=700;last=0;gameOver=false;speed=0.15;
+  scEl.textContent='0';running=true;
+  msg.textContent='点击黑色块，不要点白色块！';
+  startBtn.textContent='游戏中…';startBtn.style.display='none';
+  calc();
+  for(let i=0;i<6;i++){
+    rows.push(spawnRow(board.clientHeight-i*rh));
+  }
+  raf=requestAnimationFrame(loop);
 }
-stage.addEventListener('pointerdown',e=>{
-  const col=Math.floor((e.clientX-stage.getBoundingClientRect().left)/(stage.clientWidth/COLS));
-  tap(Math.max(0,Math.min(COLS-1,col)));
-});
+
 startBtn.addEventListener('click',start);
 })();
-</script></body></html>
+</script>
+</body></html>

@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
-  <defs><radialGradient id="g" cx="50%" cy="35%" r="75%"><stop offset="0%" stop-color="#5a3fb0"/><stop offset="100%" stop-color="#1a1140"/></radialGradient></defs>
-  <circle cx="40" cy="40" r="40" fill="url(#g)"/>
-  <path d="M40 49 L42 58 L51 60 L42 62 L40 71 L38 62 L29 60 L38 58 Z" fill="#c9a3ff" opacity="0.7"/>
-  <text x="40" y="42" font-size="40" text-anchor="middle" dominant-baseline="central">⚗️</text>
-</svg>

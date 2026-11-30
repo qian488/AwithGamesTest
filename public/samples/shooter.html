@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>飞机大战</title>
-<style>*{margin:0;padding:0;}html,body{height:100%;background:#0b1020;overflow:hidden;}canvas{display:block;width:100%;height:100%;touch-action:none;}</style>
+<style>*{margin:0;padding:0;}html,body{height:100%;background:#0b1020;overflow:hidden;}canvas{display:block;width:100%;height:100%;touch-action:none;}#overlay{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);z-index:10}#overlay button{padding:15px 40px;font-size:20px;background:#ff7a7a;color:#fff;border:none;border-radius:8px;cursor:pointer}#score{position:fixed;top:10px;right:16px;color:#fff;font-size:14px;z-index:5}#instructions{position:fixed;bottom:10px;width:100%;text-align:center;color:rgba(255,255,255,0.6);font-size:13px;z-index:5}</style>
 </head>
-<body><canvas id="c"></canvas><script>
+<body><canvas id="c"></canvas>
+<div id="overlay"><div style="color:#fff;font-size:28px;margin-bottom:20px;">飞机大战</div><button id="start">开始</button></div>
+<div id="score">得分：0</div>
+<div id="instructions">方向键/WASD控制移动 空格射击</div>
+<script>
 function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
   var W=ctx.canvas.width,H=ctx.canvas.height,t=ts*0.001,i,x,y,a;
   var g=ctx.createLinearGradient(0,0,0,H);
@@ -80,7 +84,7 @@ function loop(t){
   enemies=enemies.filter(e=>{if(e.y>H+20){life--;if(life<=0)over=true;
   try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}return false;}return true;});
   ctx.fillStyle='#9ef0a0';ctx.beginPath();ctx.moveTo(player.x,player.y-18);ctx.lineTo(player.x-16,player.y+14);ctx.lineTo(player.x+16,player.y+14);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.fillText('分数 '+score,W-90,22);ctx.fillText('生命 '+life,12,22);
+  ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.fillText('分数 '+score,W-90,22);ctx.fillText('生命 '+life,12,22);document.getElementById('score').textContent='得分：'+score;
   raf=requestAnimationFrame(loop);
 }
 function drawOver(){ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='22px system-ui';ctx.fillText('游戏结束',W/2,H/2-10);ctx.font='14px system-ui';ctx.fillText('分数 '+score+'  点击重开',W/2,H/2+20);ctx.textAlign='left';}
@@ -88,6 +92,7 @@ function start(){resize();reset();cancelAnimationFrame(raf);raf=requestAnimation
 cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();let x=e.clientX-r.left;x=Math.max(16,Math.min(W-16,x));if(player)player.x=x;});
 cv.addEventListener('pointerdown',()=>{if(over)start();});
 window.addEventListener('resize',()=>{const px=player?player.x:W/2;resize();if(player)player.x=Math.min(W-16,px);});
-start();
+document.getElementById("start").onclick=function(){document.getElementById("overlay").style.display="none";start();};
+window.addEventListener("keydown",function(e){if((e.code==="Space"||e.code==="Enter")&&document.getElementById("overlay").style.display!=="none"){e.preventDefault();document.getElementById("overlay").style.display="none";start();}});
 })();
 </script></body></html>

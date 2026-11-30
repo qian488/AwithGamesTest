@@ -16,10 +16,11 @@ button{background:#5b8cff;color:#fff;border:0;border-radius:6px;padding:9px 18px
 </head>
 <body><div id="wrap">
 <div id="title">国际象棋</div>
-<div id="hud">状态 <span id="status">就绪</span></div>
+<div id="hud">状态 <span id="status">就绪</span>　<span id="score" style="color:#ffd24a;">得分：0</span></div>
 <canvas id="cv" width="400" height="400"></canvas>
 <button id="start">开始游戏</button>
 <div id="msg">执白先行，点选棋子再点目标格。你 vs 电脑</div>
+<div style="text-align:center;color:#888;font-size:12px;margin-top:8px;">点击选择和移动棋子</div>
 </div>
 <script>
 function AWITH_PAINT(ctx,ts,top,bottom,accent,kind){
@@ -79,7 +80,8 @@ const statusEl=document.getElementById('status'),msg=document.getElementById('ms
 const SZ=50,VAL={p:1,n:3,b:3,r:5,q:9,k:100};
 const WG={k:'♔',q:'♕',r:'♖',b:'♗',n:'♘',p:'♙'};
 const BG={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
-let state=null,sel=null,legal=[],over=false,raf=0,aiTimer=null;
+let state=null,sel=null,legal=[],over=false,raf=0,aiTimer=null,score=0;
+const scoreEl=document.getElementById('score');
 
 function cloneB(b){return b.map(r=>r.map(p=>p?{t:p.t,c:p.c}:null));}
 function cloneS(s){return {b:cloneB(s.b),turn:s.turn,cr:{wk:s.cr.wk,wq:s.cr.wq,bk:s.cr.bk,bq:s.cr.bq},ep:s.ep?{r:s.ep.r,c:s.ep.c}:null};}
@@ -235,7 +237,10 @@ function clickSquare(r,c){
   if(sel){
     const m=legal.find(x=>x.tr===r&&x.tc===c);
     if(m){
-      state=applyMove(state,m);sel=null;legal=[];
+      const cap=state.b[m.tr][m.tc];
+      state=applyMove(state,m);
+      if(cap){ score+=VAL[cap.t]; scoreEl.textContent='得分：'+score; }
+      sel=null;legal=[];
       if(checkEnd())return;
       statusEl.textContent='电脑思考中…';
       render();
@@ -251,7 +256,7 @@ function clickSquare(r,c){
 }
 
 function finish(){
-  try{window.parent.postMessage({type:'awith-score',score:moves},'*');}catch(e){}over=true;cancelAnimationFrame(raf);clearTimeout(aiTimer);render();}
+  try{window.parent.postMessage({type:'awith-score',score:score},'*');}catch(e){}over=true;cancelAnimationFrame(raf);clearTimeout(aiTimer);render();}
 
 cv.addEventListener('pointerdown',e=>{
   const rect=cv.getBoundingClientRect();
@@ -285,7 +290,7 @@ function loop(){if(over)return;render();raf=requestAnimationFrame(loop);}
 
 startBtn.addEventListener('click',()=>{
   cancelAnimationFrame(raf);clearTimeout(aiTimer);
-  state=initState();sel=null;legal=[];over=false;
+  state=initState();sel=null;legal=[];over=false;score=0;scoreEl.textContent='得分：0';
   statusEl.textContent='你的回合';msg.textContent='执白先行，点选棋子再点目标格';
   startBtn.textContent='重新开始';
   loop();

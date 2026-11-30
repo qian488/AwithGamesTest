@@ -1,25 +1,5 @@
 [
   {
-    "id": "seed-1",
-    "slug": "bouncy-dot",
-    "title": "弹跳小球",
-    "cover_url": "/samples/bouncy.svg",
-    "game_url": "/samples/bouncy.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T10:00:00.000Z"
-  },
-  {
-    "id": "seed-2",
-    "slug": "clicker",
-    "title": "点击得分",
-    "cover_url": "/samples/clicker.svg",
-    "game_url": "/samples/clicker.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T10:05:00.000Z"
-  },
-  {
     "id": "seed-3",
     "slug": "snake",
     "title": "贪吃蛇",
@@ -118,16 +98,6 @@
     "category": "益智",
     "status": "published",
     "created_at": "2026-08-16T12:05:00.000Z"
-  },
-  {
-    "id": "seed-13",
-    "slug": "gomoku",
-    "title": "五子棋 AI",
-    "cover_url": "/samples/gomoku.svg",
-    "game_url": "/samples/gomoku.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T12:50:00.000Z"
   },
   {
     "id": "seed-14",
@@ -230,16 +200,6 @@
     "created_at": "2026-08-16T14:05:00.000Z"
   },
   {
-    "id": "seed-24",
-    "slug": "pool",
-    "title": "桌球",
-    "cover_url": "/samples/pool.svg",
-    "game_url": "/samples/pool.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:06:00.000Z"
-  },
-  {
     "id": "seed-25",
     "slug": "goldminer",
     "title": "黄金矿工",
@@ -290,16 +250,6 @@
     "created_at": "2026-08-16T14:11:00.000Z"
   },
   {
-    "id": "seed-30",
-    "slug": "pong",
-    "title": "乒乓球",
-    "cover_url": "/samples/pong.svg",
-    "game_url": "/samples/pong.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:12:00.000Z"
-  },
-  {
     "id": "seed-31",
     "slug": "pinball",
     "title": "弹球",
@@ -308,16 +258,6 @@
     "category": "街机",
     "status": "published",
     "created_at": "2026-08-16T14:13:00.000Z"
-  },
-  {
-    "id": "seed-32",
-    "slug": "xiangqi",
-    "title": "中国象棋",
-    "cover_url": "/samples/xiangqi.svg",
-    "game_url": "/samples/xiangqi.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T14:14:00.000Z"
   },
   {
     "id": "seed-33",
@@ -338,26 +278,6 @@
     "category": "桌游",
     "status": "published",
     "created_at": "2026-08-16T14:16:00.000Z"
-  },
-  {
-    "id": "seed-35",
-    "slug": "wordle",
-    "title": "猜单词",
-    "cover_url": "/samples/wordle.svg",
-    "game_url": "/samples/wordle.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T14:17:00.000Z"
-  },
-  {
-    "id": "seed-36",
-    "slug": "guess",
-    "title": "猜数字",
-    "cover_url": "/samples/guess.svg",
-    "game_url": "/samples/guess.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T14:18:00.000Z"
   },
   {
     "id": "seed-37",
@@ -410,16 +330,6 @@
     "created_at": "2026-08-16T14:23:00.000Z"
   },
   {
-    "id": "seed-42",
-    "slug": "invaders",
-    "title": "太空侵略者",
-    "cover_url": "/samples/invaders.svg",
-    "game_url": "/samples/invaders.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T14:24:00.000Z"
-  },
-  {
     "id": "seed-43",
     "slug": "tank",
     "title": "坦克大战",
@@ -450,26 +360,6 @@
     "created_at": "2026-08-16T14:27:00.000Z"
   },
   {
-    "id": "seed-46",
-    "slug": "battleship",
-    "title": "海战棋",
-    "cover_url": "/samples/battleship.svg",
-    "game_url": "/samples/battleship.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T14:28:00.000Z"
-  },
-  {
-    "id": "seed-47",
-    "slug": "hangman",
-    "title": "猜词游戏",
-    "cover_url": "/samples/hangman.svg",
-    "game_url": "/samples/hangman.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T14:29:00.000Z"
-  },
-  {
     "id": "seed-48",
     "slug": "simon",
     "title": "西蒙节奏",
@@ -478,26 +368,6 @@
     "category": "休闲",
     "status": "published",
     "created_at": "2026-08-16T14:30:00.000Z"
-  },
-  {
-    "id": "seed-49",
-    "slug": "typing",
-    "title": "打字达人",
-    "cover_url": "/samples/typing.svg",
-    "game_url": "/samples/typing.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T14:31:00.000Z"
-  },
-  {
-    "id": "seed-50",
-    "slug": "race",
-    "title": "极速赛车",
-    "cover_url": "/samples/race.svg",
-    "game_url": "/samples/race.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:32:00.000Z"
   },
   {
     "id": "seed-51",
@@ -560,16 +430,6 @@
     "created_at": "2026-08-16T14:38:00.000Z"
   },
   {
-    "id": "seed-57",
-    "slug": "connect4",
-    "title": "四子棋",
-    "cover_url": "/samples/connect4.svg",
-    "game_url": "/samples/connect4.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T14:39:00.000Z"
-  },
-  {
     "id": "seed-58",
     "slug": "yahtzee",
     "title": "快艇骰子",
@@ -590,86 +450,6 @@
     "created_at": "2026-08-16T14:41:00.000Z"
   },
   {
-    "id": "seed-60",
-    "slug": "slot",
-    "title": "老虎机",
-    "cover_url": "/samples/slot.svg",
-    "game_url": "/samples/slot.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T14:42:00.000Z"
-  },
-  {
-    "id": "seed-61",
-    "slug": "bowling",
-    "title": "保龄球",
-    "cover_url": "/samples/bowling.svg",
-    "game_url": "/samples/bowling.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:43:00.000Z"
-  },
-  {
-    "id": "seed-62",
-    "slug": "archery",
-    "title": "射箭",
-    "cover_url": "/samples/archery.svg",
-    "game_url": "/samples/archery.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:44:00.000Z"
-  },
-  {
-    "id": "seed-63",
-    "slug": "basketball",
-    "title": "投篮大赛",
-    "cover_url": "/samples/basketball.svg",
-    "game_url": "/samples/basketball.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:45:00.000Z"
-  },
-  {
-    "id": "seed-64",
-    "slug": "darts",
-    "title": "飞镖",
-    "cover_url": "/samples/darts.svg",
-    "game_url": "/samples/darts.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:46:00.000Z"
-  },
-  {
-    "id": "seed-65",
-    "slug": "towerdefense",
-    "title": "塔防",
-    "cover_url": "/samples/towerdefense.svg",
-    "game_url": "/samples/towerdefense.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-16T14:47:00.000Z"
-  },
-  {
-    "id": "seed-66",
-    "slug": "airhockey",
-    "title": "空气曲棍球",
-    "cover_url": "/samples/airhockey.svg",
-    "game_url": "/samples/airhockey.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:48:00.000Z"
-  },
-  {
-    "id": "seed-67",
-    "slug": "golf",
-    "title": "迷你高尔夫",
-    "cover_url": "/samples/golf.svg",
-    "game_url": "/samples/golf.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T14:49:00.000Z"
-  },
-  {
     "id": "seed-68",
     "slug": "pegsolitaire",
     "title": "孔明棋",
@@ -678,36 +458,6 @@
     "category": "棋牌",
     "status": "published",
     "created_at": "2026-08-16T14:50:00.000Z"
-  },
-  {
-    "id": "seed-69",
-    "slug": "bingo",
-    "title": "宾果",
-    "cover_url": "/samples/bingo.svg",
-    "game_url": "/samples/bingo.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T14:51:00.000Z"
-  },
-  {
-    "id": "seed-70",
-    "slug": "roulette",
-    "title": "轮盘赌",
-    "cover_url": "/samples/roulette.svg",
-    "game_url": "/samples/roulette.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T14:52:00.000Z"
-  },
-  {
-    "id": "seed-71",
-    "slug": "reaction",
-    "title": "反应力测试",
-    "cover_url": "/samples/reaction.svg",
-    "game_url": "/samples/reaction.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T14:53:00.000Z"
   },
   {
     "id": "seed-72",
@@ -760,44 +510,14 @@
     "created_at": "2026-08-16T15:33:00.000Z"
   },
   {
-    "id": "seed-77",
-    "slug": "defender",
-    "title": "星际防御",
-    "cover_url": "/samples/defender.svg",
-    "game_url": "/samples/defender.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T15:34:00.000Z"
-  },
-  {
-    "id": "seed-78",
-    "slug": "galaga",
-    "title": "大蜜蜂",
-    "cover_url": "/samples/galaga.svg",
-    "game_url": "/samples/galaga.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T15:35:00.000Z"
-  },
-  {
     "id": "seed-79",
     "slug": "arkanoid",
-    "title": "打砖块",
+    "title": "弹球消砖",
     "cover_url": "/samples/arkanoid.svg",
     "game_url": "/samples/arkanoid.html",
     "category": "街机",
     "status": "published",
     "created_at": "2026-08-16T15:36:00.000Z"
-  },
-  {
-    "id": "seed-80",
-    "slug": "qbert",
-    "title": "立体跳格",
-    "cover_url": "/samples/qbert.svg",
-    "game_url": "/samples/qbert.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T15:37:00.000Z"
   },
   {
     "id": "seed-81",
@@ -818,106 +538,6 @@
     "category": "街机",
     "status": "published",
     "created_at": "2026-08-16T15:39:00.000Z"
-  },
-  {
-    "id": "seed-83",
-    "slug": "soccer",
-    "title": "足球射门",
-    "cover_url": "/samples/soccer.svg",
-    "game_url": "/samples/soccer.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:40:00.000Z"
-  },
-  {
-    "id": "seed-84",
-    "slug": "tennis",
-    "title": "网球",
-    "cover_url": "/samples/tennis.svg",
-    "game_url": "/samples/tennis.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:41:00.000Z"
-  },
-  {
-    "id": "seed-85",
-    "slug": "baseball",
-    "title": "棒球",
-    "cover_url": "/samples/baseball.svg",
-    "game_url": "/samples/baseball.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:42:00.000Z"
-  },
-  {
-    "id": "seed-86",
-    "slug": "volleyball",
-    "title": "排球",
-    "cover_url": "/samples/volleyball.svg",
-    "game_url": "/samples/volleyball.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:43:00.000Z"
-  },
-  {
-    "id": "seed-87",
-    "slug": "skiing",
-    "title": "滑雪",
-    "cover_url": "/samples/skiing.svg",
-    "game_url": "/samples/skiing.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:44:00.000Z"
-  },
-  {
-    "id": "seed-88",
-    "slug": "boxing",
-    "title": "拳击",
-    "cover_url": "/samples/boxing.svg",
-    "game_url": "/samples/boxing.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:45:00.000Z"
-  },
-  {
-    "id": "seed-89",
-    "slug": "moto",
-    "title": "摩托越野",
-    "cover_url": "/samples/moto.svg",
-    "game_url": "/samples/moto.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:46:00.000Z"
-  },
-  {
-    "id": "seed-90",
-    "slug": "horse",
-    "title": "赛马",
-    "cover_url": "/samples/horse.svg",
-    "game_url": "/samples/horse.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:47:00.000Z"
-  },
-  {
-    "id": "seed-91",
-    "slug": "snooker",
-    "title": "斯诺克",
-    "cover_url": "/samples/snooker.svg",
-    "game_url": "/samples/snooker.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:48:00.000Z"
-  },
-  {
-    "id": "seed-92",
-    "slug": "skate",
-    "title": "滑板",
-    "cover_url": "/samples/skate.svg",
-    "game_url": "/samples/skate.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T15:49:00.000Z"
   },
   {
     "id": "seed-93",
@@ -990,26 +610,6 @@
     "created_at": "2026-08-16T15:56:00.000Z"
   },
   {
-    "id": "seed-100",
-    "slug": "spades",
-    "title": "黑桃",
-    "cover_url": "/samples/spades.svg",
-    "game_url": "/samples/spades.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T15:57:00.000Z"
-  },
-  {
-    "id": "seed-101",
-    "slug": "rummy",
-    "title": "拉米纸牌",
-    "cover_url": "/samples/rummy.svg",
-    "game_url": "/samples/rummy.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T15:58:00.000Z"
-  },
-  {
     "id": "seed-102",
     "slug": "bridge",
     "title": "桥牌",
@@ -1018,16 +618,6 @@
     "category": "棋牌",
     "status": "published",
     "created_at": "2026-08-16T15:59:00.000Z"
-  },
-  {
-    "id": "seed-103",
-    "slug": "slidepuzzle",
-    "title": "数字华容道",
-    "cover_url": "/samples/slidepuzzle.svg",
-    "game_url": "/samples/slidepuzzle.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T16:00:00.000Z"
   },
   {
     "id": "seed-104",
@@ -1040,16 +630,6 @@
     "created_at": "2026-08-16T16:01:00.000Z"
   },
   {
-    "id": "seed-105",
-    "slug": "jigsaw",
-    "title": "拼图",
-    "cover_url": "/samples/jigsaw.svg",
-    "game_url": "/samples/jigsaw.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T16:02:00.000Z"
-  },
-  {
     "id": "seed-106",
     "slug": "klotski",
     "title": "滑块华容道",
@@ -1058,16 +638,6 @@
     "category": "益智",
     "status": "published",
     "created_at": "2026-08-16T16:03:00.000Z"
-  },
-  {
-    "id": "seed-107",
-    "slug": "bejeweled",
-    "title": "宝石迷阵",
-    "cover_url": "/samples/bejeweled.svg",
-    "game_url": "/samples/bejeweled.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T16:04:00.000Z"
   },
   {
     "id": "seed-108",
@@ -1080,136 +650,6 @@
     "created_at": "2026-08-16T16:05:00.000Z"
   },
   {
-    "id": "seed-109",
-    "slug": "columns",
-    "title": "宝石方块",
-    "cover_url": "/samples/columns.svg",
-    "game_url": "/samples/columns.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T16:06:00.000Z"
-  },
-  {
-    "id": "seed-110",
-    "slug": "samegame",
-    "title": "同色消除",
-    "cover_url": "/samples/samegame.svg",
-    "game_url": "/samples/samegame.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T16:07:00.000Z"
-  },
-  {
-    "id": "seed-111",
-    "slug": "cooking",
-    "title": "烹饪大师",
-    "cover_url": "/samples/cooking.svg",
-    "game_url": "/samples/cooking.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T16:08:00.000Z"
-  },
-  {
-    "id": "seed-112",
-    "slug": "farming",
-    "title": "农场经营",
-    "cover_url": "/samples/farming.svg",
-    "game_url": "/samples/farming.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T16:09:00.000Z"
-  },
-  {
-    "id": "seed-113",
-    "slug": "dressup",
-    "title": "换装达人",
-    "cover_url": "/samples/dressup.svg",
-    "game_url": "/samples/dressup.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T16:10:00.000Z"
-  },
-  {
-    "id": "seed-114",
-    "slug": "pet",
-    "title": "宠物养成",
-    "cover_url": "/samples/pet.svg",
-    "game_url": "/samples/pet.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T16:11:00.000Z"
-  },
-  {
-    "id": "seed-115",
-    "slug": "idleclicker",
-    "title": "放置点击",
-    "cover_url": "/samples/idleclicker.svg",
-    "game_url": "/samples/idleclicker.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T16:12:00.000Z"
-  },
-  {
-    "id": "seed-116",
-    "slug": "gardening",
-    "title": "种花",
-    "cover_url": "/samples/gardening.svg",
-    "game_url": "/samples/gardening.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T16:13:00.000Z"
-  },
-  {
-    "id": "seed-117",
-    "slug": "crossword",
-    "title": "填字游戏",
-    "cover_url": "/samples/crossword.svg",
-    "game_url": "/samples/crossword.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T16:14:00.000Z"
-  },
-  {
-    "id": "seed-118",
-    "slug": "anagram",
-    "title": "拼字游戏",
-    "cover_url": "/samples/anagram.svg",
-    "game_url": "/samples/anagram.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T16:15:00.000Z"
-  },
-  {
-    "id": "seed-119",
-    "slug": "wordsearch",
-    "title": "单词搜索",
-    "cover_url": "/samples/wordsearch.svg",
-    "game_url": "/samples/wordsearch.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T16:16:00.000Z"
-  },
-  {
-    "id": "seed-120",
-    "slug": "runner",
-    "title": "酷跑",
-    "cover_url": "/samples/runner.svg",
-    "game_url": "/samples/runner.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T16:17:00.000Z"
-  },
-  {
-    "id": "seed-121",
-    "slug": "scrabble",
-    "title": "拼词游戏",
-    "cover_url": "/samples/scrabble.svg",
-    "game_url": "/samples/scrabble.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T16:18:00.000Z"
-  },
-  {
     "id": "seed-122",
     "slug": "risk",
     "title": "大陆争霸",
@@ -1218,16 +658,6 @@
     "category": "策略",
     "status": "published",
     "created_at": "2026-08-16T16:19:00.000Z"
-  },
-  {
-    "id": "seed-123",
-    "slug": "missile",
-    "title": "导弹指挥官",
-    "cover_url": "/samples/missile.svg",
-    "game_url": "/samples/missile.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-17T09:00:00.000Z"
   },
   {
     "id": "seed-124",
@@ -1280,26 +710,6 @@
     "created_at": "2026-08-17T09:05:00.000Z"
   },
   {
-    "id": "seed-129",
-    "slug": "ninja",
-    "title": "忍者跳跃",
-    "cover_url": "/samples/ninja.svg",
-    "game_url": "/samples/ninja.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-17T09:06:00.000Z"
-  },
-  {
-    "id": "seed-130",
-    "slug": "jetpack",
-    "title": "喷射背包",
-    "cover_url": "/samples/jetpack.svg",
-    "game_url": "/samples/jetpack.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-17T09:07:00.000Z"
-  },
-  {
     "id": "seed-131",
     "slug": "plumber",
     "title": "水管工",
@@ -1318,106 +728,6 @@
     "category": "街机",
     "status": "published",
     "created_at": "2026-08-17T09:09:00.000Z"
-  },
-  {
-    "id": "seed-133",
-    "slug": "cricket",
-    "title": "板球",
-    "cover_url": "/samples/cricket.svg",
-    "game_url": "/samples/cricket.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-17T09:10:00.000Z"
-  },
-  {
-    "id": "seed-134",
-    "slug": "rugby",
-    "title": "橄榄球",
-    "cover_url": "/samples/rugby.svg",
-    "game_url": "/samples/rugby.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-17T09:11:00.000Z"
-  },
-  {
-    "id": "seed-135",
-    "slug": "hockey",
-    "title": "冰球",
-    "cover_url": "/samples/hockey.svg",
-    "game_url": "/samples/hockey.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-17T09:12:00.000Z"
-  },
-  {
-    "id": "seed-136",
-    "slug": "badminton",
-    "title": "羽毛球",
-    "cover_url": "/samples/badminton.svg",
-    "game_url": "/samples/badminton.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-17T09:13:00.000Z"
-  },
-  {
-    "id": "seed-137",
-    "slug": "cycling",
-    "title": "自行车",
-    "cover_url": "/samples/cycling.svg",
-    "game_url": "/samples/cycling.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-17T09:14:00.000Z"
-  },
-  {
-    "id": "seed-138",
-    "slug": "mancala",
-    "title": "非洲棋",
-    "cover_url": "/samples/mancala.svg",
-    "game_url": "/samples/mancala.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-17T09:15:00.000Z"
-  },
-  {
-    "id": "seed-139",
-    "slug": "shogi",
-    "title": "将棋",
-    "cover_url": "/samples/shogi.svg",
-    "game_url": "/samples/shogi.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-17T09:16:00.000Z"
-  },
-  {
-    "id": "seed-140",
-    "slug": "hearts",
-    "title": "红心",
-    "cover_url": "/samples/hearts.svg",
-    "game_url": "/samples/hearts.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-17T09:17:00.000Z"
-  },
-  {
-    "id": "seed-141",
-    "slug": "crazyeights",
-    "title": "八号疯",
-    "cover_url": "/samples/crazyeights.svg",
-    "game_url": "/samples/crazyeights.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-17T09:18:00.000Z"
-  },
-  {
-    "id": "seed-142",
-    "slug": "cribbage",
-    "title": "克里比奇",
-    "cover_url": "/samples/cribbage.svg",
-    "game_url": "/samples/cribbage.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-17T09:19:00.000Z"
   },
   {
     "id": "seed-143",
@@ -1450,16 +760,6 @@
     "created_at": "2026-08-17T09:22:00.000Z"
   },
   {
-    "id": "seed-146",
-    "slug": "hitori",
-    "title": "涂格游戏",
-    "cover_url": "/samples/hitori.svg",
-    "game_url": "/samples/hitori.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-17T09:23:00.000Z"
-  },
-  {
     "id": "seed-147",
     "slug": "hexpuzzle",
     "title": "六边形拼图",
@@ -1470,166 +770,6 @@
     "created_at": "2026-08-17T09:24:00.000Z"
   },
   {
-    "id": "seed-148",
-    "slug": "cookie",
-    "title": "饼干点击",
-    "cover_url": "/samples/cookie.svg",
-    "game_url": "/samples/cookie.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:25:00.000Z"
-  },
-  {
-    "id": "seed-149",
-    "slug": "cafe",
-    "title": "咖啡店",
-    "cover_url": "/samples/cafe.svg",
-    "game_url": "/samples/cafe.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:26:00.000Z"
-  },
-  {
-    "id": "seed-150",
-    "slug": "aquarium",
-    "title": "水族馆",
-    "cover_url": "/samples/aquarium.svg",
-    "game_url": "/samples/aquarium.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:27:00.000Z"
-  },
-  {
-    "id": "seed-151",
-    "slug": "zoo",
-    "title": "动物园",
-    "cover_url": "/samples/zoo.svg",
-    "game_url": "/samples/zoo.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:28:00.000Z"
-  },
-  {
-    "id": "seed-152",
-    "slug": "bakery",
-    "title": "面包店",
-    "cover_url": "/samples/bakery.svg",
-    "game_url": "/samples/bakery.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:29:00.000Z"
-  },
-  {
-    "id": "seed-153",
-    "slug": "hair",
-    "title": "美发沙龙",
-    "cover_url": "/samples/hair.svg",
-    "game_url": "/samples/hair.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:30:00.000Z"
-  },
-  {
-    "id": "seed-154",
-    "slug": "spa",
-    "title": "水疗馆",
-    "cover_url": "/samples/spa.svg",
-    "game_url": "/samples/spa.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:31:00.000Z"
-  },
-  {
-    "id": "seed-155",
-    "slug": "flower",
-    "title": "花店",
-    "cover_url": "/samples/flower.svg",
-    "game_url": "/samples/flower.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:32:00.000Z"
-  },
-  {
-    "id": "seed-156",
-    "slug": "makeup",
-    "title": "化妆游戏",
-    "cover_url": "/samples/makeup.svg",
-    "game_url": "/samples/makeup.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:33:00.000Z"
-  },
-  {
-    "id": "seed-157",
-    "slug": "restaurant",
-    "title": "餐厅经营",
-    "cover_url": "/samples/restaurant.svg",
-    "game_url": "/samples/restaurant.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:34:00.000Z"
-  },
-  {
-    "id": "seed-158",
-    "slug": "spelling",
-    "title": "拼写蜜蜂",
-    "cover_url": "/samples/spelling.svg",
-    "game_url": "/samples/spelling.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-17T09:35:00.000Z"
-  },
-  {
-    "id": "seed-159",
-    "slug": "wordchain",
-    "title": "词语接龙",
-    "cover_url": "/samples/wordchain.svg",
-    "game_url": "/samples/wordchain.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-17T09:36:00.000Z"
-  },
-  {
-    "id": "seed-160",
-    "slug": "wordguess",
-    "title": "你画我猜猜词",
-    "cover_url": "/samples/wordguess.svg",
-    "game_url": "/samples/wordguess.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-17T09:37:00.000Z"
-  },
-  {
-    "id": "seed-161",
-    "slug": "wordbuild",
-    "title": "组词达人",
-    "cover_url": "/samples/wordbuild.svg",
-    "game_url": "/samples/wordbuild.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-17T09:38:00.000Z"
-  },
-  {
-    "id": "seed-162",
-    "slug": "wordhunt",
-    "title": "字母猎人",
-    "cover_url": "/samples/wordhunt.svg",
-    "game_url": "/samples/wordhunt.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-17T09:39:00.000Z"
-  },
-  {
-    "id": "seed-163",
-    "slug": "civilization",
-    "title": "文明崛起",
-    "cover_url": "/samples/civilization.svg",
-    "game_url": "/samples/civilization.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-17T09:40:00.000Z"
-  },
-  {
     "id": "seed-164",
     "slug": "galcon",
     "title": "星系争夺",
@@ -1638,46 +778,6 @@
     "category": "策略",
     "status": "published",
     "created_at": "2026-08-17T09:41:00.000Z"
-  },
-  {
-    "id": "seed-165",
-    "slug": "ageofwar",
-    "title": "战争年代",
-    "cover_url": "/samples/ageofwar.svg",
-    "game_url": "/samples/ageofwar.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-17T09:42:00.000Z"
-  },
-  {
-    "id": "seed-166",
-    "slug": "stronghold",
-    "title": "要塞攻防",
-    "cover_url": "/samples/stronghold.svg",
-    "game_url": "/samples/stronghold.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-17T09:43:00.000Z"
-  },
-  {
-    "id": "seed-167",
-    "slug": "empire",
-    "title": "帝国扩张",
-    "cover_url": "/samples/empire.svg",
-    "game_url": "/samples/empire.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-17T09:44:00.000Z"
-  },
-  {
-    "id": "seed-168",
-    "slug": "pinata",
-    "title": "彩罐狂欢",
-    "cover_url": "/samples/pinata.svg",
-    "game_url": "/samples/pinata.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:45:00.000Z"
   },
   {
     "id": "seed-169",
@@ -1700,16 +800,6 @@
     "created_at": "2026-08-17T09:47:00.000Z"
   },
   {
-    "id": "seed-171",
-    "slug": "bartender",
-    "title": "调酒师",
-    "cover_url": "/samples/bartender.svg",
-    "game_url": "/samples/bartender.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-17T09:48:00.000Z"
-  },
-  {
     "id": "seed-172",
     "slug": "zombie",
     "title": "僵尸围城",
@@ -1730,36 +820,6 @@
     "created_at": "2026-08-15T20:00:00.000Z"
   },
   {
-    "id": "seed-174",
-    "slug": "wackabot",
-    "title": "机器人瓦克",
-    "cover_url": "/samples/wackabot.svg",
-    "game_url": "/samples/wackabot.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-15T20:01:00.000Z"
-  },
-  {
-    "id": "seed-175",
-    "slug": "tunnelrun",
-    "title": "隧道狂奔",
-    "cover_url": "/samples/tunnelrun.svg",
-    "game_url": "/samples/tunnelrun.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-15T20:02:00.000Z"
-  },
-  {
-    "id": "seed-176",
-    "slug": "cliffdrop",
-    "title": "悬崖速降",
-    "cover_url": "/samples/cliffdrop.svg",
-    "game_url": "/samples/cliffdrop.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-15T20:03:00.000Z"
-  },
-  {
     "id": "seed-177",
     "slug": "boulderdash",
     "title": "推石块",
@@ -1768,86 +828,6 @@
     "category": "益智",
     "status": "published",
     "created_at": "2026-08-15T20:04:00.000Z"
-  },
-  {
-    "id": "seed-178",
-    "slug": "tabletennis",
-    "title": "桌面乒乓",
-    "cover_url": "/samples/tabletennis.svg",
-    "game_url": "/samples/tabletennis.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:05:00.000Z"
-  },
-  {
-    "id": "seed-179",
-    "slug": "curling",
-    "title": "冰壶",
-    "cover_url": "/samples/curling.svg",
-    "game_url": "/samples/curling.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:06:00.000Z"
-  },
-  {
-    "id": "seed-180",
-    "slug": "surfing",
-    "title": "冲浪",
-    "cover_url": "/samples/surfing.svg",
-    "game_url": "/samples/surfing.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:07:00.000Z"
-  },
-  {
-    "id": "seed-181",
-    "slug": "climbing",
-    "title": "攀岩",
-    "cover_url": "/samples/climbing.svg",
-    "game_url": "/samples/climbing.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:08:00.000Z"
-  },
-  {
-    "id": "seed-182",
-    "slug": "sumo",
-    "title": "相扑",
-    "cover_url": "/samples/sumo.svg",
-    "game_url": "/samples/sumo.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:09:00.000Z"
-  },
-  {
-    "id": "seed-183",
-    "slug": "reversi9",
-    "title": "九路黑白棋",
-    "cover_url": "/samples/reversi9.svg",
-    "game_url": "/samples/reversi9.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-15T20:10:00.000Z"
-  },
-  {
-    "id": "seed-184",
-    "slug": "gomoku5",
-    "title": "五子棋",
-    "cover_url": "/samples/gomoku5.svg",
-    "game_url": "/samples/gomoku5.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-15T20:11:00.000Z"
-  },
-  {
-    "id": "seed-185",
-    "slug": "war",
-    "title": "战争纸牌",
-    "cover_url": "/samples/war.svg",
-    "game_url": "/samples/war.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-15T20:12:00.000Z"
   },
   {
     "id": "seed-186",
@@ -1920,116 +900,6 @@
     "created_at": "2026-08-15T20:19:00.000Z"
   },
   {
-    "id": "seed-193",
-    "slug": "tamadra",
-    "title": "电子宠物",
-    "cover_url": "/samples/tamadra.svg",
-    "game_url": "/samples/tamadra.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:20:00.000Z"
-  },
-  {
-    "id": "seed-194",
-    "slug": "matchbubble",
-    "title": "泡泡龙",
-    "cover_url": "/samples/matchbubble.svg",
-    "game_url": "/samples/matchbubble.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:21:00.000Z"
-  },
-  {
-    "id": "seed-195",
-    "slug": "merge2048",
-    "title": "合并2048",
-    "cover_url": "/samples/merge2048.svg",
-    "game_url": "/samples/merge2048.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:22:00.000Z"
-  },
-  {
-    "id": "seed-196",
-    "slug": "towerstack",
-    "title": "叠塔",
-    "cover_url": "/samples/towerstack.svg",
-    "game_url": "/samples/towerstack.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-15T20:23:00.000Z"
-  },
-  {
-    "id": "seed-197",
-    "slug": "parkour",
-    "title": "跑酷王者",
-    "cover_url": "/samples/parkour.svg",
-    "game_url": "/samples/parkour.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-15T20:24:00.000Z"
-  },
-  {
-    "id": "seed-198",
-    "slug": "hangmanword",
-    "title": "单词吊吊",
-    "cover_url": "/samples/hangmanword.svg",
-    "game_url": "/samples/hangmanword.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-15T20:25:00.000Z"
-  },
-  {
-    "id": "seed-199",
-    "slug": "boggle",
-    "title": "字母骰子",
-    "cover_url": "/samples/boggle.svg",
-    "game_url": "/samples/boggle.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-15T20:26:00.000Z"
-  },
-  {
-    "id": "seed-200",
-    "slug": "palindrome",
-    "title": "回文挑战",
-    "cover_url": "/samples/palindrome.svg",
-    "game_url": "/samples/palindrome.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-15T20:27:00.000Z"
-  },
-  {
-    "id": "seed-201",
-    "slug": "cipher",
-    "title": "密码破译",
-    "cover_url": "/samples/cipher.svg",
-    "game_url": "/samples/cipher.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-15T20:28:00.000Z"
-  },
-  {
-    "id": "seed-202",
-    "slug": "poetry",
-    "title": "藏头诗",
-    "cover_url": "/samples/poetry.svg",
-    "game_url": "/samples/poetry.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-15T20:29:00.000Z"
-  },
-  {
-    "id": "seed-203",
-    "slug": "battleships",
-    "title": "潜艇棋",
-    "cover_url": "/samples/battleships.svg",
-    "game_url": "/samples/battleships.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-15T20:30:00.000Z"
-  },
-  {
     "id": "seed-204",
     "slug": "hexwar",
     "title": "六角争霸",
@@ -2048,16 +918,6 @@
     "category": "策略",
     "status": "published",
     "created_at": "2026-08-15T20:32:00.000Z"
-  },
-  {
-    "id": "seed-206",
-    "slug": "resource",
-    "title": "资源管理",
-    "cover_url": "/samples/resource.svg",
-    "game_url": "/samples/resource.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-15T20:33:00.000Z"
   },
   {
     "id": "seed-207",
@@ -2080,46 +940,6 @@
     "created_at": "2026-08-15T20:35:00.000Z"
   },
   {
-    "id": "seed-209",
-    "slug": "longjump",
-    "title": "跳远",
-    "cover_url": "/samples/longjump.svg",
-    "game_url": "/samples/longjump.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:36:00.000Z"
-  },
-  {
-    "id": "seed-210",
-    "slug": "bobsled",
-    "title": "雪橇",
-    "cover_url": "/samples/bobsled.svg",
-    "game_url": "/samples/bobsled.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:37:00.000Z"
-  },
-  {
-    "id": "seed-211",
-    "slug": "waterski",
-    "title": "滑水",
-    "cover_url": "/samples/waterski.svg",
-    "game_url": "/samples/waterski.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:38:00.000Z"
-  },
-  {
-    "id": "seed-212",
-    "slug": "trampoline",
-    "title": "蹦床",
-    "cover_url": "/samples/trampoline.svg",
-    "game_url": "/samples/trampoline.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:39:00.000Z"
-  },
-  {
     "id": "seed-213",
     "slug": "paintball",
     "title": "彩弹射击",
@@ -2130,106 +950,6 @@
     "created_at": "2026-08-15T20:40:00.000Z"
   },
   {
-    "id": "seed-214",
-    "slug": "yoyo",
-    "title": "悠悠球",
-    "cover_url": "/samples/yoyo.svg",
-    "game_url": "/samples/yoyo.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:41:00.000Z"
-  },
-  {
-    "id": "seed-215",
-    "slug": "kite",
-    "title": "放风筝",
-    "cover_url": "/samples/kite.svg",
-    "game_url": "/samples/kite.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:42:00.000Z"
-  },
-  {
-    "id": "seed-216",
-    "slug": "origami",
-    "title": "折纸工坊",
-    "cover_url": "/samples/origami.svg",
-    "game_url": "/samples/origami.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:43:00.000Z"
-  },
-  {
-    "id": "seed-217",
-    "slug": "musicbox",
-    "title": "音乐盒",
-    "cover_url": "/samples/musicbox.svg",
-    "game_url": "/samples/musicbox.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:44:00.000Z"
-  },
-  {
-    "id": "seed-218",
-    "slug": "lava",
-    "title": "岩浆跳跃",
-    "cover_url": "/samples/lava.svg",
-    "game_url": "/samples/lava.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-15T20:45:00.000Z"
-  },
-  {
-    "id": "seed-219",
-    "slug": "meteorshower",
-    "title": "流星雨",
-    "cover_url": "/samples/meteorshower.svg",
-    "game_url": "/samples/meteorshower.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-15T20:46:00.000Z"
-  },
-  {
-    "id": "seed-220",
-    "slug": "dartshooting",
-    "title": "飞镖射手",
-    "cover_url": "/samples/dartshooting.svg",
-    "game_url": "/samples/dartshooting.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-15T20:47:00.000Z"
-  },
-  {
-    "id": "seed-221",
-    "slug": "macaron",
-    "title": "马卡龙",
-    "cover_url": "/samples/macaron.svg",
-    "game_url": "/samples/macaron.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-15T20:48:00.000Z"
-  },
-  {
-    "id": "seed-222",
-    "slug": "kanji",
-    "title": "汉字连连看",
-    "cover_url": "/samples/kanji.svg",
-    "game_url": "/samples/kanji.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-15T20:49:00.000Z"
-  },
-  {
-    "id": "seed-223",
-    "slug": "ninjajump",
-    "title": "忍者跳跃",
-    "cover_url": "/samples/ninjajump.svg",
-    "game_url": "/samples/ninjajump.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:00:00.000Z"
-  },
-  {
     "id": "seed-224",
     "slug": "swordmaster",
     "title": "剑术大师",
@@ -2238,36 +958,6 @@
     "category": "动作",
     "status": "published",
     "created_at": "2026-08-16T20:01:00.000Z"
-  },
-  {
-    "id": "seed-225",
-    "slug": "gladiator",
-    "title": "角斗士",
-    "cover_url": "/samples/gladiator.svg",
-    "game_url": "/samples/gladiator.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:02:00.000Z"
-  },
-  {
-    "id": "seed-226",
-    "slug": "vampire",
-    "title": "吸血鬼猎手",
-    "cover_url": "/samples/vampire.svg",
-    "game_url": "/samples/vampire.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:03:00.000Z"
-  },
-  {
-    "id": "seed-227",
-    "slug": "samurai",
-    "title": "武士对决",
-    "cover_url": "/samples/samurai.svg",
-    "game_url": "/samples/samurai.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:04:00.000Z"
   },
   {
     "id": "seed-228",
@@ -2300,16 +990,6 @@
     "created_at": "2026-08-16T20:07:00.000Z"
   },
   {
-    "id": "seed-231",
-    "slug": "knightduel",
-    "title": "骑士决斗",
-    "cover_url": "/samples/knightduel.svg",
-    "game_url": "/samples/knightduel.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:08:00.000Z"
-  },
-  {
     "id": "seed-232",
     "slug": "pirate",
     "title": "海盗冒险",
@@ -2320,226 +1000,6 @@
     "created_at": "2026-08-16T20:09:00.000Z"
   },
   {
-    "id": "seed-233",
-    "slug": "werewolf",
-    "title": "狼人猎手",
-    "cover_url": "/samples/werewolf.svg",
-    "game_url": "/samples/werewolf.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:10:00.000Z"
-  },
-  {
-    "id": "seed-234",
-    "slug": "assassin",
-    "title": "刺客信条",
-    "cover_url": "/samples/assassin.svg",
-    "game_url": "/samples/assassin.html",
-    "category": "动作",
-    "status": "published",
-    "created_at": "2026-08-16T20:11:00.000Z"
-  },
-  {
-    "id": "seed-235",
-    "slug": "candy",
-    "title": "糖果消消",
-    "cover_url": "/samples/candy.svg",
-    "game_url": "/samples/candy.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:12:00.000Z"
-  },
-  {
-    "id": "seed-236",
-    "slug": "doggy",
-    "title": "遛狗达人",
-    "cover_url": "/samples/doggy.svg",
-    "game_url": "/samples/doggy.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:13:00.000Z"
-  },
-  {
-    "id": "seed-237",
-    "slug": "catcafe",
-    "title": "猫咪咖啡",
-    "cover_url": "/samples/catcafe.svg",
-    "game_url": "/samples/catcafe.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:14:00.000Z"
-  },
-  {
-    "id": "seed-238",
-    "slug": "garden",
-    "title": "花园物语",
-    "cover_url": "/samples/garden.svg",
-    "game_url": "/samples/garden.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:15:00.000Z"
-  },
-  {
-    "id": "seed-239",
-    "slug": "deepsea",
-    "title": "深海钓鱼",
-    "cover_url": "/samples/deepsea.svg",
-    "game_url": "/samples/deepsea.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:16:00.000Z"
-  },
-  {
-    "id": "seed-240",
-    "slug": "balloon",
-    "title": "气球大作战",
-    "cover_url": "/samples/balloon.svg",
-    "game_url": "/samples/balloon.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:17:00.000Z"
-  },
-  {
-    "id": "seed-241",
-    "slug": "snowman",
-    "title": "堆雪人",
-    "cover_url": "/samples/snowman.svg",
-    "game_url": "/samples/snowman.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:18:00.000Z"
-  },
-  {
-    "id": "seed-242",
-    "slug": "picnic",
-    "title": "野餐时光",
-    "cover_url": "/samples/picnic.svg",
-    "game_url": "/samples/picnic.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:19:00.000Z"
-  },
-  {
-    "id": "seed-243",
-    "slug": "kitten",
-    "title": "小猫护理",
-    "cover_url": "/samples/kitten.svg",
-    "game_url": "/samples/kitten.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:20:00.000Z"
-  },
-  {
-    "id": "seed-244",
-    "slug": "happyfarm",
-    "title": "开心农场",
-    "cover_url": "/samples/happyfarm.svg",
-    "game_url": "/samples/happyfarm.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:21:00.000Z"
-  },
-  {
-    "id": "seed-245",
-    "slug": "beach",
-    "title": "沙滩派对",
-    "cover_url": "/samples/beach.svg",
-    "game_url": "/samples/beach.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:22:00.000Z"
-  },
-  {
-    "id": "seed-246",
-    "slug": "panda",
-    "title": "熊猫乐园",
-    "cover_url": "/samples/panda.svg",
-    "game_url": "/samples/panda.html",
-    "category": "休闲",
-    "status": "published",
-    "created_at": "2026-08-16T20:23:00.000Z"
-  },
-  {
-    "id": "seed-247",
-    "slug": "spacewar",
-    "title": "太空大战",
-    "cover_url": "/samples/spacewar.svg",
-    "game_url": "/samples/spacewar.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:24:00.000Z"
-  },
-  {
-    "id": "seed-248",
-    "slug": "galaxian",
-    "title": "银河战机",
-    "cover_url": "/samples/galaxian.svg",
-    "game_url": "/samples/galaxian.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:25:00.000Z"
-  },
-  {
-    "id": "seed-249",
-    "slug": "phoenix",
-    "title": "不死鸟",
-    "cover_url": "/samples/phoenix.svg",
-    "game_url": "/samples/phoenix.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:26:00.000Z"
-  },
-  {
-    "id": "seed-250",
-    "slug": "berzerk",
-    "title": "狂暴迷宫",
-    "cover_url": "/samples/berzerk.svg",
-    "game_url": "/samples/berzerk.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:27:00.000Z"
-  },
-  {
-    "id": "seed-251",
-    "slug": "moonpatrol",
-    "title": "月球巡逻",
-    "cover_url": "/samples/moonpatrol.svg",
-    "game_url": "/samples/moonpatrol.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:28:00.000Z"
-  },
-  {
-    "id": "seed-252",
-    "slug": "skyjoust",
-    "title": "空中长矛",
-    "cover_url": "/samples/skyjoust.svg",
-    "game_url": "/samples/skyjoust.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:29:00.000Z"
-  },
-  {
-    "id": "seed-253",
-    "slug": "scramble",
-    "title": "突击队",
-    "cover_url": "/samples/scramble.svg",
-    "game_url": "/samples/scramble.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:30:00.000Z"
-  },
-  {
-    "id": "seed-254",
-    "slug": "xevios",
-    "title": "洞穴射击",
-    "cover_url": "/samples/xevios.svg",
-    "game_url": "/samples/xevios.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:31:00.000Z"
-  },
-  {
     "id": "seed-255",
     "slug": "rider",
     "title": "极速摩托",
@@ -2548,66 +1008,6 @@
     "category": "街机",
     "status": "published",
     "created_at": "2026-08-16T20:32:00.000Z"
-  },
-  {
-    "id": "seed-256",
-    "slug": "laser",
-    "title": "激光防线",
-    "cover_url": "/samples/laser.svg",
-    "game_url": "/samples/laser.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:33:00.000Z"
-  },
-  {
-    "id": "seed-257",
-    "slug": "comet",
-    "title": "彗星冲击",
-    "cover_url": "/samples/comet.svg",
-    "game_url": "/samples/comet.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:34:00.000Z"
-  },
-  {
-    "id": "seed-258",
-    "slug": "raid",
-    "title": "空袭警报",
-    "cover_url": "/samples/raid.svg",
-    "game_url": "/samples/raid.html",
-    "category": "街机",
-    "status": "published",
-    "created_at": "2026-08-16T20:35:00.000Z"
-  },
-  {
-    "id": "seed-259",
-    "slug": "slither",
-    "title": "贪吃蛇迷",
-    "cover_url": "/samples/slither.svg",
-    "game_url": "/samples/slither.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:36:00.000Z"
-  },
-  {
-    "id": "seed-260",
-    "slug": "hexa",
-    "title": "六角拼图",
-    "cover_url": "/samples/hexa.svg",
-    "game_url": "/samples/hexa.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:37:00.000Z"
-  },
-  {
-    "id": "seed-261",
-    "slug": "blockdrop",
-    "title": "落块消除",
-    "cover_url": "/samples/blockdrop.svg",
-    "game_url": "/samples/blockdrop.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:38:00.000Z"
   },
   {
     "id": "seed-262",
@@ -2630,46 +1030,6 @@
     "created_at": "2026-08-16T20:40:00.000Z"
   },
   {
-    "id": "seed-264",
-    "slug": "match3x",
-    "title": "三消达人",
-    "cover_url": "/samples/match3x.svg",
-    "game_url": "/samples/match3x.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:41:00.000Z"
-  },
-  {
-    "id": "seed-265",
-    "slug": "colorfill",
-    "title": "填色解谜",
-    "cover_url": "/samples/colorfill.svg",
-    "game_url": "/samples/colorfill.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:42:00.000Z"
-  },
-  {
-    "id": "seed-266",
-    "slug": "mazes",
-    "title": "迷宫探险",
-    "cover_url": "/samples/mazes.svg",
-    "game_url": "/samples/mazes.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:43:00.000Z"
-  },
-  {
-    "id": "seed-267",
-    "slug": "pattern",
-    "title": "图形规律",
-    "cover_url": "/samples/pattern.svg",
-    "game_url": "/samples/pattern.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:44:00.000Z"
-  },
-  {
     "id": "seed-268",
     "slug": "numberlink",
     "title": "数字连线",
@@ -2680,16 +1040,6 @@
     "created_at": "2026-08-16T20:45:00.000Z"
   },
   {
-    "id": "seed-269",
-    "slug": "unpuzzle",
-    "title": "拆弹解谜",
-    "cover_url": "/samples/unpuzzle.svg",
-    "game_url": "/samples/unpuzzle.html",
-    "category": "益智",
-    "status": "published",
-    "created_at": "2026-08-16T20:46:00.000Z"
-  },
-  {
     "id": "seed-270",
     "slug": "squish",
     "title": "挤压方块",
@@ -2698,356 +1048,6 @@
     "category": "益智",
     "status": "published",
     "created_at": "2026-08-16T20:47:00.000Z"
-  },
-  {
-    "id": "seed-271",
-    "slug": "gobang",
-    "title": "连珠棋",
-    "cover_url": "/samples/gobang.svg",
-    "game_url": "/samples/gobang.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:48:00.000Z"
-  },
-  {
-    "id": "seed-272",
-    "slug": "craps",
-    "title": "骰子游戏",
-    "cover_url": "/samples/craps.svg",
-    "game_url": "/samples/craps.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:49:00.000Z"
-  },
-  {
-    "id": "seed-273",
-    "slug": "texas",
-    "title": "德州扑克",
-    "cover_url": "/samples/texas.svg",
-    "game_url": "/samples/texas.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:50:00.000Z"
-  },
-  {
-    "id": "seed-274",
-    "slug": "gin",
-    "title": "金拉米",
-    "cover_url": "/samples/gin.svg",
-    "game_url": "/samples/gin.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:51:00.000Z"
-  },
-  {
-    "id": "seed-275",
-    "slug": "euchre",
-    "title": "尤克牌",
-    "cover_url": "/samples/euchre.svg",
-    "game_url": "/samples/euchre.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:52:00.000Z"
-  },
-  {
-    "id": "seed-276",
-    "slug": "piquet",
-    "title": "皮克牌",
-    "cover_url": "/samples/piquet.svg",
-    "game_url": "/samples/piquet.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:53:00.000Z"
-  },
-  {
-    "id": "seed-277",
-    "slug": "oldmaid",
-    "title": "抽老千",
-    "cover_url": "/samples/oldmaid.svg",
-    "game_url": "/samples/oldmaid.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:54:00.000Z"
-  },
-  {
-    "id": "seed-278",
-    "slug": "warcard",
-    "title": "战争卡牌",
-    "cover_url": "/samples/warcard.svg",
-    "game_url": "/samples/warcard.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:55:00.000Z"
-  },
-  {
-    "id": "seed-279",
-    "slug": "ninety9",
-    "title": "99减法",
-    "cover_url": "/samples/ninety9.svg",
-    "game_url": "/samples/ninety9.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:56:00.000Z"
-  },
-  {
-    "id": "seed-280",
-    "slug": "skat",
-    "title": "斯卡特",
-    "cover_url": "/samples/skat.svg",
-    "game_url": "/samples/skat.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:57:00.000Z"
-  },
-  {
-    "id": "seed-281",
-    "slug": "fanorama",
-    "title": "扇形牌",
-    "cover_url": "/samples/fanorama.svg",
-    "game_url": "/samples/fanorama.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:58:00.000Z"
-  },
-  {
-    "id": "seed-282",
-    "slug": "dominox",
-    "title": "骨牌接龙",
-    "cover_url": "/samples/dominox.svg",
-    "game_url": "/samples/dominox.html",
-    "category": "棋牌",
-    "status": "published",
-    "created_at": "2026-08-16T20:59:00.000Z"
-  },
-  {
-    "id": "seed-283",
-    "slug": "wordlink",
-    "title": "词语接龙",
-    "cover_url": "/samples/wordlink.svg",
-    "game_url": "/samples/wordlink.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:00:00.000Z"
-  },
-  {
-    "id": "seed-284",
-    "slug": "anagramx",
-    "title": "字母重组",
-    "cover_url": "/samples/anagramx.svg",
-    "game_url": "/samples/anagramx.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:01:00.000Z"
-  },
-  {
-    "id": "seed-285",
-    "slug": "worddrop",
-    "title": "落词拼字",
-    "cover_url": "/samples/worddrop.svg",
-    "game_url": "/samples/worddrop.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:02:00.000Z"
-  },
-  {
-    "id": "seed-286",
-    "slug": "crosswordx",
-    "title": "填字游戏",
-    "cover_url": "/samples/crosswordx.svg",
-    "game_url": "/samples/crosswordx.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:03:00.000Z"
-  },
-  {
-    "id": "seed-287",
-    "slug": "riddle",
-    "title": "脑筋急转弯",
-    "cover_url": "/samples/riddle.svg",
-    "game_url": "/samples/riddle.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:04:00.000Z"
-  },
-  {
-    "id": "seed-288",
-    "slug": "wordmix",
-    "title": "字谜混合",
-    "cover_url": "/samples/wordmix.svg",
-    "game_url": "/samples/wordmix.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:05:00.000Z"
-  },
-  {
-    "id": "seed-289",
-    "slug": "haiku",
-    "title": "俳句创作",
-    "cover_url": "/samples/haiku.svg",
-    "game_url": "/samples/haiku.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:06:00.000Z"
-  },
-  {
-    "id": "seed-290",
-    "slug": "proverb",
-    "title": "成语接龙",
-    "cover_url": "/samples/proverb.svg",
-    "game_url": "/samples/proverb.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:07:00.000Z"
-  },
-  {
-    "id": "seed-291",
-    "slug": "tongue",
-    "title": "绕口令",
-    "cover_url": "/samples/tongue.svg",
-    "game_url": "/samples/tongue.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:08:00.000Z"
-  },
-  {
-    "id": "seed-292",
-    "slug": "wordrace",
-    "title": "拼词竞速",
-    "cover_url": "/samples/wordrace.svg",
-    "game_url": "/samples/wordrace.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:09:00.000Z"
-  },
-  {
-    "id": "seed-293",
-    "slug": "letterfall",
-    "title": "字母坠落",
-    "cover_url": "/samples/letterfall.svg",
-    "game_url": "/samples/letterfall.html",
-    "category": "文字",
-    "status": "published",
-    "created_at": "2026-08-16T21:10:00.000Z"
-  },
-  {
-    "id": "seed-294",
-    "slug": "gymnastics",
-    "title": "体操",
-    "cover_url": "/samples/gymnastics.svg",
-    "game_url": "/samples/gymnastics.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:11:00.000Z"
-  },
-  {
-    "id": "seed-295",
-    "slug": "fencing",
-    "title": "击剑",
-    "cover_url": "/samples/fencing.svg",
-    "game_url": "/samples/fencing.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:12:00.000Z"
-  },
-  {
-    "id": "seed-296",
-    "slug": "diving",
-    "title": "跳水",
-    "cover_url": "/samples/diving.svg",
-    "game_url": "/samples/diving.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:13:00.000Z"
-  },
-  {
-    "id": "seed-297",
-    "slug": "bullseye",
-    "title": "命中红心",
-    "cover_url": "/samples/bullseye.svg",
-    "game_url": "/samples/bullseye.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:14:00.000Z"
-  },
-  {
-    "id": "seed-298",
-    "slug": "canoe",
-    "title": "皮划艇",
-    "cover_url": "/samples/canoe.svg",
-    "game_url": "/samples/canoe.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:15:00.000Z"
-  },
-  {
-    "id": "seed-299",
-    "slug": "equestrian",
-    "title": "马术",
-    "cover_url": "/samples/equestrian.svg",
-    "game_url": "/samples/equestrian.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:16:00.000Z"
-  },
-  {
-    "id": "seed-300",
-    "slug": "polevault",
-    "title": "撑杆跳",
-    "cover_url": "/samples/polevault.svg",
-    "game_url": "/samples/polevault.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:17:00.000Z"
-  },
-  {
-    "id": "seed-301",
-    "slug": "discus",
-    "title": "铁饼",
-    "cover_url": "/samples/discus.svg",
-    "game_url": "/samples/discus.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:18:00.000Z"
-  },
-  {
-    "id": "seed-302",
-    "slug": "javelin",
-    "title": "标枪",
-    "cover_url": "/samples/javelin.svg",
-    "game_url": "/samples/javelin.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:19:00.000Z"
-  },
-  {
-    "id": "seed-303",
-    "slug": "sprint",
-    "title": "百米冲刺",
-    "cover_url": "/samples/sprint.svg",
-    "game_url": "/samples/sprint.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:20:00.000Z"
-  },
-  {
-    "id": "seed-304",
-    "slug": "weightlift",
-    "title": "举重",
-    "cover_url": "/samples/weightlift.svg",
-    "game_url": "/samples/weightlift.html",
-    "category": "体育",
-    "status": "published",
-    "created_at": "2026-08-16T21:21:00.000Z"
-  },
-  {
-    "id": "seed-305",
-    "slug": "conquest",
-    "title": "征服大陆",
-    "cover_url": "/samples/conquest.svg",
-    "game_url": "/samples/conquest.html",
-    "category": "策略",
-    "status": "published",
-    "created_at": "2026-08-16T21:22:00.000Z"
   },
   {
     "id": "seed-306",
@@ -3062,7 +1062,7 @@
   {
     "id": "seed-307",
     "slug": "navy",
-    "title": "海战棋",
+    "title": "海军战棋",
     "cover_url": "/samples/navy.svg",
     "game_url": "/samples/navy.html",
     "category": "策略",
@@ -3070,153 +1070,148 @@
     "created_at": "2026-08-16T21:24:00.000Z"
   },
   {
-    "id": "seed-308",
-    "slug": "frontier",
-    "title": "边境开拓",
-    "cover_url": "/samples/frontier.svg",
-    "game_url": "/samples/frontier.html",
+    "id": "proto-nova-defense",
+    "slug": "nova-defense",
+    "title": "星核防线",
+    "cover_url": "/samples/nova-defense.svg",
+    "game_url": "/samples/nova-defense.html",
     "category": "策略",
     "status": "published",
-    "created_at": "2026-08-16T21:25:00.000Z"
+    "created_at": "2026-08-22T22:00:00.000Z"
   },
   {
-    "id": "seed-309",
-    "slug": "colony",
-    "title": "殖民星球",
-    "cover_url": "/samples/colony.svg",
-    "game_url": "/samples/colony.html",
-    "category": "策略",
+    "id": "proto-pulsebeat",
+    "slug": "pulsebeat",
+    "title": "节奏律动",
+    "cover_url": "/samples/pulsebeat.svg",
+    "game_url": "/samples/pulsebeat.html",
+    "category": "休闲",
     "status": "published",
-    "created_at": "2026-08-16T21:26:00.000Z"
+    "created_at": "2026-08-22T22:00:00.000Z"
   },
   {
-    "id": "seed-310",
-    "slug": "rebellion",
-    "title": "起义军",
-    "cover_url": "/samples/rebellion.svg",
-    "game_url": "/samples/rebellion.html",
-    "category": "策略",
+    "id": "proto-bullethell",
+    "slug": "bullethell",
+    "title": "弹幕闪避",
+    "cover_url": "/samples/bullethell.svg",
+    "game_url": "/samples/bullethell.html",
+    "category": "动作",
     "status": "published",
-    "created_at": "2026-08-16T21:27:00.000Z"
+    "created_at": "2026-08-22T22:00:00.000Z"
   },
   {
-    "id": "seed-311",
-    "slug": "diplomacy",
-    "title": "外交博弈",
-    "cover_url": "/samples/diplomacy.svg",
-    "game_url": "/samples/diplomacy.html",
-    "category": "策略",
+    "id": "proto-platformer",
+    "slug": "platformer",
+    "title": "跳跳星途",
+    "cover_url": "/samples/platformer.svg",
+    "game_url": "/samples/platformer.html",
+    "category": "动作",
     "status": "published",
-    "created_at": "2026-08-16T21:28:00.000Z"
+    "created_at": "2026-08-22T23:30:00.000Z"
   },
   {
-    "id": "seed-312",
-    "slug": "fortress",
-    "title": "要塞防御",
-    "cover_url": "/samples/fortress.svg",
-    "game_url": "/samples/fortress.html",
-    "category": "策略",
+    "id": "proto-lever",
+    "slug": "lever",
+    "title": "杠杆平衡",
+    "cover_url": "/samples/lever.svg",
+    "game_url": "/samples/lever.html",
+    "category": "益智",
     "status": "published",
-    "created_at": "2026-08-16T21:29:00.000Z"
+    "created_at": "2026-08-22T15:57:00.000Z"
   },
   {
-    "id": "seed-313",
-    "slug": "crusade",
-    "title": "十字军",
-    "cover_url": "/samples/crusade.svg",
-    "game_url": "/samples/crusade.html",
-    "category": "策略",
+    "id": "proto-gemfall",
+    "slug": "gemfall",
+    "title": "宝石瀑布",
+    "cover_url": "/samples/gemfall.svg",
+    "game_url": "/samples/gemfall.html",
+    "category": "益智",
     "status": "published",
-    "created_at": "2026-08-16T21:30:00.000Z"
+    "created_at": "2026-08-23T01:00:00.000Z"
   },
   {
-    "id": "seed-314",
-    "slug": "nomad",
-    "title": "游牧部落",
-    "cover_url": "/samples/nomad.svg",
-    "game_url": "/samples/nomad.html",
-    "category": "策略",
+    "id": "v1-catfish",
+    "slug": "catfish",
+    "title": "猫鱼塔防",
+    "cover_url": "/samples/catfish.svg",
+    "game_url": "/samples/catfish.html",
+    "category": "原型实验室",
     "status": "published",
-    "created_at": "2026-08-16T21:31:00.000Z"
+    "created_at": "2026-08-23T10:00:00.000Z"
   },
   {
-    "id": "seed-315",
-    "slug": "dynasty",
-    "title": "王朝霸业",
-    "cover_url": "/samples/dynasty.svg",
-    "game_url": "/samples/dynasty.html",
-    "category": "策略",
+    "slug": "conveyor",
+    "title": "色彩传送带",
+    "category": "益智",
+    "tags": [
+      "传送带",
+      "消除",
+      "策略"
+    ],
+    "id": "new-conveyor",
+    "cover_url": "/samples/conveyor.svg",
+    "game_url": "/samples/conveyor.html",
     "status": "published",
-    "created_at": "2026-08-16T21:32:00.000Z"
+    "created_at": "2026-08-23T13:19:08.475Z"
   },
   {
-    "id": "seed-316",
-    "slug": "saga",
-    "title": "北欧传说",
-    "cover_url": "/samples/saga.svg",
-    "game_url": "/samples/saga.html",
-    "category": "桌游",
+    "slug": "pinpull",
+    "title": "拔钉解谜",
+    "category": "益智",
+    "tags": [
+      "物理",
+      "拔钉",
+      "重力"
+    ],
+    "id": "new-pinpull",
+    "cover_url": "/samples/pinpull.svg",
+    "game_url": "/samples/pinpull.html",
     "status": "published",
-    "created_at": "2026-08-16T21:33:00.000Z"
+    "created_at": "2026-08-23T13:19:08.475Z"
   },
   {
-    "id": "seed-317",
-    "slug": "mythos",
-    "title": "神话大陆",
-    "cover_url": "/samples/mythos.svg",
-    "game_url": "/samples/mythos.html",
-    "category": "桌游",
+    "slug": "deepdiving",
+    "title": "深海探险",
+    "category": "休闲",
+    "tags": [
+      "文字冒险",
+      "肉鸽",
+      "钓鱼"
+    ],
+    "id": "new-deepdiving",
+    "cover_url": "/samples/deepdiving.svg",
+    "game_url": "/samples/deepdiving.html",
     "status": "published",
-    "created_at": "2026-08-16T21:34:00.000Z"
+    "created_at": "2026-08-23T13:19:08.475Z"
   },
   {
-    "id": "seed-318",
-    "slug": "tavern",
-    "title": "酒馆斗殴",
-    "cover_url": "/samples/tavern.svg",
-    "game_url": "/samples/tavern.html",
-    "category": "桌游",
+    "id": "proto-textadv",
+    "slug": "textadv",
+    "title": "迷雾古堡（原型）",
+    "cover_url": "/samples/textadv.svg",
+    "game_url": "/samples/textadv.html",
+    "category": "文字",
     "status": "published",
-    "created_at": "2026-08-16T21:35:00.000Z"
+    "created_at": "2026-08-25T04:39:28.000Z"
   },
   {
-    "id": "seed-319",
-    "slug": "caravan",
-    "title": "商队远征",
-    "cover_url": "/samples/caravan.svg",
-    "game_url": "/samples/caravan.html",
-    "category": "桌游",
+    "id": "proto-sonardrift",
+    "slug": "sonardrift",
+    "title": "回声测绘（原型）",
+    "cover_url": "/samples/sonardrift.svg",
+    "game_url": "/samples/sonardrift.html",
+    "category": "文字",
     "status": "published",
-    "created_at": "2026-08-16T21:36:00.000Z"
-  },
+    "created_at": "2026-08-25T10:23:31.000Z"
+  }  ,
   {
-    "id": "seed-320",
-    "slug": "alchemist",
-    "title": "炼金术士",
-    "cover_url": "/samples/alchemist.svg",
-    "game_url": "/samples/alchemist.html",
-    "category": "桌游",
+    "id": "proto-memorymaze",
+    "slug": "memorymaze",
+    "title": "记忆迷宫（原型）",
+    "cover_url": "/samples/memorymaze.svg",
+    "game_url": "/samples/memorymaze.html",
+    "category": "益智",
     "status": "published",
-    "created_at": "2026-08-16T21:37:00.000Z"
-  },
-  {
-    "id": "seed-321",
-    "slug": "ranger",
-    "title": "游侠传说",
-    "cover_url": "/samples/ranger.svg",
-    "game_url": "/samples/ranger.html",
-    "category": "桌游",
-    "status": "published",
-    "created_at": "2026-08-16T21:38:00.000Z"
-  },
-  {
-    "id": "seed-322",
-    "slug": "goblin",
-    "title": "哥布林巢穴",
-    "cover_url": "/samples/goblin.svg",
-    "game_url": "/samples/goblin.html",
-    "category": "桌游",
-    "status": "published",
-    "created_at": "2026-08-16T21:39:00.000Z"
+    "created_at": "2026-08-25T11:35:45.000Z"
   }
 ]
